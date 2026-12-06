@@ -20,12 +20,16 @@ Auto-select the highest level-eligible regular quest available in the current se
 ## Implementation
 - Added `Movement.lua`, `EnemyUtils.lua`, `Bring.lua`, `QuestData.lua`, and `AutoFarmLevel.lua`.
 - Added the Auto Farm UI tab; Bring remains a separate OFF-by-default toggle.
-- Fast Attack reuses the shared enemy target lookup and filters to the active quest mob while Auto Farm is driving it.
+- Fast Attack reuses the shared attack loop. Auto Farm enables the existing toggle only when it was OFF and restores OFF on exit only when it enabled it; while Auto Farm runs, attacks are limited to the active quest mob.
 - Quest giver resolution uses `GuideModule.Data.NPCList`: the game's NPC registry is keyed by actual instances and each record provides `InternalQuestName`, `NPCName`, and `Position`. This avoids requiring the NPC model to be streamed into `workspace.NPCs`.
 - Bring keeps a stable anchor mob, moves the player above it, and arranges other matching mobs around the anchor; the shared service enforces a 0.75-second rate limit.
 - Missing game modules are retried every five seconds; cached quest state is ignored when the quest UI is hidden; visible UI progress is used when the quest event omits it.
+- One-target quest entries are treated as boss quests. Before accepting one, Auto Farm moves to its spawn marker and waits for a live enemy model; if none appears, it temporarily excludes that boss and chooses the next eligible quest.
+- Farm travel speed is reduced from 250 to 225. Hover altitude is fixed to the anchor's initial Y offset and held with AlignPosition, avoiding repeated vertical chase corrections.
+- Spawn marker lookup tolerates bracketed level/boss suffixes and can resolve BaseParts, Models, and Attachments.
+- GuideModule NPC positions also accept coordinate-table representations.
 
 ## Verification
-- Static GitHub checks: module paths, UI wiring, GuideModule NPC resolution, anchor-based Bring flow, target filtering, runtime toggle reset, quest request wiring, and SDA paths validated.
-- Lua/Luau compiler and live Roblox Executor checks are NOT RUN in this environment.
+- Static source review: module wiring, boss spawn preflight/fallback path, hover hold cleanup, Fast Attack state restoration, spawn-name matching, and SDA path alignment reviewed.
+- Lua/Luau compiler checks and live Roblox Executor testing are NOT RUN in this environment.
 - Live test remains required for current GuideModule NPCList compatibility, quest acceptance, tween movement, attack progression, and server replication of Bring.
