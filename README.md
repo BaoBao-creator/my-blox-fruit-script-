@@ -62,7 +62,7 @@ This is a Roblox client-side Remote API inspector, **not** a raw network packet 
 
 ## Requirements and notes
 
-- Requires executor support for `hookmetamethod`, `getnamecallmethod`, and `newcclosure`; caller labels use `checkcaller` / `getcallingscript` when available.
+- The Remote Inspector / Logger requires executor support for `hookmetamethod`, `getnamecallmethod`, and `newcclosure`; caller labels use `checkcaller` / `getcallingscript` when available. Fast Attack does not use these capture hooks.
 - The logger observes calls made by client scripts and the executor that pass through Roblox's remote API methods. It cannot prove that the server accepted or acted on a request.
 - Server-side validation and actual game behavior remain controlled by Blox Fruits.
 - Use at your own risk and follow Roblox and game rules.
