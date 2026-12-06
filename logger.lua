@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
-local VERSION = 5
+local VERSION = 6
 local Previous = ENV.__BF_REMOTE_LOGGER
 local State
 
@@ -36,7 +36,7 @@ else
         version = VERSION,
         active = true,
         enabled = true,
-        bypassEnabled = false,
+        sendEnabled = true,
         hookInstalled = false,
         hookError = nil,
         groups = HasPrevious and type(Previous.groups) == "table" and Previous.groups or {},
@@ -53,8 +53,8 @@ else
     -- Preserve captured logs and compatible settings when upgrading the hook.
     if HasPrevious then
         if Previous.enabled ~= nil then State.enabled = Previous.enabled end
-        if Previous.bypassEnabled ~= nil then State.bypassEnabled = Previous.bypassEnabled == true end
         if Previous.filterEnabled ~= nil then State.filterEnabled = Previous.filterEnabled end
+        -- Start with forwarding ON when upgrading from the old bypass-only version.
         if type(Previous.maxGroups) == "number" then State.maxGroups = Previous.maxGroups end
         if type(Previous.maxVariants) == "number" then State.maxVariants = Previous.maxVariants end
         State.lastError = Previous.lastError
@@ -65,7 +65,7 @@ end
 
 State.active = true
 if State.enabled == nil then State.enabled = true end
-if State.bypassEnabled == nil then State.bypassEnabled = false end
+if State.sendEnabled == nil then State.sendEnabled = true end
 if State.filterEnabled == nil then State.filterEnabled = true end
 State.uiGeneration = (State.uiGeneration or 0) + 1
 local UIGeneration = State.uiGeneration
@@ -285,7 +285,7 @@ if not State.hookInstalled then
         local OldNamecall
         local OK, ErrorMessage = pcall(function()
             OldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(Self, ...)
-                if not State.active or State.bypassEnabled then
+                if not State.active then
                     return OldNamecall(Self, ...)
                 end
 
@@ -313,22 +313,23 @@ if not State.hookInstalled then
                 end
 
                 local Args = table.pack(...)
-                if State.filterEnabled and GetFilterReason(Self) then
-                    return OldNamecall(Self, table.unpack(Args, 1, Args.n))
-                end
-
-                -- PAUSE skips recording; BYPASS above skips all logger inspection.
-                if not State.enabled then
-                    return OldNamecall(Self, table.unpack(Args, 1, Args.n))
-                end
-
+                local IsFiltered = State.filterEnabled and GetFilterReason(Self) ~= nil
                 local Group, Variant
-                local Logged, LogError = pcall(function()
-                    Group, Variant = RecordCall(Self, Method, Args, GetCaller())
-                end)
 
-                if not Logged then
-                    State.lastError = "Logger capture error: " .. SafeString(LogError)
+                -- PAUSE affects capture only. SEND controls whether the original request reaches the server.
+                if State.enabled and not IsFiltered then
+                    local Logged, LogError = pcall(function()
+                        Group, Variant = RecordCall(Self, Method, Args, GetCaller())
+                    end)
+
+                    if not Logged then
+                        State.lastError = "Logger capture error: " .. SafeString(LogError)
+                    end
+                end
+
+                -- The original call is forwarded exactly once, after capture.
+                if not State.sendEnabled then
+                    return nil
                 end
 
                 if Method == "InvokeServer" then
@@ -517,19 +518,19 @@ local function Button(Text, Width, PositionX)
     return B
 end
 
-local PauseButton, CopyButton, ClearButton, CloseButton, FilterButton, BypassButton
+local PauseButton, CopyButton, ClearButton, CloseButton, FilterButton, SendButton
 
 if CompactToolbar then
-    local ControlsWidth = 261
+    local ControlsWidth = 267
     local X = WindowWidth - 20 - ControlsWidth
-    SearchWidth = math.max(32, X - 6)
+    SearchWidth = math.max(28, X - 6)
     Search.Size = UDim2.fromOffset(SearchWidth, 32)
     PauseButton = Button("PAUSE", 38, X)
     CopyButton = Button("COPY", 43, X + 42)
     ClearButton = Button("CLEAR", 38, X + 89)
     CloseButton = Button("X", 28, X + 131)
     FilterButton = Button("FILTER", 42, X + 163)
-    BypassButton = Button("BYPASS", 52, X + 209)
+    SendButton = Button("SEND ON", 58, X + 209)
 else
     local ControlsWidth = 439
     local X = WindowWidth - 20 - ControlsWidth
@@ -540,7 +541,7 @@ else
     ClearButton = Button("CLEAR", 58, X + 149)
     CloseButton = Button("CLOSE", 58, X + 213)
     FilterButton = Button("FILTER ON", 72, X + 277)
-    BypassButton = Button("BYPASS OFF", 84, X + 355)
+    SendButton = Button("SEND ON", 84, X + 355)
 end
 
 local ContentY = 88
@@ -826,9 +827,9 @@ local function ExportAll()
         "Recorded calls (after filter): " .. tostring(State.total),
         "Groups retained: " .. tostring(#State.groupOrder),
         "Filter enabled: " .. tostring(State.filterEnabled == true),
-        "Bypass enabled: " .. tostring(State.bypassEnabled == true),
+        "Send enabled: " .. tostring(State.sendEnabled == true),
         "Note: This is client-visible Remote API logging, not a raw packet capture.",
-        "When bypass is enabled, calls go directly to the original namecall without logger inspection.",
+        "When Send is ON, each original call is forwarded once after capture. When OFF, captured calls are not sent.",
         "",
         "Note: Filtered remote calls are passed through without being recorded.",
         "",
@@ -868,9 +869,9 @@ local function RefreshStatus()
     if not State.hookInstalled then
         Status.Text = "HOOK ERROR  •  " .. (State.hookError or "unavailable")
         Status.TextColor3 = Color3.fromRGB(225, 120, 120)
-    elseif State.bypassEnabled then
-        Status.Text = string.format("BYPASS  •  %d calls logged", State.total)
-        Status.TextColor3 = Colors.muted
+    elseif not State.sendEnabled then
+        Status.Text = string.format("SEND OFF  •  %d calls captured", State.total)
+        Status.TextColor3 = Color3.fromRGB(225, 160, 120)
     elseif State.enabled then
         Status.Text = string.format(
             "REC  •  %d calls logged",
@@ -889,10 +890,8 @@ local function RefreshStatus()
     FilterButton.Text = State.filterEnabled and (CompactToolbar and "FILTER" or "FILTER ON")
         or (CompactToolbar and "ALL" or "FILTER OFF")
     FilterButton.BackgroundColor3 = State.filterEnabled and Colors.selected or Colors.panel2
-    BypassButton.Text = State.bypassEnabled
-        and (CompactToolbar and "PASS ON" or "BYPASS ON")
-        or (CompactToolbar and "BYPASS" or "BYPASS OFF")
-    BypassButton.BackgroundColor3 = State.bypassEnabled and Colors.selected or Colors.panel2
+    SendButton.Text = State.sendEnabled and "SEND ON" or "SEND OFF"
+    SendButton.BackgroundColor3 = State.sendEnabled and Colors.selected or Colors.panel2
 end
 
 PauseButton.MouseButton1Click:Connect(function()
@@ -905,8 +904,8 @@ FilterButton.MouseButton1Click:Connect(function()
     RefreshStatus()
 end)
 
-BypassButton.MouseButton1Click:Connect(function()
-    State.bypassEnabled = not State.bypassEnabled
+SendButton.MouseButton1Click:Connect(function()
+    State.sendEnabled = not State.sendEnabled
     RefreshStatus()
 end)
 
