@@ -8,10 +8,29 @@ return function(Context)
 
     local ActiveTween = nil
     local MovementToken = 0
+    local HoverRoot = nil
+    local HoverAttachment = nil
+    local HoverAlignPosition = nil
 
     local function GetRoot()
         local Character = LocalPlayer.Character
         return Character and Character:FindFirstChild("HumanoidRootPart") or nil
+    end
+
+    local function ReleaseHover()
+        if HoverAlignPosition then
+            pcall(function()
+                HoverAlignPosition:Destroy()
+            end)
+        end
+        if HoverAttachment then
+            pcall(function()
+                HoverAttachment:Destroy()
+            end)
+        end
+        HoverRoot = nil
+        HoverAttachment = nil
+        HoverAlignPosition = nil
     end
 
     local function Stop()
@@ -24,6 +43,47 @@ return function(Context)
         end
 
         ActiveTween = nil
+        ReleaseHover()
+    end
+
+    local function HoldPosition(Target)
+        local Position = nil
+        if typeof(Target) == "CFrame" then
+            Position = Target.Position
+        elseif typeof(Target) == "Vector3" then
+            Position = Target
+        end
+
+        local Root = GetRoot()
+        if not Position or not Root or State.Generation ~= Generation then
+            return false
+        end
+
+        if HoverRoot ~= Root or not HoverAlignPosition or not HoverAttachment then
+            ReleaseHover()
+            HoverAttachment = Instance.new("Attachment")
+            HoverAttachment.Name = "BFAutoFarmHoverAttachment"
+            HoverAttachment.Parent = Root
+
+            HoverAlignPosition = Instance.new("AlignPosition")
+            HoverAlignPosition.Name = "BFAutoFarmHover"
+            HoverAlignPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
+            HoverAlignPosition.Attachment0 = HoverAttachment
+            HoverAlignPosition.ApplyAtCenterOfMass = true
+            HoverAlignPosition.MaxForce = 1000000
+            HoverAlignPosition.MaxVelocity = 150
+            HoverAlignPosition.Responsiveness = 35
+            HoverAlignPosition.RigidityEnabled = false
+            HoverAlignPosition.Position = Position
+            HoverAlignPosition.Parent = Root
+
+            HoverRoot = Root
+            Root.AssemblyLinearVelocity = Vector3.zero
+        else
+            HoverAlignPosition.Position = Position
+        end
+
+        return true
     end
 
     local function IsMoving()
@@ -110,6 +170,8 @@ return function(Context)
     return {
         MoveTo = MoveTo,
         Stop = Stop,
+        HoldPosition = HoldPosition,
+        ReleaseHover = ReleaseHover,
         GetRoot = GetRoot,
         IsMoving = IsMoving,
     }
