@@ -15,7 +15,7 @@ Add a level-based quest farming feature while keeping reusable movement and enem
 - Do not assume live gameplay verification; record it as pending until the user tests in an executor.
 
 ## Scope
-Auto-select the highest level-eligible regular quest available in the current server, travel to its quest giver, accept it through the existing `CommF_` RemoteFunction, locate the matching mob, and farm only that mob. Re-evaluate the target after level changes.
+Auto-select the highest level-eligible quest available in the current server. Before accepting a single-target/boss quest, travel to its spawn marker and verify that its live enemy model appears; otherwise temporarily skip it and choose the next eligible regular quest. Accept the selected quest through the existing `CommF_` RemoteFunction, locate the matching mob, and farm only that mob. Re-evaluate the target after level changes.
 
 ## Implementation
 - Added `Movement.lua`, `EnemyUtils.lua`, `Bring.lua`, `QuestData.lua`, and `AutoFarmLevel.lua`.
