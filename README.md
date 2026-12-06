@@ -1,6 +1,6 @@
 # Blox Fruits — Simple Tools
 
-Lightweight Roblox executor scripts with separate loadstrings.
+Lightweight Roblox executor scripts with separate loadstrings. Fast Attack and Auto Stat are maintained as separate modules under `src/`, while `main.lua` remains the single entry point.
 
 ## 1. Fast Attack
 
@@ -17,6 +17,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Auto Stat starts OFF. When unspent points reach zero, it waits without turning the toggle OFF and resumes when points become available. Request errors are shown in the tab and retried.
 
 Source: [main.lua](main.lua)
+
+The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, and `src/AutoStat.lua` from this repository. Keep the folder structure intact. Running the same single loadstring still starts the full script.
 
 ## 2. Remote Inspector / Logger
 
