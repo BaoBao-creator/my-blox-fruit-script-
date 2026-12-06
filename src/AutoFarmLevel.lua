@@ -16,6 +16,7 @@ return function(Context)
 
     local Movement = Context.Movement
     local EnemyUtils = Context.EnemyUtils
+    local Bring = Context.Bring
     local QuestData = Context.QuestData
 
     Config.AutoFarmEnabled = false
@@ -308,7 +309,6 @@ return function(Context)
     local PendingQuestKey = nil
     local PendingQuestAt = 0
     local NextQuestAttemptAt = 0
-    local LastBringAt = 0
 
     local function AcceptQuest(Target)
         SetFarmAttack(false)
@@ -474,9 +474,8 @@ return function(Context)
         Movement.Stop()
         SetFarmAttack(true, Target.Mob)
 
-        if Config.AutoFarmBringEnabled and os.clock() - LastBringAt >= 0.8 then
-            LastBringAt = os.clock()
-            EnemyUtils.Bring(Target.Mob, Root, 350, 12)
+        if Config.AutoFarmBringEnabled then
+            Bring.Bring(Target.Mob, Root, 350, 12)
         end
 
         SetStatus("FARMING " .. string.upper(Target.Mob))
