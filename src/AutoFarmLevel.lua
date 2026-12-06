@@ -259,6 +259,20 @@ return function(Context)
                 Progress = Value == true and Count or tonumber(Value)
             end
 
+            -- Use the visible quest counter if the event payload omits progress.
+            if Progress == nil and QuestFrame and MobName then
+                for _, Descendant in ipairs(QuestFrame:GetDescendants()) do
+                    if Descendant:IsA("TextLabel")
+                        and string.find(string.lower(Descendant.Text), string.lower(MobName), 1, true) then
+                        local Current = Descendant.Text:match("%((%d+)%s*/%s*%d+%)")
+                        if Current then
+                            Progress = tonumber(Current)
+                            break
+                        end
+                    end
+                end
+            end
+
             return {
                 Quest = Snapshot.InternalQuestName,
                 Mob = MobName,
