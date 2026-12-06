@@ -16,6 +16,14 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Each request uses `CommF_:InvokeServer("AddPoint", stat, amount)`.
 - Auto Stat starts OFF. When unspent points reach zero, it waits without turning the toggle OFF and resumes when points become available. Request errors are shown in the tab and retried.
 
+### Saved settings
+
+Attack interval, attack range, Auto Stat batch size, and the three stat priorities are saved automatically after changes. They are restored the next time the main script runs.
+
+- Settings are stored in the executor file `MyBloxFruitScript_Settings.json`.
+- The executor must support both `readfile` and `writefile` for persistent settings. Without them, the script still runs but settings are not saved between executions.
+- Fast Attack and Auto Stat toggles are deliberately **not** saved; both start OFF every time for safety.
+
 Source: [main.lua](main.lua)
 
 The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, and `src/AutoStat.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the full script.
