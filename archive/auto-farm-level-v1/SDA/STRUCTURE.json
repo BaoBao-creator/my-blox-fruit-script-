@@ -1,0 +1,28 @@
+{
+  "$meta": {
+    "version": 1,
+    "importance": {
+      "main.lua": "CORE",
+      "src": "CORE",
+      "logger.lua": "NORMAL",
+      "src/Movement.lua": "CORE",
+      "src/EnemyUtils.lua": "CORE",
+      "src/AutoFarmLevel.lua": "CORE",
+      "src/Bring.lua": "CORE"
+    }
+  },
+  "README.md": "Usage instructions, runtime requirements, setting persistence, module loading, and logger scope.",
+  "main.lua": "Modular entry point; passes shared configuration and the settings persistence callback to feature modules.",
+  "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
+  "src": {
+    "Config.lua": "Loads, validates, and debounces saving of persistent user settings; initializes shared runtime state and connection cleanup.",
+    "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
+    "FastAttack.lua": "Shared attack controls and loop; Auto Farm reuses the same toggle, restores its previous state, and restricts targets to the active quest mob.",
+    "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
+    "Movement.lua": "Shared cancellable tween travel plus AlignPosition-based hover stabilization.",
+    "EnemyUtils.lua": "Shared enemy discovery, spawn lookup, and attack target filtering.",
+    "QuestData.lua": "Builds level quest entries, resolves live quest-giver positions, flags one-target boss quests, and filters temporarily unavailable boss entries.",
+    "AutoFarmLevel.lua": "Checks boss spawn availability before accepting boss quests, falls back to a lower regular quest when absent, stabilizes hover, and coordinates shared Fast Attack state.",
+    "Bring.lua": "Shared enemy grouping service with rate limiting and optional executor simulation-radius support."
+  }
+}
