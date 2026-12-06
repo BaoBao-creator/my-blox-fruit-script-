@@ -3,7 +3,7 @@ return function(Context)
     local State = Context.State
     local Generation = Context.Generation
     local LocalPlayer = Context.LocalPlayer
-    local Enemies = Context.Enemies
+    local EnemyUtils = Context.EnemyUtils
     local RegisterAttack = Context.RegisterAttack
     local RegisterHit = Context.RegisterHit
     local UserInputService = Context.UserInputService
@@ -191,26 +191,8 @@ return function(Context)
             return {}
         end
 
-        local RootPosition = Root.Position
-        local Range = Config.AttackRange
-        local RangeSquared = Range * Range
-        local Targets = {}
-
-        for _, Enemy in ipairs(Enemies:GetChildren()) do
-            local Humanoid = Enemy:FindFirstChildOfClass("Humanoid")
-            if Humanoid and Humanoid.Health > 0 then
-                local Part = Enemy:FindFirstChild("HumanoidRootPart") or Enemy.PrimaryPart
-
-                if Part and Part:IsA("BasePart") then
-                    local Offset = Part.Position - RootPosition
-                    if Offset:Dot(Offset) <= RangeSquared then
-                        Targets[#Targets + 1] = Part
-                    end
-                end
-            end
-        end
-
-        return Targets
+        local NameFilter = State.AutoFarmAttackEnabled and State.AutoFarmTargetName or nil
+        return EnemyUtils.GetTargetParts(Root.Position, Config.AttackRange, NameFilter)
     end
 
     local function RunFastAttack()
@@ -232,7 +214,7 @@ return function(Context)
 
     task.spawn(function()
         while State.Generation == Generation do
-            if not Config.Enabled then
+            if not Config.Enabled and not State.AutoFarmAttackEnabled then
                 State.TargetCount = 0
                 task.wait(0.15)
                 continue
@@ -240,7 +222,8 @@ return function(Context)
 
             task.wait(math.max(Config.AttackSpeed, 0.08))
 
-            if State.Generation ~= Generation or not Config.Enabled then
+            if State.Generation ~= Generation
+                or (not Config.Enabled and not State.AutoFarmAttackEnabled) then
                 continue
             end
 
