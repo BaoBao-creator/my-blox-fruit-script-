@@ -156,19 +156,6 @@ return function(Context)
     }, TabBar)
     AddCorner(AutoStatTabButton, 5)
 
-    local AutoFarmTabButton = Create("TextButton", {
-        Position = UDim2.fromOffset(226, 4),
-        Size = UDim2.fromOffset(102, 28),
-        BackgroundColor3 = Colors.Panel,
-        BorderSizePixel = 0,
-        Text = "Auto Farm",
-        TextColor3 = Colors.Muted,
-        TextSize = 10,
-        Font = Enum.Font.GothamSemibold,
-        AutoButtonColor = true,
-    }, TabBar)
-    AddCorner(AutoFarmTabButton, 5)
-
     local TabDivider = Create("Frame", {
         Position = UDim2.fromOffset(12, 75),
         Size = UDim2.new(1, -24, 0, 1),
@@ -193,12 +180,6 @@ return function(Context)
         Visible = false,
     }, Body)
 
-    local AutoFarmPage = Create("Frame", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        Visible = false,
-    }, Body)
-
     local ActiveTab = "FastAttack"
     local Minimized = false
     local ActiveSlider = nil
@@ -206,19 +187,13 @@ return function(Context)
     local function RefreshTabs()
         local IsFastAttack = ActiveTab == "FastAttack"
         local IsAutoStat = ActiveTab == "AutoStat"
-        local IsAutoFarm = ActiveTab == "AutoFarm"
-
         FastAttackPage.Visible = IsFastAttack
         AutoStatPage.Visible = IsAutoStat
-        AutoFarmPage.Visible = IsAutoFarm
 
         FastAttackTabButton.BackgroundColor3 = IsFastAttack and Colors.PanelHover or Colors.Panel
         FastAttackTabButton.TextColor3 = IsFastAttack and Colors.Text or Colors.Muted
         AutoStatTabButton.BackgroundColor3 = IsAutoStat and Colors.PanelHover or Colors.Panel
         AutoStatTabButton.TextColor3 = IsAutoStat and Colors.Text or Colors.Muted
-        AutoFarmTabButton.BackgroundColor3 = IsAutoFarm and Colors.PanelHover or Colors.Panel
-        AutoFarmTabButton.TextColor3 = IsAutoFarm and Colors.Text or Colors.Muted
-
         if not Minimized then
             Main.Size = IsFastAttack
                 and UDim2.fromOffset(340, 316)
@@ -233,11 +208,6 @@ return function(Context)
 
     AutoStatTabButton.MouseButton1Click:Connect(function()
         ActiveTab = "AutoStat"
-        RefreshTabs()
-    end)
-
-    AutoFarmTabButton.MouseButton1Click:Connect(function()
-        ActiveTab = "AutoFarm"
         RefreshTabs()
     end)
 
@@ -314,7 +284,6 @@ return function(Context)
         Main = Main,
         FastAttackPage = FastAttackPage,
         AutoStatPage = AutoStatPage,
-        AutoFarmPage = AutoFarmPage,
         Colors = Colors,
         Create = Create,
         AddCorner = AddCorner,
