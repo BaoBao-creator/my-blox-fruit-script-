@@ -1,0 +1,19 @@
+{
+  "$meta": {
+    "version": 1,
+    "importance": {
+      "main.lua": "CORE",
+      "src": "CORE",
+      "logger.lua": "NORMAL"
+    }
+  },
+  "README.md": "Usage instructions, runtime requirements, module loading, and logger scope.",
+  "main.lua": "Modular entry point; loads shared config, UI, Fast Attack, and Auto Stat modules.",
+  "logger.lua": "Standalone client-side Remote Inspector with filtering, grouping, and export.",
+  "src": {
+    "Config.lua": "Initializes shared configuration, runtime state, generation tracking, and UI connection cleanup.",
+    "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
+    "FastAttack.lua": "Implements target discovery, attack controls, and the Fast Attack loop.",
+    "AutoStat.lua": "Implements stat batch/priority controls and automatic stat allocation."
+  }
+}
