@@ -18,7 +18,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 
 Source: [main.lua](main.lua)
 
-The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, and `src/AutoStat.lua` from this repository. Keep the folder structure intact. Running the same single loadstring still starts the full script.
+The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, and `src/AutoStat.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the full script.
 
 ## 2. Remote Inspector / Logger
 
