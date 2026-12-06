@@ -4,7 +4,10 @@
     "importance": {
       "main.lua": "CORE",
       "src": "CORE",
-      "logger.lua": "NORMAL"
+      "logger.lua": "NORMAL",
+      "src/Movement.lua": "CORE",
+      "src/EnemyUtils.lua": "CORE",
+      "src/AutoFarmLevel.lua": "CORE"
     }
   },
   "README.md": "Usage instructions, runtime requirements, setting persistence, module loading, and logger scope.",
@@ -13,7 +16,11 @@
   "src": {
     "Config.lua": "Loads, validates, and debounces saving of persistent user settings; initializes shared runtime state and connection cleanup.",
     "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
-    "FastAttack.lua": "Implements target discovery, attack controls, and saves attack interval/range changes.",
-    "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation."
+    "FastAttack.lua": "Implements attack controls and loop; supports a quest-mob filter supplied by Auto Farm Level.",
+    "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
+    "Movement.lua": "Shared cancellable character tween movement.",
+    "EnemyUtils.lua": "Shared enemy discovery, spawn lookup, attack target filtering, and optional bring behavior.",
+    "QuestData.lua": "Builds compact level quest entries from live game quest, dialogue, and NPC modules.",
+    "AutoFarmLevel.lua": "Selects and accepts the best available level quest, routes to matching mobs, and coordinates quest-scoped Fast Attack."
   }
 }
