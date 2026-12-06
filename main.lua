@@ -48,6 +48,7 @@ local Context = {
     StatOptions = Shared.StatOptions,
     StatLabels = Shared.StatLabels,
     KeepUIConnection = Shared.KeepUIConnection,
+    SaveSettings = Shared.SaveSettings,
 
     LocalPlayer = LocalPlayer,
     CoreGui = CoreGui,
