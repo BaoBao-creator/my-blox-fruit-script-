@@ -1,6 +1,6 @@
 # Blox Fruits — Simple Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. Fast Attack and Auto Stat are maintained as separate modules under `src/`, while `main.lua` remains the single entry point.
+Lightweight Roblox executor scripts with separate loadstrings. Fast Attack, Auto Stat, and Auto Farm Level are maintained as separate modules under `src/`, while `main.lua` remains the single entry point.
 
 ## 1. Fast Attack
 
@@ -28,7 +28,20 @@ Source: [main.lua](main.lua)
 
 The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, and `src/AutoStat.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the full script.
 
-## 2. Remote Inspector / Logger
+## 2. Auto Farm Level
+
+Run the same main loader to use the **Auto Farm** tab.
+
+- Selects the highest regular level quest whose quest giver is available in the current server.
+- Reads quest tiers and level requirements from the live `ReplicatedStorage.Quests` module and resolves quest givers from the dialogue / NPC registry.
+- Moves to the quest giver, accepts the quest through `CommF_:InvokeServer("StartQuest", quest, slot)`, then farms only that quest's mob.
+- Re-evaluates the quest after level changes and abandons the previous leveling quest before switching.
+- Uses shared movement and enemy utilities. **Bring matching mobs** is a separate toggle and starts OFF.
+- Auto Farm Level and Bring both start OFF every time the script runs.
+
+Quest data is discovered from the running game instead of a large hardcoded level/coordinate table. Internal game modules can still change, so live testing is required after updates.
+
+## 3. Remote Inspector / Logger
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/logger.lua"))()
