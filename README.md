@@ -22,11 +22,11 @@ Attack interval, attack range, Auto Stat batch size, and the three stat prioriti
 
 - Settings are stored in the executor file `MyBloxFruitScript_Settings.json`.
 - The executor must support both `readfile` and `writefile` for persistent settings. Without them, the script still runs but settings are not saved between executions.
-- Fast Attack and Auto Stat toggles are deliberately **not** saved; both start OFF every time for safety.
+- Fast Attack, Auto Stat, Auto Farm Level, and Bring toggles are deliberately **not** saved; all start OFF every time for safety.
 
 Source: [main.lua](main.lua)
 
-The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, and `src/AutoStat.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the full script.
+The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, `src/AutoStat.lua`, `src/Movement.lua`, `src/EnemyUtils.lua`, `src/Bring.lua`, `src/QuestData.lua`, and `src/AutoFarmLevel.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the full script.
 
 ## 2. Auto Farm Level
 
