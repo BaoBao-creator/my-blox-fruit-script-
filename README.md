@@ -9,7 +9,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 ```
 
 - Fast Attack starts OFF.
-- Perform one normal M1 attack to capture the current session's hit ID.
+- No manual M1 or HitId capture is required.
+- One attack registration is sent per cycle, followed by one hit request for each living NPC in range.
 - Adjust Attack interval (default 0.12 s) and Attack range (default 60 studs).
 - **Auto Melee** spends unallocated stat points on Melee. It reads `LocalPlayer.Data.Points` and uses `CommF_:InvokeServer("AddPoint", "Melee", 1)` one point per request.
 - Auto Melee starts OFF, stops when no points remain, pauses on request errors, and pauses after repeated attempts without a visible points decrease.
