@@ -7,6 +7,7 @@ return function(Context)
     local RegisterAttack = Context.RegisterAttack
     local RegisterHit = Context.RegisterHit
     local UserInputService = Context.UserInputService
+    local SaveSettings = Context.SaveSettings
 
     local UI = Context.UI
     local Create = UI.Create
@@ -153,8 +154,13 @@ return function(Context)
                 Rounded = tonumber(string.format("%.2f", Rounded))
             end
 
+            local PreviousValue = Config[ConfigKey]
             Config[ConfigKey] = math.clamp(Rounded, Minimum, Maximum)
             Refresh()
+
+            if Config[ConfigKey] ~= PreviousValue and type(SaveSettings) == "function" then
+                SaveSettings()
+            end
         end
 
         InputArea.InputBegan:Connect(function(Input)
