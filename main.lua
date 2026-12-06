@@ -43,11 +43,25 @@ if type(State) ~= "table" then
     Env.BloxFruitCoreState = State
 end
 
+if type(State.UIConnections) == "table" then
+    for _, Connection in ipairs(State.UIConnections) do
+        pcall(function()
+            Connection:Disconnect()
+        end)
+    end
+end
+State.UIConnections = {}
+
 State.Generation = (State.Generation or 0) + 1
 local Generation = State.Generation
 State.Config = Config
 State.RegisterHit = RegisterHit
 State.TargetCount = 0
+
+local function KeepUIConnection(Connection)
+    State.UIConnections[#State.UIConnections + 1] = Connection
+    return Connection
+end
 
 -- Capture the same hitId sent by the game's own normal M1.
 if not State.HookInstalled then
@@ -439,7 +453,7 @@ Topbar.InputBegan:Connect(function(Input)
     end
 end)
 
-UserInputService.InputChanged:Connect(function(Input)
+KeepUIConnection(UserInputService.InputChanged:Connect(function(Input)
     if ActiveSlider
         and (Input.UserInputType == Enum.UserInputType.MouseMovement
             or Input.UserInputType == Enum.UserInputType.Touch) then
@@ -457,15 +471,15 @@ UserInputService.InputChanged:Connect(function(Input)
             StartPosition.Y.Offset + Delta.Y
         )
     end
-end)
+end))
 
-UserInputService.InputEnded:Connect(function(Input)
+KeepUIConnection(UserInputService.InputEnded:Connect(function(Input)
     if Input.UserInputType == Enum.UserInputType.MouseButton1
         or Input.UserInputType == Enum.UserInputType.Touch then
         ActiveSlider = nil
         Dragging = false
     end
-end)
+end))
 
 RefreshToggle()
 
@@ -486,7 +500,6 @@ local function GetTargets()
             if Distance <= Config.AttackRange then
                 Targets[#Targets + 1] = {
                     Part = Part,
-                    Distance = Distance,
                 }
             end
         end
