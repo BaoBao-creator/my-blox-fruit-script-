@@ -421,6 +421,9 @@ return function(Context)
     local function RunFarmStep()
         local Level = GetLevel()
         if not Level then
+            Movement.Stop()
+            ActiveAnchor = nil
+            ActiveHoverY = nil
             SetStatus("WAITING FOR LEVEL DATA")
             SetQuestLabel(nil)
             SetFarmAttack(false)
@@ -464,6 +467,7 @@ return function(Context)
             PendingQuestKey = nil
 
             if ActiveQuest.Unknown then
+                Movement.Stop()
                 ActiveAnchor = nil
                 ActiveHoverY = nil
                 SetFarmAttack(false)
@@ -644,6 +648,9 @@ return function(Context)
 
             local Success, ErrorMessage = pcall(RunFarmStep)
             if not Success then
+                Movement.Stop()
+                ActiveAnchor = nil
+                ActiveHoverY = nil
                 SetFarmAttack(false)
                 SetStatus("FARM ERROR", true)
                 warn("[BF Control] Auto Farm Level error: " .. tostring(ErrorMessage))
