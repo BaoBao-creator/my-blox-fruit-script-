@@ -7,42 +7,41 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
-local VERSION = 4
+local VERSION = 5
 local Previous = ENV.__BF_REMOTE_LOGGER
 local State
 
-if type(Previous) == "table" and Previous.version == VERSION and Previous.hookInstalled then
-    State = Previous
-    if type(State.uiConnections) == "table" then
-        for _, Connection in ipairs(State.uiConnections) do
+local function CleanupStateUI(OldState)
+    if type(OldState.uiConnections) == "table" then
+        for _, Connection in ipairs(OldState.uiConnections) do
             pcall(function() Connection:Disconnect() end)
         end
     end
-    if State.gui then
-        pcall(function() State.gui:Destroy() end)
+    if OldState.gui then
+        pcall(function() OldState.gui:Destroy() end)
     end
+end
+
+if type(Previous) == "table" and Previous.version == VERSION and Previous.hookInstalled then
+    State = Previous
+    CleanupStateUI(State)
 else
-    if type(Previous) == "table" then
+    local HasPrevious = type(Previous) == "table"
+    if HasPrevious then
         Previous.active = false
-        if type(Previous.uiConnections) == "table" then
-            for _, Connection in ipairs(Previous.uiConnections) do
-                pcall(function() Connection:Disconnect() end)
-            end
-        end
-        if Previous.gui then
-            pcall(function() Previous.gui:Destroy() end)
-        end
+        CleanupStateUI(Previous)
     end
 
     State = {
         version = VERSION,
         active = true,
         enabled = true,
+        bypassEnabled = false,
         hookInstalled = false,
         hookError = nil,
-        groups = {},
-        groupOrder = {},
-        total = 0,
+        groups = HasPrevious and type(Previous.groups) == "table" and Previous.groups or {},
+        groupOrder = HasPrevious and type(Previous.groupOrder) == "table" and Previous.groupOrder or {},
+        total = HasPrevious and tonumber(Previous.total) or 0,
         filterEnabled = true,
         maxGroups = 250,
         maxVariants = 12,
@@ -50,11 +49,23 @@ else
         uiConnections = {},
         gui = nil,
     }
+
+    -- Preserve captured logs and compatible settings when upgrading the hook.
+    if HasPrevious then
+        if Previous.enabled ~= nil then State.enabled = Previous.enabled end
+        if Previous.bypassEnabled ~= nil then State.bypassEnabled = Previous.bypassEnabled == true end
+        if Previous.filterEnabled ~= nil then State.filterEnabled = Previous.filterEnabled end
+        if type(Previous.maxGroups) == "number" then State.maxGroups = Previous.maxGroups end
+        if type(Previous.maxVariants) == "number" then State.maxVariants = Previous.maxVariants end
+        State.lastError = Previous.lastError
+    end
+
     ENV.__BF_REMOTE_LOGGER = State
 end
 
 State.active = true
-State.enabled = true
+if State.enabled == nil then State.enabled = true end
+if State.bypassEnabled == nil then State.bypassEnabled = false end
 if State.filterEnabled == nil then State.filterEnabled = true end
 State.uiGeneration = (State.uiGeneration or 0) + 1
 local UIGeneration = State.uiGeneration
@@ -274,7 +285,11 @@ if not State.hookInstalled then
         local OldNamecall
         local OK, ErrorMessage = pcall(function()
             OldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(Self, ...)
-                if not State.active or not State.enabled then
+                if not State.active or State.bypassEnabled then
+                    return OldNamecall(Self, ...)
+                end
+
+                if not State.enabled then
                     return OldNamecall(Self, ...)
                 end
 
@@ -501,24 +516,30 @@ local function Button(Text, Width, PositionX)
     return B
 end
 
-local PauseButton, CopyButton, ClearButton, CloseButton, FilterButton
+local PauseButton, CopyButton, ClearButton, CloseButton, FilterButton, BypassButton
 
 if CompactToolbar then
-    SearchWidth = math.floor((WindowWidth - 20) * 0.27)
+    local ControlsWidth = 255
+    local X = WindowWidth - 20 - ControlsWidth
+    SearchWidth = math.max(32, X - 6)
     Search.Size = UDim2.fromOffset(SearchWidth, 32)
-    local X = SearchWidth + 6
     PauseButton = Button("PAUSE", 38, X)
     CopyButton = Button("COPY", 43, X + 42)
     ClearButton = Button("CLEAR", 38, X + 89)
     CloseButton = Button("X", 28, X + 131)
     FilterButton = Button("FILTER", 42, X + 163)
+    BypassButton = Button("PASS OFF", 46, X + 209)
 else
-    local X = math.floor(WindowWidth * 0.37)
+    local ControlsWidth = 439
+    local X = WindowWidth - 20 - ControlsWidth
+    SearchWidth = math.min(SearchWidth, math.max(48, X - 6))
+    Search.Size = UDim2.fromOffset(SearchWidth, 32)
     PauseButton = Button("PAUSE", 62, X)
     CopyButton = Button("COPY ALL", 75, X + 68)
     ClearButton = Button("CLEAR", 58, X + 149)
     CloseButton = Button("CLOSE", 58, X + 213)
     FilterButton = Button("FILTER ON", 72, X + 277)
+    BypassButton = Button("BYPASS OFF", 84, X + 355)
 end
 
 local ContentY = 88
@@ -804,7 +825,9 @@ local function ExportAll()
         "Recorded calls (after filter): " .. tostring(State.total),
         "Groups retained: " .. tostring(#State.groupOrder),
         "Filter enabled: " .. tostring(State.filterEnabled == true),
+        "Bypass enabled: " .. tostring(State.bypassEnabled == true),
         "Note: This is client-visible Remote API logging, not a raw packet capture.",
+        "When bypass is enabled, calls go directly to the original namecall without logger inspection.",
         "",
         "Note: Filtered remote calls are passed through without being recorded.",
         "",
@@ -844,6 +867,9 @@ local function RefreshStatus()
     if not State.hookInstalled then
         Status.Text = "HOOK ERROR  •  " .. (State.hookError or "unavailable")
         Status.TextColor3 = Color3.fromRGB(225, 120, 120)
+    elseif State.bypassEnabled then
+        Status.Text = string.format("BYPASS  •  %d calls logged", State.total)
+        Status.TextColor3 = Colors.muted
     elseif State.enabled then
         Status.Text = string.format(
             "REC  •  %d calls logged",
@@ -862,6 +888,10 @@ local function RefreshStatus()
     FilterButton.Text = State.filterEnabled and (CompactToolbar and "FILTER" or "FILTER ON")
         or (CompactToolbar and "ALL" or "FILTER OFF")
     FilterButton.BackgroundColor3 = State.filterEnabled and Colors.selected or Colors.panel2
+    BypassButton.Text = State.bypassEnabled
+        and (CompactToolbar and "PASS ON" or "BYPASS ON")
+        or (CompactToolbar and "PASS OFF" or "BYPASS OFF")
+    BypassButton.BackgroundColor3 = State.bypassEnabled and Colors.selected or Colors.panel2
 end
 
 PauseButton.MouseButton1Click:Connect(function()
@@ -871,6 +901,11 @@ end)
 
 FilterButton.MouseButton1Click:Connect(function()
     State.filterEnabled = not State.filterEnabled
+    RefreshStatus()
+end)
+
+BypassButton.MouseButton1Click:Connect(function()
+    State.bypassEnabled = not State.bypassEnabled
     RefreshStatus()
 end)
 
