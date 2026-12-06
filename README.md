@@ -37,8 +37,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Captures client-side `RemoteEvent:FireServer`, `UnreliableRemoteEvent:FireServer`, and `RemoteFunction:InvokeServer` calls.
 - Records `InvokeServer` return values.
 - Groups repeated calls by remote path, method, and caller; different argument patterns remain visible within each group.
-- Includes search, pause/resume, clear, copy-all, a live filter toggle, and a **BYPASS** toggle.
-- **BYPASS ON** skips logger inspection and forwards remote calls directly to the original namecall. It does not cancel or block requests.
+- Includes search, pause/resume, clear, copy-all, a live filter toggle, and a **SEND ON/OFF** toggle.
+- **SEND ON** records each eligible call first, then forwards that same original call to the server exactly once.
+- **SEND OFF** still records eligible calls but suppresses them instead of forwarding them. RemoteFunction calls return `nil` locally while sending is OFF.
 - Rerunning the logger replaces the UI and reuses its current hook.
 
 Source: [logger.lua](logger.lua)
@@ -60,9 +61,11 @@ When FILTER is ON, matching calls are passed through to the game but are complet
 
 Unknown remotes are kept by default. `ReplicatedStorage.Remotes.xisd` is deliberately not filtered because the sample shows calls from both effect setup and a `Gun_M1` request path. `CommE` is also retained because its observed `Dodge` and `DoubleJump` calls are gameplay movement events.
 
-## Logger bypass
+## Sending captured calls
 
-BYPASS is OFF by default. Turn it ON to take the logger's fast pass-through path: the hook immediately forwards each remote call to the original namecall without inspecting or recording it. Turn it OFF to resume normal inspection. PAUSE stops recording while retaining the logger's basic method/filter checks; BYPASS skips those checks too. Neither option cancels or blocks game requests, and BYPASS does not uninstall the metamethod hook. FILTER remains independent.
+SEND is ON by default. For each supported Remote call, the logger records the call (when not paused or filtered), then invokes the original namecall once. This is a pass-through of the intercepted request, not a second replay, so it does not intentionally duplicate the server request.
+
+Turn SEND OFF to capture eligible calls without forwarding them. This suppresses RemoteEvent calls; RemoteFunction calls return `nil` to the local caller because the server was not contacted. Turn SEND ON to resume forwarding. FILTER controls which calls are recorded, while PAUSE stops recording; neither changes forwarding. To inspect all calls while allowing them through, use FILTER OFF, PAUSE OFF, and SEND ON.
 
 ## What the sample log showed
 
