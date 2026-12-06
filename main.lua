@@ -155,7 +155,7 @@ Create("TextLabel", {
     Position = UDim2.fromOffset(14, 0),
     Size = UDim2.new(1, -70, 1, 0),
     BackgroundTransparency = 1,
-    Text = "BF  /  CONTROL",
+    Text = "BF",
     TextColor3 = Colors.Text,
     TextSize = 13,
     Font = Enum.Font.GothamSemibold,
@@ -197,7 +197,7 @@ local ToggleCard = Create("Frame", {
 AddCorner(ToggleCard, 6)
 
 Create("TextLabel", {
-    Position = UDim2.fromOffset(12, 7),
+    Position = UDim2.fromOffset(12, 18),
     Size = UDim2.new(1, -100, 0, 22),
     BackgroundTransparency = 1,
     Text = "Fast Attack",
@@ -211,7 +211,7 @@ Create("TextLabel", {
     Position = UDim2.fromOffset(12, 29),
     Size = UDim2.new(1, -100, 0, 18),
     BackgroundTransparency = 1,
-    Text = "Automatic M1 against nearby enemies",
+    Text = "",
     TextColor3 = Colors.Muted,
     TextSize = 10,
     Font = Enum.Font.Gotham,
@@ -370,7 +370,7 @@ local MeleeInfoLabel = Create("TextLabel", {
     Position = UDim2.fromOffset(12, 29),
     Size = UDim2.new(1, -100, 0, 18),
     BackgroundTransparency = 1,
-    Text = "Checking available stat points...",
+    Text = "...",
     TextColor3 = Colors.Muted,
     TextSize = 10,
     Font = Enum.Font.Gotham,
@@ -395,7 +395,7 @@ local StatusLabel = Create("TextLabel", {
     Position = UDim2.fromOffset(14, 308),
     Size = UDim2.new(1, -28, 0, 18),
     BackgroundTransparency = 1,
-    Text = "FAST ATTACK READY",
+    Text = "OFF",
     TextColor3 = Colors.Muted,
     TextSize = 10,
     Font = Enum.Font.Gotham,
@@ -507,11 +507,11 @@ MeleeToggleButton.MouseButton1Click:Connect(function()
     if not Config.AutoMeleeEnabled then
         local Available = GetAvailableStatPoints()
         if Available == nil then
-            MeleeInfoLabel.Text = "PLAYER DATA NOT READY"
+            MeleeInfoLabel.Text = "DATA NOT READY"
             return
         end
         if Available <= 0 then
-            MeleeInfoLabel.Text = "NO UNSPENT STAT POINTS"
+            MeleeInfoLabel.Text = "NO POINTS"
             return
         end
     end
@@ -599,7 +599,7 @@ task.spawn(function()
         if not Config.AutoMeleeEnabled then
             local Available = GetAvailableStatPoints()
             MeleeInfoLabel.Text = Available == nil
-                and "WAITING FOR PLAYER DATA"
+                and "WAITING..."
                 or string.format("%d POINTS AVAILABLE", Available)
             NoProgressCount = 0
             task.wait(0.4)
@@ -608,7 +608,7 @@ task.spawn(function()
 
         local Available = GetAvailableStatPoints()
         if Available == nil then
-            MeleeInfoLabel.Text = "WAITING FOR PLAYER DATA"
+            MeleeInfoLabel.Text = "WAITING..."
             task.wait(0.5)
             continue
         end
@@ -616,7 +616,7 @@ task.spawn(function()
         if Available <= 0 then
             Config.AutoMeleeEnabled = false
             RefreshMeleeToggle()
-            MeleeInfoLabel.Text = "ALL AVAILABLE POINTS SPENT"
+            MeleeInfoLabel.Text = "NO POINTS"
             NoProgressCount = 0
             task.wait(0.4)
             continue
@@ -629,7 +629,7 @@ task.spawn(function()
         if not Success then
             Config.AutoMeleeEnabled = false
             RefreshMeleeToggle()
-            MeleeInfoLabel.Text = "REQUEST FAILED - AUTO PAUSED"
+            MeleeInfoLabel.Text = "FAILED - PAUSED"
             warn("[BF Control] AddPoint failed: " .. tostring(ErrorMessage))
             task.wait(0.5)
             continue
@@ -645,15 +645,15 @@ task.spawn(function()
         end
 
         if Remaining == nil then
-            MeleeInfoLabel.Text = "WAITING FOR POINT UPDATE"
+            MeleeInfoLabel.Text = "UPDATING..."
         else
-            MeleeInfoLabel.Text = string.format("ADDING MELEE  /  %d POINTS LEFT", Remaining)
+            MeleeInfoLabel.Text = string.format("MELEE  /  %d LEFT", Remaining)
         end
 
         if NoProgressCount >= 3 then
             Config.AutoMeleeEnabled = false
             RefreshMeleeToggle()
-            MeleeInfoLabel.Text = "NO POINT CHANGE - AUTO PAUSED"
+            MeleeInfoLabel.Text = "NO CHANGE - PAUSED"
             NoProgressCount = 0
         end
     end
@@ -664,11 +664,11 @@ task.spawn(function()
         task.wait(0.4)
 
         if State.LastError then
-            StatusLabel.Text = "ERROR  /  CHECK EXECUTOR"
+            StatusLabel.Text = "ERROR"
         elseif Config.Enabled then
-            StatusLabel.Text = string.format("ACTIVE  /  %d TARGETS IN RANGE", State.TargetCount or 0)
+            StatusLabel.Text = string.format("ON  /  %d TARGETS", State.TargetCount or 0)
         else
-            StatusLabel.Text = "READY  /  FAST ATTACK OFF"
+            StatusLabel.Text = "OFF"
         end
     end
 end)
