@@ -6,13 +6,14 @@ A small collection of client-side Roblox executor scripts for Blox Fruits:
 - `logger.lua` is a separate Remote Inspector for client-visible remote API calls.
 
 ## Architecture
-- `main.lua` is the modular loader. It downloads `Config`, `UI`, `FastAttack`, and `AutoStat` from `src/` on the repository's `main` branch, builds shared context, then starts the UI and feature modules.
+- `main.lua` is the modular loader. It downloads the configuration, UI, feature, and shared-service modules from `src/` on the repository's `main` branch, builds shared context, then starts the UI and feature modules.
 - `src/Config.lua` initializes shared configuration and runtime state in `getgenv()` when available, otherwise `_G`. It loads and debounces persistence of user-adjustable settings, validates values, advances a generation counter, and manages UI connection cleanup.
 - `src/UI.lua` creates the shared control window, tabs, drag/minimize behavior, and UI helpers used by feature modules.
 - `src/FastAttack.lua` implements target selection, attack interval/range controls, and the attack loop.
 - `src/AutoStat.lua` implements stat batch sizing, priority selection, and the automatic stat-allocation loop.
 - `src/Movement.lua` provides cancellable character tween movement shared by farm features.
-- `src/EnemyUtils.lua` provides shared enemy discovery, spawn lookup, attack target filtering, and optional bring behavior.
+- `src/EnemyUtils.lua` provides shared enemy discovery, spawn lookup, and attack target filtering.
+- `src/Bring.lua` groups matching enemy models near the player with a built-in rate limit; executor network-ownership support is optional.
 - `src/QuestData.lua` builds compact level quest entries from live game quest, dialogue, and NPC modules.
 - `src/AutoFarmLevel.lua` selects the best available level quest, accepts it, moves to matching mobs, and coordinates quest-scoped Fast Attack.
 - `logger.lua` is standalone. It installs client-side remote-call observation, applies its filter before retaining calls, groups recorded calls, and renders the inspector UI. Its SEND toggle controls whether captured calls are forwarded to the original namecall once or suppressed.
