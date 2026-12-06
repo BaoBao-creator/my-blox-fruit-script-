@@ -309,6 +309,7 @@ return function(Context)
     local PendingQuestKey = nil
     local PendingQuestAt = 0
     local NextQuestAttemptAt = 0
+    local LastQuestRefreshAt = 0
 
     local function AcceptQuest(Target)
         SetFarmAttack(false)
@@ -391,6 +392,11 @@ return function(Context)
             SetQuestLabel(nil)
             SetFarmAttack(false)
             return
+        end
+
+        if os.clock() - LastQuestRefreshAt >= 5 then
+            LastQuestRefreshAt = os.clock()
+            QuestData.Refresh()
         end
 
         local Target = QuestData.GetBestQuest(Level)
