@@ -1,6 +1,4 @@
 -- Blox Fruits | Simple Fast Attack
--- Hosted for loadstring execution.
--- Fast Attack uses the tested RegisterAttack/RegisterHit call shape; no HitId hook is needed.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,7 +30,6 @@ Config.AutoMeleeEnabled = false
 Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
 Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
 
--- Shared state prevents duplicate loops and keeps re-execution safe.
 local State = Env.BloxFruitCoreState
 if type(State) ~= "table" then
     State = {
@@ -42,8 +39,6 @@ if type(State) ~= "table" then
     Env.BloxFruitCoreState = State
 end
 
--- Disable the old version's capture hook, if one was installed in this session.
--- Its callback checks State.RegisterHit dynamically, so clearing it makes that hook inert.
 State.RegisterHit = nil
 State.HitId = nil
 State.HookInstalled = nil
@@ -69,7 +64,6 @@ local function KeepUIConnection(Connection)
     return Connection
 end
 
--- Small UI helpers.
 local function Create(ClassName, Properties, Parent)
     local Object = Instance.new(ClassName)
     for Property, Value in pairs(Properties) do
@@ -433,7 +427,6 @@ MinimizeButton.MouseButton1Click:Connect(function()
     MinimizeButton.Text = Minimized and "+" or "—"
 end)
 
--- Drag the compact window by its top bar.
 local Dragging = false
 local DragStart = nil
 local StartPosition = nil
@@ -530,8 +523,6 @@ end)
 RefreshToggle()
 RefreshMeleeToggle()
 
--- Collect every living NPC within range.
--- Store BaseParts directly to avoid allocating one wrapper table per target.
 local function GetTargets()
     local Character = LocalPlayer.Character
     local Root = Character and Character:FindFirstChild("HumanoidRootPart")
@@ -561,7 +552,6 @@ local function GetTargets()
     return Targets
 end
 
--- One attack registration per cycle, followed by one hit request per nearby NPC.
 local function RunFastAttack()
     local Targets = GetTargets()
     State.TargetCount = #Targets
@@ -570,7 +560,6 @@ local function RunFastAttack()
         return
     end
 
-    -- This is the call shape verified in the in-game test: no HitId argument.
     RegisterAttack:FireServer(0.1)
 
     for _, TargetPart in ipairs(Targets) do
@@ -633,7 +622,6 @@ task.spawn(function()
             continue
         end
 
-        -- Match the observed AddPoint call: one point per request.
         local Success, ErrorMessage = pcall(function()
             CommF:InvokeServer("AddPoint", "Melee", 1)
         end)
