@@ -1,7 +1,6 @@
 -- Blox Fruits | Shared Enemy Utilities
 
 return function(Context)
-    local LocalPlayer = Context.LocalPlayer
     local Enemies = Context.Enemies
 
     local function GetHumanoid(Model)
@@ -120,64 +119,6 @@ return function(Context)
         return nil
     end
 
-    local SimulationRadiusAttempted = false
-
-    local function PrepareBring()
-        if SimulationRadiusAttempted then
-            return
-        end
-        SimulationRadiusAttempted = true
-
-        -- Optional executor support. Bring is best-effort when these APIs are absent.
-        if type(sethiddenproperty) == "function" then
-            pcall(sethiddenproperty, LocalPlayer, "SimulationRadius", 1000)
-        elseif type(setsimulationradius) == "function" then
-            pcall(setsimulationradius, 1000, 1000)
-        end
-    end
-
-    local function Bring(Name, PlayerRoot, MaxDistance, MaxTargets)
-        if not PlayerRoot or not PlayerRoot.Parent then
-            return 0
-        end
-
-        PrepareBring()
-
-        local Limit = math.clamp(math.floor(tonumber(MaxTargets) or 12), 1, 30)
-        local DistanceLimit = math.clamp(tonumber(MaxDistance) or 350, 30, 1000)
-        local Moved = 0
-
-        for _, Model in ipairs(Enemies:GetChildren()) do
-            if Moved >= Limit then
-                break
-            end
-
-            if IsAliveEnemy(Model, Name) then
-                local Root = GetRoot(Model)
-                if (Root.Position - PlayerRoot.Position).Magnitude <= DistanceLimit then
-                    local Column = Moved % 4
-                    local Row = math.floor(Moved / 4)
-                    local Offset = CFrame.new((Column - 1.5) * 5, 0, -8 - Row * 5)
-                    local Destination = PlayerRoot.CFrame * Offset
-
-                    local Success = pcall(function()
-                        Model:PivotTo(Destination)
-                    end)
-
-                    if not Success then
-                        pcall(function()
-                            Root.CFrame = Destination
-                        end)
-                    end
-
-                    Moved = Moved + 1
-                end
-            end
-        end
-
-        return Moved
-    end
-
     return {
         GetHumanoid = GetHumanoid,
         GetRoot = GetRoot,
@@ -185,6 +126,5 @@ return function(Context)
         FindNearest = FindNearest,
         GetTargetParts = GetTargetParts,
         GetSpawnCFrame = GetSpawnCFrame,
-        Bring = Bring,
     }
 end
