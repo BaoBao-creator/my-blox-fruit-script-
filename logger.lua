@@ -289,10 +289,6 @@ if not State.hookInstalled then
                     return OldNamecall(Self, ...)
                 end
 
-                if not State.enabled then
-                    return OldNamecall(Self, ...)
-                end
-
                 local Method = getnamecallmethod()
                 if Method ~= "FireServer" and Method ~= "InvokeServer" then
                     return OldNamecall(Self, ...)
@@ -318,6 +314,11 @@ if not State.hookInstalled then
 
                 local Args = table.pack(...)
                 if State.filterEnabled and GetFilterReason(Self) then
+                    return OldNamecall(Self, table.unpack(Args, 1, Args.n))
+                end
+
+                -- PAUSE skips recording; BYPASS above skips all logger inspection.
+                if not State.enabled then
                     return OldNamecall(Self, table.unpack(Args, 1, Args.n))
                 end
 
@@ -519,7 +520,7 @@ end
 local PauseButton, CopyButton, ClearButton, CloseButton, FilterButton, BypassButton
 
 if CompactToolbar then
-    local ControlsWidth = 255
+    local ControlsWidth = 261
     local X = WindowWidth - 20 - ControlsWidth
     SearchWidth = math.max(32, X - 6)
     Search.Size = UDim2.fromOffset(SearchWidth, 32)
@@ -528,7 +529,7 @@ if CompactToolbar then
     ClearButton = Button("CLEAR", 38, X + 89)
     CloseButton = Button("X", 28, X + 131)
     FilterButton = Button("FILTER", 42, X + 163)
-    BypassButton = Button("PASS OFF", 46, X + 209)
+    BypassButton = Button("BYPASS", 52, X + 209)
 else
     local ControlsWidth = 439
     local X = WindowWidth - 20 - ControlsWidth
@@ -890,7 +891,7 @@ local function RefreshStatus()
     FilterButton.BackgroundColor3 = State.filterEnabled and Colors.selected or Colors.panel2
     BypassButton.Text = State.bypassEnabled
         and (CompactToolbar and "PASS ON" or "BYPASS ON")
-        or (CompactToolbar and "PASS OFF" or "BYPASS OFF")
+        or (CompactToolbar and "BYPASS" or "BYPASS OFF")
     BypassButton.BackgroundColor3 = State.bypassEnabled and Colors.selected or Colors.panel2
 end
 
