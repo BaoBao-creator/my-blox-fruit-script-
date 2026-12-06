@@ -1,8 +1,51 @@
 return function(Env)
+    local HttpService = game:GetService("HttpService")
+    local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
+    local SETTINGS_VERSION = 1
+    local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
+
+    local function ReadSavedSettings()
+        if not HasFileStorage then
+            return nil
+        end
+
+        local ReadSuccess, Raw = pcall(readfile, SETTINGS_FILE)
+        if not ReadSuccess or type(Raw) ~= "string" or Raw == "" then
+            return nil
+        end
+
+        local DecodeSuccess, Data = pcall(function()
+            return HttpService:JSONDecode(Raw)
+        end)
+
+        if not DecodeSuccess or type(Data) ~= "table" or Data.Version ~= SETTINGS_VERSION then
+            warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
+            return nil
+        end
+
+        return Data
+    end
+
     local Config = Env.BloxFruitAutoAttack
     if type(Config) ~= "table" then
         Config = {}
         Env.BloxFruitAutoAttack = Config
+    end
+
+    local SavedSettings = ReadSavedSettings()
+    if SavedSettings then
+        if SavedSettings.AttackSpeed ~= nil then
+            Config.AttackSpeed = SavedSettings.AttackSpeed
+        end
+        if SavedSettings.AttackRange ~= nil then
+            Config.AttackRange = SavedSettings.AttackRange
+        end
+        if SavedSettings.AutoStatAmount ~= nil then
+            Config.AutoStatAmount = SavedSettings.AutoStatAmount
+        end
+        if type(SavedSettings.AutoStatPriority) == "table" then
+            Config.AutoStatPriority = SavedSettings.AutoStatPriority
+        end
     end
 
     local StatOptions = {
@@ -23,6 +66,7 @@ return function(Env)
 
     local DefaultPriority = { "Melee", "Defense", "Sword" }
 
+    -- Runtime toggles intentionally reset on every execution.
     Config.Enabled = false
     Config.AutoStatEnabled = false
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
@@ -90,6 +134,57 @@ return function(Env)
         return Connection
     end
 
+    local SaveQueued = false
+
+    local function SaveSettings()
+        if not HasFileStorage then
+            return false
+        end
+
+        if SaveQueued then
+            return true
+        end
+
+        SaveQueued = true
+        task.delay(0.7, function()
+            SaveQueued = false
+            if State.Generation ~= Generation then
+                return
+            end
+
+            local Data = {
+                Version = SETTINGS_VERSION,
+                AttackSpeed = Config.AttackSpeed,
+                AttackRange = Config.AttackRange,
+                AutoStatAmount = Config.AutoStatAmount,
+                AutoStatPriority = {
+                    Config.AutoStatPriority[1],
+                    Config.AutoStatPriority[2],
+                    Config.AutoStatPriority[3],
+                },
+            }
+
+            local EncodeSuccess, Encoded = pcall(function()
+                return HttpService:JSONEncode(Data)
+            end)
+            if not EncodeSuccess then
+                warn("[BF Control] Could not encode settings: " .. tostring(Encoded))
+                return
+            end
+
+            local WriteSuccess, WriteError = pcall(writefile, SETTINGS_FILE, Encoded)
+            if not WriteSuccess then
+                warn("[BF Control] Could not save settings: " .. tostring(WriteError))
+            end
+        end)
+
+        return true
+    end
+
+    if not HasFileStorage then
+        warn("[BF Control] Persistent settings unavailable: executor must support readfile and writefile.")
+    end
+
     return {
         Config = Config,
         State = State,
@@ -97,5 +192,6 @@ return function(Env)
         StatOptions = StatOptions,
         StatLabels = StatLabels,
         KeepUIConnection = KeepUIConnection,
+        SaveSettings = SaveSettings,
     }
 end
