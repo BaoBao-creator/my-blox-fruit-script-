@@ -530,7 +530,7 @@ end))
 local function GetAvailableStatPoints()
     local Data = LocalPlayer:FindFirstChild("Data")
     local Points = Data and Data:FindFirstChild("Points")
-    if not Points then
+    if not Points or not (Points:IsA("IntValue") or Points:IsA("NumberValue")) then
         return nil
     end
 
@@ -687,7 +687,7 @@ task.spawn(function()
             continue
         end
 
-        task.wait(0.25)
+        task.wait(0.5)
 
         local Remaining = GetAvailableStatPoints()
         if Remaining ~= nil and Remaining >= Available then
