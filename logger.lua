@@ -862,7 +862,6 @@ local function ExportAll()
         )
     end
     Lines[#Lines + 1] = ""
-    }
 
     local Groups = GetAllGroups()
     for _, Group in ipairs(Groups) do
