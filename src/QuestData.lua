@@ -145,6 +145,13 @@ return function(Context)
             return Position
         elseif typeof(Position) == "Vector3" then
             return CFrame.new(Position)
+        elseif type(Position) == "table" then
+            local X = tonumber(Position.X or Position.x or Position[1])
+            local Y = tonumber(Position.Y or Position.y or Position[2])
+            local Z = tonumber(Position.Z or Position.z or Position[3])
+            if X and Y and Z then
+                return CFrame.new(X, Y, Z)
+            end
         end
 
         local Model = FindNPC(Giver.Name)
@@ -260,6 +267,7 @@ return function(Context)
                                 Slot = Slot,
                                 Mob = MobName,
                                 Count = Count,
+                                IsBoss = Tier.IsBoss == true or Tier.Boss == true or Count == 1,
                                 NPC = QuestNPCNames[QuestName],
                                 Title = tostring(Tier.Name or MobName),
                             }
@@ -302,12 +310,12 @@ return function(Context)
 
     BuildEntries()
 
-    local function GetBestQuest(Level, Origin)
+    local function GetBestQuest(Level, Origin, ExcludedMobs)
         Level = tonumber(Level) or 1
 
         for Index = #Entries, 1, -1 do
             local Entry = Entries[Index]
-            if Level >= Entry.Min then
+            if Level >= Entry.Min and not (ExcludedMobs and ExcludedMobs[Entry.Mob]) then
                 local Result = table.clone(Entry)
                 Result.QuestGiver = SelectGiver(Entry.Quest, Origin)
 
