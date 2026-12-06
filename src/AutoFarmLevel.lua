@@ -90,7 +90,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 30),
         Size = UDim2.new(1, -100, 0, 17),
         BackgroundTransparency = 1,
-        Text = "Pull current quest mobs nearby",
+        Text = "Group matching mobs around the target",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -402,6 +402,8 @@ return function(Context)
         local PlayerRoot = Movement.GetRoot()
         local Target = QuestData.GetBestQuest(Level, PlayerRoot and PlayerRoot.Position)
         if not Target then
+            ActiveAnchor = nil
+            Movement.Stop()
             SetStatus(QuestData.GetError() or "NO LEVEL QUEST DATA", true)
             SetQuestLabel(nil)
             SetFarmAttack(false)
