@@ -59,15 +59,9 @@ return function(Context)
         end
     end
 
-    local function SetFastAttackEnabled(Enabled)
-        Config.Enabled = Enabled == true
-        RefreshToggle()
-    end
-
-    State.SetFastAttackEnabled = SetFastAttackEnabled
-
     ToggleButton.MouseButton1Click:Connect(function()
-        SetFastAttackEnabled(not Config.Enabled)
+        Config.Enabled = not Config.Enabled
+        RefreshToggle()
     end)
 
     local function MakeSlider(Y, Title, ConfigKey, Minimum, Maximum, Step, Formatter)
@@ -197,16 +191,6 @@ return function(Context)
             return {}
         end
 
-        if Config.AutoFarmEnabled then
-            if not State.AutoFarmAttackEnabled or not State.AutoFarmTargetName then
-                return {}
-            end
-            return EnemyUtils.GetTargetParts(
-                Root.Position,
-                Config.AttackRange,
-                State.AutoFarmTargetName
-            )
-        end
         return EnemyUtils.GetTargetParts(Root.Position, Config.AttackRange, nil)
     end
 
