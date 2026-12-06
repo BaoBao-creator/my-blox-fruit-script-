@@ -69,8 +69,6 @@ return function(Env)
     -- Runtime toggles intentionally reset on every execution.
     Config.Enabled = false
     Config.AutoStatEnabled = false
-    Config.AutoFarmEnabled = false
-    Config.AutoFarmBringEnabled = false
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
@@ -109,14 +107,6 @@ return function(Env)
         }
         Env.BloxFruitCoreState = State
     end
-
-    if type(State.StopMovement) == "function" then
-        pcall(State.StopMovement)
-    end
-    State.StopMovement = nil
-    State.AutoFarmAttackEnabled = false
-    State.AutoFarmTargetName = nil
-    State.SetFastAttackEnabled = nil
 
     State.RegisterHit = nil
     State.HitId = nil
