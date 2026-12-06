@@ -6,6 +6,7 @@ return function(Context)
     local CommF = Context.CommF
     local StatOptions = Context.StatOptions
     local StatLabels = Context.StatLabels
+    local SaveSettings = Context.SaveSettings
 
     local UI = Context.UI
     local Create = UI.Create
@@ -100,8 +101,13 @@ return function(Context)
             return
         end
 
+        local PreviousValue = Config.AutoStatAmount
         Config.AutoStatAmount = math.clamp(math.floor(Value), 1, 1000)
         AmountInput.Text = tostring(Config.AutoStatAmount)
+
+        if Config.AutoStatAmount ~= PreviousValue and type(SaveSettings) == "function" then
+            SaveSettings()
+        end
     end)
 
     local PriorityButtons = {}
@@ -231,6 +237,11 @@ return function(Context)
 
                 Config.AutoStatPriority[Index] = OptionValue
                 RefreshPriorityLabels()
+
+                if type(SaveSettings) == "function" then
+                    SaveSettings()
+                end
+
                 if DropdownPopup then
                     DropdownPopup:Destroy()
                     DropdownPopup = nil
