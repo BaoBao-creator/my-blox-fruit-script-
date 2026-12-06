@@ -9,7 +9,7 @@
   },
   "README.md": "Usage instructions, runtime requirements, setting persistence, module loading, and logger scope.",
   "main.lua": "Modular entry point; passes shared configuration and the settings persistence callback to feature modules.",
-  "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a pass-through bypass toggle.",
+  "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads, validates, and debounces saving of persistent user settings; initializes shared runtime state and connection cleanup.",
     "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
