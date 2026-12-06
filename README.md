@@ -36,7 +36,7 @@ Run the same main loader to use the **Auto Farm** tab.
 - Reads quest tiers and level requirements from the live `ReplicatedStorage.Quests` module and resolves quest givers from the dialogue / NPC registry.
 - Moves to the quest giver, accepts the quest through `CommF_:InvokeServer("StartQuest", quest, slot)`, then farms only that quest's mob.
 - Re-evaluates the quest after level changes and abandons the previous leveling quest before switching.
-- Uses shared movement and enemy utilities. **Bring matching mobs** is a separate toggle and starts OFF.
+- Uses shared movement, enemy lookup, and a dedicated Bring service. **Bring matching mobs** is a separate toggle and starts OFF.
 - Auto Farm Level and Bring both start OFF every time the script runs.
 
 Quest data is discovered from the running game instead of a large hardcoded level/coordinate table. Internal game modules can still change, so live testing is required after updates.
