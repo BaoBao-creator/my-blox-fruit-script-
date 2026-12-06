@@ -21,7 +21,7 @@ Auto-select the highest level-eligible regular quest available in the current se
 - Added `Movement.lua`, `EnemyUtils.lua`, `Bring.lua`, `QuestData.lua`, and `AutoFarmLevel.lua`.
 - Added the Auto Farm UI tab; Bring remains a separate OFF-by-default toggle.
 - Fast Attack reuses the shared enemy target lookup and filters to the active quest mob while Auto Farm is driving it.
-- Quest NPC lookup resolves the `workspace.NPCs` folder at call time; cached quest state is ignored when the quest UI is hidden; Bring has an internal 0.75-second rate limit.
+- Quest NPC lookup resolves the `workspace.NPCs` folder at call time; missing game modules are retried every five seconds; cached quest state is ignored when the quest UI is hidden; visible UI progress is used when the quest event omits it; Bring has an internal 0.75-second rate limit.
 
 ## Verification
 - Static GitHub checks: module paths, UI wiring, target filtering, runtime toggle reset, quest call wiring, and SDA paths validated.
