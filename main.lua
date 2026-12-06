@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local Enemies = workspace:WaitForChild("Enemies")
@@ -38,6 +39,10 @@ local ConfigFactory = LoadModule("Config")
 local UIFactory = LoadModule("UI")
 local FastAttackFactory = LoadModule("FastAttack")
 local AutoStatFactory = LoadModule("AutoStat")
+local MovementFactory = LoadModule("Movement")
+local EnemyUtilsFactory = LoadModule("EnemyUtils")
+local QuestDataFactory = LoadModule("QuestData")
+local AutoFarmLevelFactory = LoadModule("AutoFarmLevel")
 
 local Shared = ConfigFactory(Env)
 
@@ -53,14 +58,22 @@ local Context = {
     LocalPlayer = LocalPlayer,
     CoreGui = CoreGui,
     UserInputService = UserInputService,
+    TweenService = TweenService,
+    Workspace = workspace,
+    ReplicatedStorage = ReplicatedStorage,
     Enemies = Enemies,
     RegisterAttack = RegisterAttack,
     RegisterHit = RegisterHit,
     CommF = CommF,
 }
 
+Context.Movement = MovementFactory(Context)
+Context.EnemyUtils = EnemyUtilsFactory(Context)
+Context.QuestData = QuestDataFactory(Context)
 Context.UI = UIFactory(Context)
+
 FastAttackFactory(Context)
 AutoStatFactory(Context)
+AutoFarmLevelFactory(Context)
 
-warn("[BF Control] Loaded. Fast Attack is ready.")
+warn("[BF Control] Loaded. Fast Attack, Auto Stat, and Auto Farm Level are ready.")
