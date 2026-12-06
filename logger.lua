@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
-local VERSION = 2
+local VERSION = 3
 local Previous = ENV.__BF_REMOTE_LOGGER
 local State
 
@@ -43,6 +43,10 @@ else
         groups = {},
         groupOrder = {},
         total = 0,
+        filteredTotal = 0,
+        filteredGroups = {},
+        filteredOrder = {},
+        filterEnabled = true,
         maxGroups = 250,
         maxVariants = 12,
         dirty = true,
@@ -54,6 +58,10 @@ end
 
 State.active = true
 State.enabled = true
+State.filteredTotal = State.filteredTotal or 0
+State.filteredGroups = State.filteredGroups or {}
+State.filteredOrder = State.filteredOrder or {}
+if State.filterEnabled == nil then State.filterEnabled = true end
 State.uiGeneration = (State.uiGeneration or 0) + 1
 local UIGeneration = State.uiGeneration
 State.uiConnections = {}
@@ -73,6 +81,47 @@ end
 local function SafeString(Value)
     local OK, Result = pcall(tostring, Value)
     return OK and Result or "<unreadable>"
+end
+
+-- Default filter profile is based on the uploaded 367-call session log.
+-- Only high-confidence UI / clock / analytics / telemetry noise is excluded.
+-- Unknown remotes remain visible. xisd and CommE are deliberately retained.
+local FILTER_RULES = {
+    ["ReplicatedStorage.Remotes.GetProfileBackgroundList"] = "UI: profile background list",
+    ["ReplicatedStorage.Remotes.GetIsComingSoon"] = "UI: coming-soon status",
+    ["ReplicatedStorage.Remotes.Clock.DelayedRequestFunction"] = "System: clock synchronization",
+    ["ReplicatedStorage.Modules.Net.RE/OnAnalyticsActivity"] = "Telemetry: effect activity registration",
+    ["ReplicatedStorage.Remotes.OnAnalyticsUpdate"] = "Telemetry: performance / client metrics",
+    ["ReplicatedStorage.Modules.Net.RE/InputTelemetry"] = "Telemetry: input statistics",
+    ["ReplicatedStorage.Remotes.GetUpdates"] = "UI: news / update panel",
+    ["ReplicatedStorage.Remotes.GetSetting"] = "Settings: mobile control preferences",
+}
+
+local function GetFilterReason(Object)
+    return FILTER_RULES[SafePath(Object)]
+end
+
+local function RecordFiltered(Object, Method, Reason)
+    local Path = SafePath(Object)
+    local Key = Path .. "\31" .. Method
+    local Entry = State.filteredGroups[Key]
+
+    if not Entry then
+        Entry = {
+            path = Path,
+            method = Method,
+            reason = Reason,
+            count = 0,
+            lastAt = os.date("%H:%M:%S"),
+        }
+        State.filteredGroups[Key] = Entry
+        State.filteredOrder[#State.filteredOrder + 1] = Key
+    end
+
+    Entry.count = Entry.count + 1
+    Entry.lastAt = os.date("%H:%M:%S")
+    State.filteredTotal = State.filteredTotal + 1
+    State.dirty = true
 end
 
 local function Serialize(Value, Depth, Seen)
@@ -282,6 +331,14 @@ if not State.hookInstalled then
                 end
 
                 local Args = table.pack(...)
+                if State.filterEnabled then
+                    local Reason = GetFilterReason(Self)
+                    if Reason then
+                        RecordFiltered(Self, Method, Reason)
+                        return OldNamecall(Self, table.unpack(Args, 1, Args.n))
+                    end
+                end
+
                 local Group, Variant
                 local Logged, LogError = pcall(function()
                     Group, Variant = RecordCall(Self, Method, Args, GetCaller())
@@ -477,20 +534,24 @@ local function Button(Text, Width, PositionX)
     return B
 end
 
-local PauseButton, CopyButton, ClearButton, CloseButton
+local PauseButton, CopyButton, ClearButton, CloseButton, FilterButton
 
 if CompactToolbar then
+    SearchWidth = math.floor((WindowWidth - 20) * 0.27)
+    Search.Size = UDim2.fromOffset(SearchWidth, 32)
     local X = SearchWidth + 6
-    PauseButton = Button("PAUSE", 42, X)
-    CopyButton = Button("COPY", 48, X + 46)
-    ClearButton = Button("CLEAR", 42, X + 98)
-    CloseButton = Button("X", 34, X + 144)
+    PauseButton = Button("PAUSE", 38, X)
+    CopyButton = Button("COPY", 43, X + 42)
+    ClearButton = Button("CLEAR", 38, X + 89)
+    CloseButton = Button("X", 28, X + 131)
+    FilterButton = Button("FILTER", 42, X + 163)
 else
     local X = math.floor(WindowWidth * 0.37)
     PauseButton = Button("PAUSE", 62, X)
     CopyButton = Button("COPY ALL", 75, X + 68)
     ClearButton = Button("CLEAR", 58, X + 149)
     CloseButton = Button("CLOSE", 58, X + 213)
+    FilterButton = Button("FILTER ON", 72, X + 277)
 end
 
 local ContentY = 88
@@ -773,10 +834,34 @@ end
 local function ExportAll()
     local Lines = {
         "BLOX FRUITS REMOTE INSPECTOR",
-        "Captured calls: " .. tostring(State.total),
+        "Recorded calls (after filter): " .. tostring(State.total),
+        "Filtered calls: " .. tostring(State.filteredTotal or 0),
         "Groups retained: " .. tostring(#State.groupOrder),
+        "Filter enabled: " .. tostring(State.filterEnabled == true),
         "Note: This is client-visible Remote API logging, not a raw packet capture.",
         "",
+        "FILTERED REMOTE SUMMARY:",
+    }
+
+    local FilteredKeys = {}
+    for _, Key in ipairs(State.filteredOrder or {}) do
+        if State.filteredGroups[Key] then
+            FilteredKeys[#FilteredKeys + 1] = Key
+        end
+    end
+    table.sort(FilteredKeys)
+
+    for _, Key in ipairs(FilteredKeys) do
+        local Entry = State.filteredGroups[Key]
+        Lines[#Lines + 1] = string.format(
+            "[%d filtered] %s | %s | %s",
+            Entry.count,
+            Entry.method,
+            Entry.path,
+            Entry.reason
+        )
+    end
+    Lines[#Lines + 1] = ""
     }
 
     local Groups = GetAllGroups()
@@ -814,18 +899,34 @@ local function RefreshStatus()
         Status.Text = "HOOK ERROR  •  " .. (State.hookError or "unavailable")
         Status.TextColor3 = Color3.fromRGB(225, 120, 120)
     elseif State.enabled then
-        Status.Text = "RECORDING  •  " .. tostring(State.total) .. " calls"
+        Status.Text = string.format(
+            "REC  •  %d kept  •  %d filtered",
+            State.total,
+            State.filteredTotal or 0
+        )
         Status.TextColor3 = Color3.fromRGB(145, 205, 160)
     else
-        Status.Text = "PAUSED  •  " .. tostring(State.total) .. " calls"
+        Status.Text = string.format(
+            "PAUSED  •  %d kept  •  %d filtered",
+            State.total,
+            State.filteredTotal or 0
+        )
         Status.TextColor3 = Colors.muted
     end
 
     PauseButton.Text = State.enabled and "PAUSE" or "RESUME"
+    FilterButton.Text = State.filterEnabled and (CompactToolbar and "FILTER" or "FILTER ON")
+        or (CompactToolbar and "ALL" or "FILTER OFF")
+    FilterButton.BackgroundColor3 = State.filterEnabled and Colors.selected or Colors.panel2
 end
 
 PauseButton.MouseButton1Click:Connect(function()
     State.enabled = not State.enabled
+    RefreshStatus()
+end)
+
+FilterButton.MouseButton1Click:Connect(function()
+    State.filterEnabled = not State.filterEnabled
     RefreshStatus()
 end)
 
@@ -844,6 +945,9 @@ ClearButton.MouseButton1Click:Connect(function()
     State.groups = {}
     State.groupOrder = {}
     State.total = 0
+    State.filteredTotal = 0
+    State.filteredGroups = {}
+    State.filteredOrder = {}
     State.dirty = true
     SelectedKey = nil
     RenderGroups()
