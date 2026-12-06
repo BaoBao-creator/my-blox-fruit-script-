@@ -62,7 +62,7 @@ Unknown remotes are kept by default. `ReplicatedStorage.Remotes.xisd` is deliber
 
 ## Logger bypass
 
-BYPASS is OFF by default. Turn it ON to take the logger's fast pass-through path: the hook immediately forwards each remote call to the original namecall without inspecting or recording it. Turn it OFF to resume normal inspection. This does not uninstall the metamethod hook or block/unblock game requests; it only bypasses the logger's observation logic. FILTER remains independent.
+BYPASS is OFF by default. Turn it ON to take the logger's fast pass-through path: the hook immediately forwards each remote call to the original namecall without inspecting or recording it. Turn it OFF to resume normal inspection. PAUSE stops recording while retaining the logger's basic method/filter checks; BYPASS skips those checks too. Neither option cancels or blocks game requests, and BYPASS does not uninstall the metamethod hook. FILTER remains independent.
 
 ## What the sample log showed
 
