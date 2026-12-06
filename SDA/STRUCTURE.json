@@ -17,12 +17,12 @@
   "src": {
     "Config.lua": "Loads, validates, and debounces saving of persistent user settings; initializes shared runtime state and connection cleanup.",
     "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
-    "FastAttack.lua": "Implements attack controls and loop; supports a quest-mob filter supplied by Auto Farm Level.",
+    "FastAttack.lua": "Shared attack controls and loop; Auto Farm reuses the same toggle, restores its previous state, and restricts targets to the active quest mob.",
     "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
-    "Movement.lua": "Shared cancellable character tween movement.",
+    "Movement.lua": "Shared cancellable tween travel plus AlignPosition-based hover stabilization.",
     "EnemyUtils.lua": "Shared enemy discovery, spawn lookup, and attack target filtering.",
-    "QuestData.lua": "Builds compact level quest entries from live game quest, dialogue, and NPC modules.",
-    "AutoFarmLevel.lua": "Selects and accepts the best available level quest, routes to matching mobs, and coordinates quest-scoped Fast Attack.",
+    "QuestData.lua": "Builds level quest entries, resolves live quest-giver positions, flags one-target boss quests, and filters temporarily unavailable boss entries.",
+    "AutoFarmLevel.lua": "Checks boss spawn availability before accepting boss quests, falls back to a lower regular quest when absent, stabilizes hover, and coordinates shared Fast Attack state.",
     "Bring.lua": "Shared enemy grouping service with rate limiting and optional executor simulation-radius support."
   }
 }
