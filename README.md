@@ -1,6 +1,6 @@
 # Blox Fruits — Simple Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. Fast Attack, Auto Stat, and Auto Farm Level are maintained as separate modules under `src/`, while `main.lua` remains the single entry point.
+Lightweight Roblox executor scripts with separate loadstrings. Fast Attack and Auto Stat are maintained as separate modules under `src/`, while `main.lua` remains the single entry point. Auto Farm Level has been removed from runtime and archived while it is redesigned.
 
 ## 1. Fast Attack
 
@@ -22,24 +22,17 @@ Attack interval, attack range, Auto Stat batch size, and the three stat prioriti
 
 - Settings are stored in the executor file `MyBloxFruitScript_Settings.json`.
 - The executor must support both `readfile` and `writefile` for persistent settings. Without them, the script still runs but settings are not saved between executions.
-- Fast Attack, Auto Stat, Auto Farm Level, and Bring toggles are deliberately **not** saved; all start OFF every time for safety.
+- Fast Attack and Auto Stat toggles are deliberately **not** saved; both start OFF every time for safety.
 
 Source: [main.lua](main.lua)
 
-The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, `src/AutoStat.lua`, `src/Movement.lua`, `src/EnemyUtils.lua`, `src/Bring.lua`, `src/QuestData.lua`, and `src/AutoFarmLevel.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the full script.
+The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, `src/AutoStat.lua`, and `src/EnemyUtils.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the active features.
 
-## 2. Auto Farm Level
+## 2. Auto Farm Level — archived
 
-Run the same main loader to use the **Auto Farm** tab.
+Auto Farm Level is currently **disabled and removed from the runtime loader** while it is redesigned from scratch. The complete previous implementation and its integration snapshots are preserved under `archive/auto-farm-level-v1/` for reference only. Nothing in that archive is loaded by `main.lua`.
 
-- Selects the highest level-eligible quest and resolves its quest giver from live GuideModule data. Single-target/boss quests are checked at their spawn before acceptance; if no live boss appears after the player reaches the marker, that boss is temporarily skipped and the next eligible regular quest is selected.
-- Reads quest tiers from `ReplicatedStorage.Quests` and resolves quest-giver instances and stored positions from `GuideModule.Data.NPCList` by `InternalQuestName`. It no longer depends on the NPC model being visible in `workspace.NPCs`.
-- Moves to the quest giver, accepts the quest through `CommF_:InvokeServer("StartQuest", quest, slot)`, then farms only that quest's mob.
-- Re-evaluates the quest after level changes and abandons the previous leveling quest before switching.
-- The player uses a fixed hover altitude above a stable anchor mob; an AlignPosition hold prevents gravity-driven drop/re-rise cycles. Travel speed is reduced from 250 to 225 (10%). The dedicated Bring service still groups other matching mobs around that anchor. **Bring matching mobs** is a separate toggle and starts OFF.
-- Auto Farm Level and Bring both start OFF every time the script runs.
-
-Quest tiers and quest-giver locations are discovered from the running game instead of a large hardcoded level/coordinate table. The GuideModule NPC list maps actual instances and stored positions to their internal quest names. Internal game modules can still change, so live testing is required after updates. Bring remains best-effort: client-side enemy repositioning may not replicate to the server without network ownership. Bring is best-effort: it uses client-side enemy repositioning and optional executor simulation-radius support; whether those moves replicate to the server depends on network ownership and may vary by executor/game update.
+The active UI currently contains only Fast Attack and Auto Stat. No previous farm modules or behaviors are active.
 
 ## 3. Remote Inspector / Logger
 
