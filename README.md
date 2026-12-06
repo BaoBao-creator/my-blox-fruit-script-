@@ -32,7 +32,7 @@ The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, `src/Au
 
 Run the same main loader to use the **Auto Farm** tab.
 
-- Selects the highest regular level quest whose quest giver is available in the current server.
+- Selects the highest regular level quest matching the current level and resolves its quest giver from live GuideModule data.
 - Reads quest tiers from `ReplicatedStorage.Quests` and resolves quest-giver instances and stored positions from `GuideModule.Data.NPCList` by `InternalQuestName`. It no longer depends on the NPC model being visible in `workspace.NPCs`.
 - Moves to the quest giver, accepts the quest through `CommF_:InvokeServer("StartQuest", quest, slot)`, then farms only that quest's mob.
 - Re-evaluates the quest after level changes and abandons the previous leveling quest before switching.
