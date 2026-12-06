@@ -32,7 +32,7 @@ Source: [logger.lua](logger.lua)
 
 ## Logger filters
 
-Filtering is ON by default. The current profile hides known UI, clock, settings, analytics, and telemetry noise observed in the user's sample log:
+Filtering is ON by default. The filter rules ignore known UI, clock, settings, analytics, and telemetry remotes observed in the user's sample log:
 
 - `GetProfileBackgroundList`
 - `GetIsComingSoon`
@@ -43,7 +43,7 @@ Filtering is ON by default. The current profile hides known UI, clock, settings,
 - `GetUpdates`
 - `GetSetting`
 
-Filtered calls are not stored with their arguments; only counts, paths, methods, and reasons are retained for the export summary. This keeps the log small and avoids retaining irrelevant payloads. Turn the filter OFF to capture all future calls. To change the default profile, edit `FILTER_RULES` near the top of `logger.lua`.
+When FILTER is ON, matching calls are passed through to the game but are completely ignored by the logger: no call count, path, reason, caller, arguments, or group is retained. When FILTER is OFF, all future matching calls are logged normally. Changing the toggle affects future calls only; previously captured entries remain until cleared. To change the default profile, edit `FILTER_RULES` near the top of `logger.lua`.
 
 Unknown remotes are kept by default. `ReplicatedStorage.Remotes.xisd` is deliberately not filtered because the sample shows calls from both effect setup and a `Gun_M1` request path. `CommE` is also retained because its observed `Dodge` and `DoubleJump` calls are gameplay movement events.
 
