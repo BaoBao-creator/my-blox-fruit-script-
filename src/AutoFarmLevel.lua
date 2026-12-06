@@ -239,6 +239,15 @@ return function(Context)
     end
 
     local function ReadActiveQuest()
+        local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        local MainGui = PlayerGui and PlayerGui:FindFirstChild("Main")
+        local QuestFrame = MainGui and MainGui:FindFirstChild("Quest")
+
+        -- A cached QuestUpdate packet must not keep an already hidden quest active.
+        if QuestFrame and not QuestFrame.Visible then
+            return nil, false
+        end
+
         local Snapshot = ActiveQuestSnapshot
         if type(Snapshot) == "table" and type(Snapshot.Info) == "table" then
             local MobName, Count = QuestData.ParseTask(Snapshot.Info.Task)
@@ -257,10 +266,6 @@ return function(Context)
                 Required = Count,
             }, true
         end
-
-        local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-        local MainGui = PlayerGui and PlayerGui:FindFirstChild("Main")
-        local QuestFrame = MainGui and MainGui:FindFirstChild("Quest")
 
         if not QuestFrame or not QuestFrame.Visible then
             return nil, false
@@ -303,6 +308,7 @@ return function(Context)
     local PendingQuestKey = nil
     local PendingQuestAt = 0
     local NextQuestAttemptAt = 0
+    local LastBringAt = 0
 
     local function AcceptQuest(Target)
         SetFarmAttack(false)
@@ -468,7 +474,8 @@ return function(Context)
         Movement.Stop()
         SetFarmAttack(true, Target.Mob)
 
-        if Config.AutoFarmBringEnabled then
+        if Config.AutoFarmBringEnabled and os.clock() - LastBringAt >= 0.8 then
+            LastBringAt = os.clock()
             EnemyUtils.Bring(Target.Mob, Root, 350, 12)
         end
 
