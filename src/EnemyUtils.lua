@@ -86,6 +86,12 @@ return function(Context)
         return Targets
     end
 
+    local function NormalizeSpawnName(Name)
+        return string.lower(
+            tostring(Name):gsub("%s*%b[]", ""):gsub("%s+", " "):match("^%s*(.-)%s*$")
+        )
+    end
+
     local function GetSpawnCFrame(Name)
         local WorldOrigin = workspace:FindFirstChild("_WorldOrigin")
         local SpawnFolder = WorldOrigin and WorldOrigin:FindFirstChild("EnemySpawns")
@@ -95,8 +101,10 @@ return function(Context)
 
         local Spawn = SpawnFolder:FindFirstChild(Name)
         if not Spawn then
+            local WantedName = NormalizeSpawnName(Name)
             for _, Descendant in ipairs(SpawnFolder:GetDescendants()) do
-                if Descendant.Name == Name then
+                if Descendant.Name == Name
+                    or NormalizeSpawnName(Descendant.Name) == WantedName then
                     Spawn = Descendant
                     break
                 end
@@ -109,6 +117,8 @@ return function(Context)
 
         if Spawn:IsA("BasePart") then
             return Spawn.CFrame
+        elseif Spawn:IsA("Attachment") then
+            return Spawn.WorldCFrame
         elseif Spawn:IsA("Model") then
             local Success, Result = pcall(function()
                 return Spawn:GetPivot()
@@ -116,7 +126,13 @@ return function(Context)
             return Success and Result or nil
         end
 
-        return nil
+        local Part = Spawn:FindFirstChildWhichIsA("BasePart", true)
+        if Part then
+            return Part.CFrame
+        end
+
+        local Attachment = Spawn:FindFirstChildWhichIsA("Attachment", true)
+        return Attachment and Attachment.WorldCFrame or nil
     end
 
     return {
