@@ -491,7 +491,13 @@ return function(Context)
 
             PendingQuestKey = nil
             if Target.IsBoss then
-                local SpawnedBoss = EnemyUtils.FindNearest(Target.Mob, PlayerRoot and PlayerRoot.Position)
+                if not PlayerRoot then
+                    SetFarmAttack(false)
+                    SetStatus("WAITING FOR CHARACTER")
+                    return
+                end
+
+                local SpawnedBoss = EnemyUtils.FindNearest(Target.Mob, PlayerRoot.Position)
                 if not SpawnedBoss then
                     local SpawnCFrame = EnemyUtils.GetSpawnCFrame(Target.Mob)
                     if not SpawnCFrame then
