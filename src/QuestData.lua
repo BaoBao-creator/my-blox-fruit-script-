@@ -3,7 +3,6 @@
 return function(Context)
     local ReplicatedStorage = Context.ReplicatedStorage
     local Workspace = Context.Workspace
-    local NPCsFolder = Workspace:FindFirstChild("NPCs")
 
     local function SafeRequire(Module)
         if not Module or not Module:IsA("ModuleScript") then
@@ -77,7 +76,13 @@ return function(Context)
     end
 
     local function FindNPC(Name)
-        if not NPCsFolder or type(Name) ~= "string" or Name == "" then
+        if type(Name) ~= "string" or Name == "" then
+            return nil
+        end
+
+        -- Resolve the folder at call time so startup before NPC streaming is safe.
+        local NPCsFolder = Workspace:FindFirstChild("NPCs")
+        if not NPCsFolder then
             return nil
         end
 
