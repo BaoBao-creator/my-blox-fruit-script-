@@ -41,6 +41,7 @@ local FastAttackFactory = LoadModule("FastAttack")
 local AutoStatFactory = LoadModule("AutoStat")
 local MovementFactory = LoadModule("Movement")
 local EnemyUtilsFactory = LoadModule("EnemyUtils")
+local BringFactory = LoadModule("Bring")
 local QuestDataFactory = LoadModule("QuestData")
 local AutoFarmLevelFactory = LoadModule("AutoFarmLevel")
 
@@ -69,6 +70,7 @@ local Context = {
 
 Context.Movement = MovementFactory(Context)
 Context.EnemyUtils = EnemyUtilsFactory(Context)
+Context.Bring = BringFactory(Context)
 Context.QuestData = QuestDataFactory(Context)
 Context.UI = UIFactory(Context)
 
