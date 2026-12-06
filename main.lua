@@ -1,6 +1,6 @@
 -- Blox Fruits | Simple Fast Attack
 -- Hosted for loadstring execution.
--- Requires an executor that supports the hook APIs used to capture the game's M1 hitId.
+-- Fast Attack uses the tested RegisterAttack/RegisterHit call shape; no HitId hook is needed.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -32,18 +32,23 @@ Config.AutoMeleeEnabled = false
 Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
 Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
 
--- Shared state prevents duplicate loops and duplicate hooks when re-executed.
+-- Shared state prevents duplicate loops and keeps re-execution safe.
 local State = Env.BloxFruitCoreState
 if type(State) ~= "table" then
     State = {
         Generation = 0,
-        HitId = nil,
-        HookInstalled = false,
         TargetCount = 0,
-        HookError = nil,
     }
     Env.BloxFruitCoreState = State
 end
+
+-- Disable the old version's capture hook, if one was installed in this session.
+-- Its callback checks State.RegisterHit dynamically, so clearing it makes that hook inert.
+State.RegisterHit = nil
+State.HitId = nil
+State.HookInstalled = nil
+State.HookError = nil
+State.LastError = nil
 
 if type(State.UIConnections) == "table" then
     for _, Connection in ipairs(State.UIConnections) do
@@ -57,49 +62,11 @@ State.UIConnections = {}
 State.Generation = (State.Generation or 0) + 1
 local Generation = State.Generation
 State.Config = Config
-State.RegisterHit = RegisterHit
 State.TargetCount = 0
 
 local function KeepUIConnection(Connection)
     State.UIConnections[#State.UIConnections + 1] = Connection
     return Connection
-end
-
--- Capture the same hitId sent by the game's own normal M1.
-if not State.HookInstalled then
-    if hookmetamethod and getnamecallmethod and checkcaller and newcclosure then
-        local OldNamecall
-        local Success, ErrorMessage = pcall(function()
-            OldNamecall = hookmetamethod(
-                game,
-                "__namecall",
-                newcclosure(function(Self, ...)
-                    if Self == State.RegisterHit
-                        and getnamecallmethod() == "FireServer"
-                        and not checkcaller() then
-
-                        local Args = table.pack(...)
-                        if Args[4] ~= nil then
-                            State.HitId = Args[4]
-                        elseif Args.n == 1 and type(Args[1]) == "string" then
-                            State.HitId = Args[1]
-                        end
-                    end
-
-                    return OldNamecall(Self, ...)
-                end)
-            )
-        end)
-
-        if Success then
-            State.HookInstalled = true
-            State.HookError = nil
-        else
-            State.HookError = tostring(ErrorMessage)
-        end
-    else
-        State.HookError = "Required hook APIs are unavailable"
-    end
 end
 
 -- Small UI helpers.
@@ -434,7 +401,7 @@ local StatusLabel = Create("TextLabel", {
     Position = UDim2.fromOffset(14, 308),
     Size = UDim2.new(1, -28, 0, 18),
     BackgroundTransparency = 1,
-    Text = "M1 ONCE TO CAPTURE HIT ID",
+    Text = "FAST ATTACK READY",
     TextColor3 = Colors.Muted,
     TextSize = 10,
     Font = Enum.Font.Gotham,
@@ -454,17 +421,6 @@ local function RefreshToggle()
 end
 
 ToggleButton.MouseButton1Click:Connect(function()
-    if not State.HookInstalled then
-        warn("Fast Attack unavailable: " .. tostring(State.HookError))
-        return
-    end
-
-    if not Config.Enabled and not State.HitId then
-        StatusLabel.Text = "CLICK NORMAL M1 ONCE FIRST"
-        warn("Perform one normal M1 attack to capture hitId.")
-        return
-    end
-
     Config.Enabled = not Config.Enabled
     RefreshToggle()
 end)
@@ -574,6 +530,8 @@ end)
 RefreshToggle()
 RefreshMeleeToggle()
 
+-- Collect every living NPC within range.
+-- Store BaseParts directly to avoid allocating one wrapper table per target.
 local function GetTargets()
     local Character = LocalPlayer.Character
     local Root = Character and Character:FindFirstChild("HumanoidRootPart")
@@ -581,17 +539,21 @@ local function GetTargets()
         return {}
     end
 
+    local RootPosition = Root.Position
+    local Range = Config.AttackRange
+    local RangeSquared = Range * Range
     local Targets = {}
+
     for _, Enemy in ipairs(Enemies:GetChildren()) do
         local Humanoid = Enemy:FindFirstChildOfClass("Humanoid")
-        local Part = Enemy:FindFirstChild("HumanoidRootPart") or Enemy.PrimaryPart
+        if Humanoid and Humanoid.Health > 0 then
+            local Part = Enemy:FindFirstChild("HumanoidRootPart") or Enemy.PrimaryPart
 
-        if Humanoid and Humanoid.Health > 0 and Part and Part:IsA("BasePart") then
-            local Distance = (Part.Position - Root.Position).Magnitude
-            if Distance <= Config.AttackRange then
-                Targets[#Targets + 1] = {
-                    Part = Part,
-                }
+            if Part and Part:IsA("BasePart") then
+                local Offset = Part.Position - RootPosition
+                if Offset:Dot(Offset) <= RangeSquared then
+                    Targets[#Targets + 1] = Part
+                end
             end
         end
     end
@@ -599,47 +561,41 @@ local function GetTargets()
     return Targets
 end
 
-local Combo = 0
+-- One attack registration per cycle, followed by one hit request per nearby NPC.
+local function RunFastAttack()
+    local Targets = GetTargets()
+    State.TargetCount = #Targets
+
+    if #Targets == 0 then
+        return
+    end
+
+    -- This is the call shape verified in the in-game test: no HitId argument.
+    RegisterAttack:FireServer(0.1)
+
+    for _, TargetPart in ipairs(Targets) do
+        if TargetPart.Parent then
+            RegisterHit:FireServer(TargetPart, {})
+        end
+    end
+end
 
 task.spawn(function()
     while State.Generation == Generation do
-        if not Config.Enabled or not State.HitId then
+        if not Config.Enabled then
             State.TargetCount = 0
             task.wait(0.15)
-        else
-            task.wait(math.max(Config.AttackSpeed, 0.08))
-
-            if State.Generation ~= Generation or not Config.Enabled or not State.HitId then
-                continue
-            end
-
-            local Success, ErrorMessage = pcall(function()
-                local Targets = GetTargets()
-                State.TargetCount = #Targets
-
-                if #Targets > 0 then
-                    Combo = (Combo % 4) + 1
-                    RegisterAttack:FireServer(0.4, Combo)
-
-                    for _, Target in ipairs(Targets) do
-                        if Target.Part and Target.Part.Parent then
-                            RegisterHit:FireServer(
-                                Target.Part,
-                                {},
-                                nil,
-                                State.HitId
-                            )
-                        end
-                    end
-                end
-            end)
-
-            if not Success then
-                State.LastError = tostring(ErrorMessage)
-            else
-                State.LastError = nil
-            end
+            continue
         end
+
+        task.wait(math.max(Config.AttackSpeed, 0.08))
+
+        if State.Generation ~= Generation or not Config.Enabled then
+            continue
+        end
+
+        local Success, ErrorMessage = pcall(RunFastAttack)
+        State.LastError = Success and nil or tostring(ErrorMessage)
     end
 end)
 
@@ -715,20 +671,14 @@ task.spawn(function()
     while State.Generation == Generation and ScreenGui.Parent do
         task.wait(0.4)
 
-        if not State.HookInstalled then
-            StatusLabel.Text = "HOOK API UNAVAILABLE"
-        elseif not State.HitId then
-            StatusLabel.Text = "M1 ONCE TO CAPTURE HIT ID"
+        if State.LastError then
+            StatusLabel.Text = "ERROR  /  CHECK EXECUTOR"
         elseif Config.Enabled then
             StatusLabel.Text = string.format("ACTIVE  /  %d TARGETS IN RANGE", State.TargetCount or 0)
         else
             StatusLabel.Text = "READY  /  FAST ATTACK OFF"
         end
-
-        if State.LastError then
-            StatusLabel.Text = "ERROR  /  CHECK EXECUTOR"
-        end
     end
 end)
 
-warn("[BF Control] Loaded. Perform one normal M1 attack, then enable Fast Attack.");
+warn("[BF Control] Loaded. Fast Attack is ready.");
