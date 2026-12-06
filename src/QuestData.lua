@@ -154,7 +154,15 @@ return function(Context)
     local function BuildEntries()
         table.clear(Entries)
 
+        -- Retry discovery if these replicated modules were not ready during script startup.
         if not Quests then
+            Quests = SafeRequire(ReplicatedStorage:FindFirstChild("Quests"))
+        end
+        if not DialoguesList then
+            DialoguesList = SafeRequire(ReplicatedStorage:FindFirstChild("DialoguesList"))
+        end
+
+        if not Quests or not DialoguesList then
             return
         end
 
