@@ -12,8 +12,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - No manual M1 or HitId capture is required.
 - One attack registration is sent per cycle, followed by one hit request for each living NPC in range.
 - Adjust Attack interval (default 0.12 s) and Attack range (default 60 studs).
-- **Auto Melee** spends unallocated stat points on Melee. It reads `LocalPlayer.Data.Points` and uses `CommF_:InvokeServer("AddPoint", "Melee", 1)` one point per request.
-- Auto Melee starts OFF, stops when no points remain, pauses on request errors, and pauses after repeated attempts without a visible points decrease.
+- **Auto Stat** is in its own tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit. Choose **None** to skip a priority slot.
+- It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Each request uses `CommF_:InvokeServer("AddPoint", stat, amount)`.
+- Auto Stat starts OFF. When unspent points reach zero, it waits without turning the toggle OFF and resumes when points become available. Request errors are shown in the tab and retried.
 
 Source: [main.lua](main.lua)
 
