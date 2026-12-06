@@ -22,7 +22,7 @@ return function(Context)
     end
 
     local function AddStroke(Object, Color, Transparency)
-        Create("UIStroke", {
+        return Create("UIStroke", {
             Color = Color,
             Transparency = Transparency or 0,
             Thickness = 1,
@@ -83,7 +83,7 @@ return function(Context)
         BorderSizePixel = 0,
     }, ScreenGui)
     AddCorner(Main, 8)
-    AddStroke(Main, Colors.Border, 0.15)
+    local MainStroke = AddStroke(Main, Colors.Border, 0.15)
 
     local Topbar = Create("Frame", {
         Name = "Topbar",
@@ -219,6 +219,7 @@ return function(Context)
         -- Hide both separators so the collapsed window has a clean edge.
         TopbarDivider.Visible = not Minimized
         TabDivider.Visible = not Minimized
+        MainStroke.Transparency = Minimized and 1 or 0.15
 
         Main.Size = Minimized
             and UDim2.fromOffset(340, 40)
