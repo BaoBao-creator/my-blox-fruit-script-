@@ -23,10 +23,35 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Captures client-side `RemoteEvent:FireServer`, `UnreliableRemoteEvent:FireServer`, and `RemoteFunction:InvokeServer` calls.
 - Records `InvokeServer` return values.
 - Groups repeated calls by remote path, method, and caller; different argument patterns remain visible within each group.
-- Includes search, pause/resume, clear, and copy-all controls.
-- Rerunning the logger replaces the UI and reuses its existing hook instead of stacking another hook.
+- Includes search, pause/resume, clear, copy-all, and a live filter toggle.
+- Rerunning the logger replaces the UI and reuses its current hook.
 
 Source: [logger.lua](logger.lua)
+
+## Logger filters
+
+Filtering is ON by default. The current profile hides known UI, clock, settings, analytics, and telemetry noise observed in the user's sample log:
+
+- `GetProfileBackgroundList`
+- `GetIsComingSoon`
+- `Clock.DelayedRequestFunction`
+- `OnAnalyticsActivity`
+- `OnAnalyticsUpdate`
+- `InputTelemetry`
+- `GetUpdates`
+- `GetSetting`
+
+Filtered calls are not stored with their arguments; only counts, paths, methods, and reasons are retained for the export summary. This keeps the log small and avoids retaining irrelevant payloads. Turn the filter OFF to capture all future calls. To change the default profile, edit `FILTER_RULES` near the top of `logger.lua`.
+
+Unknown remotes are kept by default. `ReplicatedStorage.Remotes.xisd` is deliberately not filtered because the sample shows calls from both effect setup and a `Gun_M1` request path. `CommE` is also retained because its observed `Dodge` and `DoubleJump` calls are gameplay movement events.
+
+## What the sample log showed
+
+The attached 367-call sample contained 332 calls matching the default filter profile and 35 calls retained:
+- 164 profile-background requests, 17 coming-soon checks, 82 clock requests, 17 effect-analytics registrations, 11 performance updates, 17 input-telemetry batches, 2 update-panel requests, and 22 mobile-setting reads were classified as low-value noise for combat investigation.
+- 8 `xisd` calls and 27 `CommE` calls were retained for inspection.
+
+The sample did **not** contain `RE/RegisterAttack` or `RE/RegisterHit` groups. The `gun_m1/request_m1` string appeared inside the effect-analytics registration list; that is not itself evidence of an actual melee M1 remote call.
 
 ## Logger scope
 
