@@ -6,7 +6,7 @@ Status: ACTIVE
 Add a level-based quest farming feature while keeping reusable movement and enemy operations separate from feature logic.
 
 ## Decisions
-- Build quest tiers from the live `ReplicatedStorage.Quests` module and resolve quest-giver NPCs from the live dialogue/NPC registry. Avoid a large coordinate table that becomes stale after game updates.
+- Build quest tiers from `ReplicatedStorage.Quests`; resolve actual quest-giver instances and stored positions from `GuideModule.Data.NPCList` by `InternalQuestName`. Use `workspace.NPCs` only as a fallback.
 - Add `Movement.lua` for cancellable character tween movement.
 - Add `EnemyUtils.lua` for shared enemy discovery, spawn lookup, and target filtering.
 - Add `Bring.lua` as a separate shared service for enemy grouping with built-in rate limiting.
@@ -21,9 +21,11 @@ Auto-select the highest level-eligible regular quest available in the current se
 - Added `Movement.lua`, `EnemyUtils.lua`, `Bring.lua`, `QuestData.lua`, and `AutoFarmLevel.lua`.
 - Added the Auto Farm UI tab; Bring remains a separate OFF-by-default toggle.
 - Fast Attack reuses the shared enemy target lookup and filters to the active quest mob while Auto Farm is driving it.
-- Quest NPC lookup resolves the `workspace.NPCs` folder at call time; missing game modules are retried every five seconds; cached quest state is ignored when the quest UI is hidden; visible UI progress is used when the quest event omits it; Bring has an internal 0.75-second rate limit.
+- Quest giver resolution uses `GuideModule.Data.NPCList`: the game's NPC registry is keyed by actual instances and each record provides `InternalQuestName`, `NPCName`, and `Position`. This avoids requiring the NPC model to be streamed into `workspace.NPCs`.
+- Bring keeps a stable anchor mob, moves the player above it, and arranges other matching mobs around the anchor; the shared service enforces a 0.75-second rate limit.
+- Missing game modules are retried every five seconds; cached quest state is ignored when the quest UI is hidden; visible UI progress is used when the quest event omits it.
 
 ## Verification
-- Static GitHub checks: module paths, UI wiring, target filtering, runtime toggle reset, quest call wiring, and SDA paths validated.
+- Static GitHub checks: module paths, UI wiring, GuideModule NPC resolution, anchor-based Bring flow, target filtering, runtime toggle reset, quest request wiring, and SDA paths validated.
 - Lua/Luau compiler and live Roblox Executor checks are NOT RUN in this environment.
-- Live test remains required for quest module compatibility, quest acceptance, tween movement, attack progression, and server replication of Bring.
+- Live test remains required for current GuideModule NPCList compatibility, quest acceptance, tween movement, attack progression, and server replication of Bring.
