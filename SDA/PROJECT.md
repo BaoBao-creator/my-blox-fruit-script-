@@ -7,11 +7,16 @@ A small collection of client-side Roblox executor scripts for Blox Fruits:
 
 ## Architecture
 - `main.lua` is the modular loader. It downloads `Config`, `UI`, `FastAttack`, and `AutoStat` from `src/` on the repository's `main` branch, builds shared context, then starts the UI and feature modules.
-- `src/Config.lua` initializes shared configuration and runtime state in `getgenv()` when available, otherwise `_G`. It validates settings, advances a generation counter, and manages UI connections.
+- `src/Config.lua` initializes shared configuration and runtime state in `getgenv()` when available, otherwise `_G`. It loads and debounces persistence of user-adjustable settings, validates values, advances a generation counter, and manages UI connection cleanup.
 - `src/UI.lua` creates the shared control window, tabs, drag/minimize behavior, and UI helpers used by feature modules.
 - `src/FastAttack.lua` implements target selection, attack interval/range controls, and the attack loop.
 - `src/AutoStat.lua` implements stat batch sizing, priority selection, and the automatic stat-allocation loop.
 - `logger.lua` is standalone. It installs client-side remote-call observation, applies its filter before retaining calls, groups recorded calls, and renders the inspector UI.
+
+## Settings persistence
+- The main script stores `AttackSpeed`, `AttackRange`, `AutoStatAmount`, and `AutoStatPriority` in the executor file `MyBloxFruitScript_Settings.json`.
+- The executor must expose both `readfile` and `writefile`; without them, the script continues to work with in-memory/default settings only.
+- Runtime toggles are intentionally reset to OFF on each execution and are never restored from disk.
 
 ## Runtime constraints
 - The executor must support `game:HttpGet` and `loadstring` to run the modular loader.
