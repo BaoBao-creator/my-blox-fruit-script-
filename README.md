@@ -37,7 +37,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Captures client-side `RemoteEvent:FireServer`, `UnreliableRemoteEvent:FireServer`, and `RemoteFunction:InvokeServer` calls.
 - Records `InvokeServer` return values.
 - Groups repeated calls by remote path, method, and caller; different argument patterns remain visible within each group.
-- Includes search, pause/resume, clear, copy-all, and a live filter toggle.
+- Includes search, pause/resume, clear, copy-all, a live filter toggle, and a **BYPASS** toggle.
+- **BYPASS ON** skips logger inspection and forwards remote calls directly to the original namecall. It does not cancel or block requests.
 - Rerunning the logger replaces the UI and reuses its current hook.
 
 Source: [logger.lua](logger.lua)
@@ -58,6 +59,10 @@ Filtering is ON by default. The filter rules ignore known UI, clock, settings, a
 When FILTER is ON, matching calls are passed through to the game but are completely ignored by the logger: no call count, path, reason, caller, arguments, or group is retained. When FILTER is OFF, all future matching calls are logged normally. Changing the toggle affects future calls only; previously captured entries remain until cleared. To change the default profile, edit `FILTER_RULES` near the top of `logger.lua`.
 
 Unknown remotes are kept by default. `ReplicatedStorage.Remotes.xisd` is deliberately not filtered because the sample shows calls from both effect setup and a `Gun_M1` request path. `CommE` is also retained because its observed `Dodge` and `DoubleJump` calls are gameplay movement events.
+
+## Logger bypass
+
+BYPASS is OFF by default. Turn it ON to take the logger's fast pass-through path: the hook immediately forwards each remote call to the original namecall without inspecting or recording it. Turn it OFF to resume normal inspection. This does not uninstall the metamethod hook or block/unblock game requests; it only bypasses the logger's observation logic. FILTER remains independent.
 
 ## What the sample log showed
 
