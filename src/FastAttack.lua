@@ -59,9 +59,15 @@ return function(Context)
         end
     end
 
-    ToggleButton.MouseButton1Click:Connect(function()
-        Config.Enabled = not Config.Enabled
+    local function SetFastAttackEnabled(Enabled)
+        Config.Enabled = Enabled == true
         RefreshToggle()
+    end
+
+    State.SetFastAttackEnabled = SetFastAttackEnabled
+
+    ToggleButton.MouseButton1Click:Connect(function()
+        SetFastAttackEnabled(not Config.Enabled)
     end)
 
     local function MakeSlider(Y, Title, ConfigKey, Minimum, Maximum, Step, Formatter)
@@ -191,8 +197,17 @@ return function(Context)
             return {}
         end
 
-        local NameFilter = State.AutoFarmAttackEnabled and State.AutoFarmTargetName or nil
-        return EnemyUtils.GetTargetParts(Root.Position, Config.AttackRange, NameFilter)
+        if Config.AutoFarmEnabled then
+            if not State.AutoFarmAttackEnabled or not State.AutoFarmTargetName then
+                return {}
+            end
+            return EnemyUtils.GetTargetParts(
+                Root.Position,
+                Config.AttackRange,
+                State.AutoFarmTargetName
+            )
+        end
+        return EnemyUtils.GetTargetParts(Root.Position, Config.AttackRange, nil)
     end
 
     local function RunFastAttack()
@@ -214,7 +229,7 @@ return function(Context)
 
     task.spawn(function()
         while State.Generation == Generation do
-            if not Config.Enabled and not State.AutoFarmAttackEnabled then
+            if not Config.Enabled then
                 State.TargetCount = 0
                 task.wait(0.15)
                 continue
@@ -222,8 +237,7 @@ return function(Context)
 
             task.wait(math.max(Config.AttackSpeed, 0.08))
 
-            if State.Generation ~= Generation
-                or (not Config.Enabled and not State.AutoFarmAttackEnabled) then
+            if State.Generation ~= Generation or not Config.Enabled then
                 continue
             end
 
