@@ -29,7 +29,7 @@ A small collection of client-side Roblox executor scripts for Blox Fruits:
 - The executor must support `game:HttpGet` and `loadstring` to run the modular loader.
 - The logger additionally requires `hookmetamethod`, `getnamecallmethod`, and `newcclosure`. Caller labels and clipboard export use optional executor APIs when available.
 - The logger observes client-visible Remote API calls; it is not a raw network packet capture and cannot establish whether the server accepted or acted on a request.
-- Live executor testing is required to validate game module shape, quest-giver resolution, tween reliability, enemy ownership during Bring, and server-side quest acceptance.
+- Live executor testing is required to validate game module shape, quest-giver resolution, tween reliability, enemy network ownership / server replication during Bring, and server-side quest acceptance.
 - SEND is ON by default. Eligible calls are recorded before being forwarded to the original namecall exactly once. SEND OFF records eligible calls but suppresses forwarding; RemoteFunction calls return nil locally while sending is disabled.
 - Keep the `src/` paths and module filenames aligned with the URLs in `main.lua`.
 
