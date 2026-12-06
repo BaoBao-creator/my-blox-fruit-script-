@@ -11,7 +11,7 @@ A small collection of client-side Roblox executor scripts for Blox Fruits:
 - `src/UI.lua` creates the shared control window, tabs, drag/minimize behavior, and UI helpers used by feature modules.
 - `src/FastAttack.lua` implements target selection, attack interval/range controls, and the attack loop.
 - `src/AutoStat.lua` implements stat batch sizing, priority selection, and the automatic stat-allocation loop.
-- `logger.lua` is standalone. It installs client-side remote-call observation, applies its filter before retaining calls, groups recorded calls, and renders the inspector UI.
+- `logger.lua` is standalone. It installs client-side remote-call observation, applies its filter before retaining calls, groups recorded calls, and renders the inspector UI. Its BYPASS toggle skips logger inspection and forwards calls directly to the original namecall.
 
 ## Settings persistence
 - The main script stores `AttackSpeed`, `AttackRange`, `AutoStatAmount`, and `AutoStatPriority` in the executor file `MyBloxFruitScript_Settings.json`.
@@ -22,6 +22,7 @@ A small collection of client-side Roblox executor scripts for Blox Fruits:
 - The executor must support `game:HttpGet` and `loadstring` to run the modular loader.
 - The logger additionally requires `hookmetamethod`, `getnamecallmethod`, and `newcclosure`. Caller labels and clipboard export use optional executor APIs when available.
 - The logger observes client-visible Remote API calls; it is not a raw network packet capture and cannot establish whether the server accepted or acted on a request.
+- BYPASS is OFF by default. When ON, the hook immediately passes calls to the original namecall without logger inspection; it does not cancel requests or uninstall the hook.
 - Keep the `src/` paths and module filenames aligned with the URLs in `main.lua`.
 
 ## Verification
