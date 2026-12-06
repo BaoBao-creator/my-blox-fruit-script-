@@ -2,7 +2,7 @@
 
 ## Purpose
 A small collection of client-side Roblox executor scripts for Blox Fruits:
-- `main.lua` loads the modular control UI with Fast Attack and Auto Stat.
+- `main.lua` loads the modular control UI with Fast Attack, Auto Stat, and Auto Farm Level.
 - `logger.lua` is a separate Remote Inspector for client-visible remote API calls.
 
 ## Architecture
@@ -11,17 +11,24 @@ A small collection of client-side Roblox executor scripts for Blox Fruits:
 - `src/UI.lua` creates the shared control window, tabs, drag/minimize behavior, and UI helpers used by feature modules.
 - `src/FastAttack.lua` implements target selection, attack interval/range controls, and the attack loop.
 - `src/AutoStat.lua` implements stat batch sizing, priority selection, and the automatic stat-allocation loop.
+- `src/Movement.lua` provides cancellable character tween movement shared by farm features.
+- `src/EnemyUtils.lua` provides shared enemy discovery, spawn lookup, attack target filtering, and optional bring behavior.
+- `src/QuestData.lua` builds compact level quest entries from live game quest, dialogue, and NPC modules.
+- `src/AutoFarmLevel.lua` selects the best available level quest, accepts it, moves to matching mobs, and coordinates quest-scoped Fast Attack.
 - `logger.lua` is standalone. It installs client-side remote-call observation, applies its filter before retaining calls, groups recorded calls, and renders the inspector UI. Its SEND toggle controls whether captured calls are forwarded to the original namecall once or suppressed.
 
 ## Settings persistence
 - The main script stores `AttackSpeed`, `AttackRange`, `AutoStatAmount`, and `AutoStatPriority` in the executor file `MyBloxFruitScript_Settings.json`.
 - The executor must expose both `readfile` and `writefile`; without them, the script continues to work with in-memory/default settings only.
-- Runtime toggles are intentionally reset to OFF on each execution and are never restored from disk.
+- Runtime toggles are intentionally reset to OFF on each execution and are never restored from disk. Auto Farm Level and Bring also start OFF.
+- Auto Farm Level reads live `ReplicatedStorage.Quests`, `DialoguesList`, `workspace.NPCs`, and `workspace._WorldOrigin.EnemySpawns` when available instead of relying on a large static quest coordinate table.
+- Movement and enemy operations are shared services; Auto Farm Level owns the quest/farming state machine, while Fast Attack can target only the active quest mob when requested.
 
 ## Runtime constraints
 - The executor must support `game:HttpGet` and `loadstring` to run the modular loader.
 - The logger additionally requires `hookmetamethod`, `getnamecallmethod`, and `newcclosure`. Caller labels and clipboard export use optional executor APIs when available.
 - The logger observes client-visible Remote API calls; it is not a raw network packet capture and cannot establish whether the server accepted or acted on a request.
+- Live executor testing is required to validate game module shape, quest-giver resolution, tween reliability, enemy ownership during Bring, and server-side quest acceptance.
 - SEND is ON by default. Eligible calls are recorded before being forwarded to the original namecall exactly once. SEND OFF records eligible calls but suppresses forwarding; RemoteFunction calls return nil locally while sending is disabled.
 - Keep the `src/` paths and module filenames aligned with the URLs in `main.lua`.
 
