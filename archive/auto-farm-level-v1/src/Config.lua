@@ -1,0 +1,207 @@
+return function(Env)
+    local HttpService = game:GetService("HttpService")
+    local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
+    local SETTINGS_VERSION = 1
+    local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
+
+    local function ReadSavedSettings()
+        if not HasFileStorage then
+            return nil
+        end
+
+        local ReadSuccess, Raw = pcall(readfile, SETTINGS_FILE)
+        if not ReadSuccess or type(Raw) ~= "string" or Raw == "" then
+            return nil
+        end
+
+        local DecodeSuccess, Data = pcall(function()
+            return HttpService:JSONDecode(Raw)
+        end)
+
+        if not DecodeSuccess or type(Data) ~= "table" or Data.Version ~= SETTINGS_VERSION then
+            warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
+            return nil
+        end
+
+        return Data
+    end
+
+    local Config = Env.BloxFruitAutoAttack
+    if type(Config) ~= "table" then
+        Config = {}
+        Env.BloxFruitAutoAttack = Config
+    end
+
+    local SavedSettings = ReadSavedSettings()
+    if SavedSettings then
+        if SavedSettings.AttackSpeed ~= nil then
+            Config.AttackSpeed = SavedSettings.AttackSpeed
+        end
+        if SavedSettings.AttackRange ~= nil then
+            Config.AttackRange = SavedSettings.AttackRange
+        end
+        if SavedSettings.AutoStatAmount ~= nil then
+            Config.AutoStatAmount = SavedSettings.AutoStatAmount
+        end
+        if type(SavedSettings.AutoStatPriority) == "table" then
+            Config.AutoStatPriority = SavedSettings.AutoStatPriority
+        end
+    end
+
+    local StatOptions = {
+        { Label = "Melee", Value = "Melee" },
+        { Label = "Defense", Value = "Defense" },
+        { Label = "Sword", Value = "Sword" },
+        { Label = "Gun", Value = "Gun" },
+        { Label = "Blox Fruit", Value = "Demon Fruit" },
+        { Label = "None", Value = "None" },
+    }
+
+    local ValidStatValues = {}
+    local StatLabels = {}
+    for _, Option in ipairs(StatOptions) do
+        ValidStatValues[Option.Value] = true
+        StatLabels[Option.Value] = Option.Label
+    end
+
+    local DefaultPriority = { "Melee", "Defense", "Sword" }
+
+    -- Runtime toggles intentionally reset on every execution.
+    Config.Enabled = false
+    Config.AutoStatEnabled = false
+    Config.AutoFarmEnabled = false
+    Config.AutoFarmBringEnabled = false
+    Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
+    Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
+    Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
+
+    if type(Config.AutoStatPriority) ~= "table" then
+        Config.AutoStatPriority = {}
+    end
+
+    local UsedPriorities = {}
+    for Index = 1, 3 do
+        local Value = Config.AutoStatPriority[Index]
+        if not ValidStatValues[Value] then
+            Value = DefaultPriority[Index]
+        end
+
+        if Value ~= "None" and UsedPriorities[Value] then
+            for _, DefaultValue in ipairs(DefaultPriority) do
+                if not UsedPriorities[DefaultValue] then
+                    Value = DefaultValue
+                    break
+                end
+            end
+        end
+
+        Config.AutoStatPriority[Index] = Value
+        if Value ~= "None" then
+            UsedPriorities[Value] = true
+        end
+    end
+
+    local State = Env.BloxFruitCoreState
+    if type(State) ~= "table" then
+        State = {
+            Generation = 0,
+            TargetCount = 0,
+        }
+        Env.BloxFruitCoreState = State
+    end
+
+    if type(State.StopMovement) == "function" then
+        pcall(State.StopMovement)
+    end
+    State.StopMovement = nil
+    State.AutoFarmAttackEnabled = false
+    State.AutoFarmTargetName = nil
+    State.SetFastAttackEnabled = nil
+
+    State.RegisterHit = nil
+    State.HitId = nil
+    State.HookInstalled = nil
+    State.HookError = nil
+    State.LastError = nil
+
+    if type(State.UIConnections) == "table" then
+        for _, Connection in ipairs(State.UIConnections) do
+            pcall(function()
+                Connection:Disconnect()
+            end)
+        end
+    end
+    State.UIConnections = {}
+
+    State.Generation = (State.Generation or 0) + 1
+    State.Config = Config
+    State.TargetCount = 0
+
+    local Generation = State.Generation
+
+    local function KeepUIConnection(Connection)
+        State.UIConnections[#State.UIConnections + 1] = Connection
+        return Connection
+    end
+
+    local SaveQueued = false
+
+    local function SaveSettings()
+        if not HasFileStorage then
+            return false
+        end
+
+        if SaveQueued then
+            return true
+        end
+
+        SaveQueued = true
+        task.delay(0.7, function()
+            SaveQueued = false
+            if State.Generation ~= Generation then
+                return
+            end
+
+            local Data = {
+                Version = SETTINGS_VERSION,
+                AttackSpeed = Config.AttackSpeed,
+                AttackRange = Config.AttackRange,
+                AutoStatAmount = Config.AutoStatAmount,
+                AutoStatPriority = {
+                    Config.AutoStatPriority[1],
+                    Config.AutoStatPriority[2],
+                    Config.AutoStatPriority[3],
+                },
+            }
+
+            local EncodeSuccess, Encoded = pcall(function()
+                return HttpService:JSONEncode(Data)
+            end)
+            if not EncodeSuccess then
+                warn("[BF Control] Could not encode settings: " .. tostring(Encoded))
+                return
+            end
+
+            local WriteSuccess, WriteError = pcall(writefile, SETTINGS_FILE, Encoded)
+            if not WriteSuccess then
+                warn("[BF Control] Could not save settings: " .. tostring(WriteError))
+            end
+        end)
+
+        return true
+    end
+
+    if not HasFileStorage then
+        warn("[BF Control] Persistent settings unavailable: executor must support readfile and writefile.")
+    end
+
+    return {
+        Config = Config,
+        State = State,
+        Generation = Generation,
+        StatOptions = StatOptions,
+        StatLabels = StatLabels,
+        KeepUIConnection = KeepUIConnection,
+        SaveSettings = SaveSettings,
+    }
+end
