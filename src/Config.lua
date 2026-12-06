@@ -116,6 +116,7 @@ return function(Env)
     State.StopMovement = nil
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
+    State.SetFastAttackEnabled = nil
 
     State.RegisterHit = nil
     State.HitId = nil
