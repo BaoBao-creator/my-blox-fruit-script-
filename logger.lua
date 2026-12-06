@@ -438,13 +438,16 @@ local Toolbar = Create("Frame", {
     BackgroundTransparency = 1,
 }, Main)
 
+local CompactToolbar = WindowWidth < 560
+local SearchWidth = CompactToolbar and math.floor((WindowWidth - 20) * 0.31) or math.floor((WindowWidth - 20) * 0.36) - 4
+
 local Search = Create("TextBox", {
     Position = UDim2.fromOffset(0, 0),
-    Size = UDim2.new(0.36, -4, 1, 0),
+    Size = UDim2.fromOffset(SearchWidth, 32),
     BackgroundColor3 = Colors.panel,
     BorderSizePixel = 0,
     Text = "",
-    PlaceholderText = "Filter remote / caller...",
+    PlaceholderText = CompactToolbar and "Filter..." or "Filter remote / caller...",
     PlaceholderColor3 = Colors.muted,
     TextColor3 = Colors.text,
     Font = Enum.Font.Gotham,
@@ -474,10 +477,21 @@ local function Button(Text, Width, PositionX)
     return B
 end
 
-local PauseButton = Button("PAUSE", 62, math.floor(WindowWidth * 0.37))
-local CopyButton = Button("COPY ALL", 75, math.floor(WindowWidth * 0.37) + 68)
-local ClearButton = Button("CLEAR", 58, math.floor(WindowWidth * 0.37) + 149)
-local CloseButton = Button("CLOSE", 58, math.floor(WindowWidth * 0.37) + 213)
+local PauseButton, CopyButton, ClearButton, CloseButton
+
+if CompactToolbar then
+    local X = SearchWidth + 6
+    PauseButton = Button("PAUSE", 42, X)
+    CopyButton = Button("COPY", 48, X + 46)
+    ClearButton = Button("CLEAR", 42, X + 98)
+    CloseButton = Button("X", 34, X + 144)
+else
+    local X = math.floor(WindowWidth * 0.37)
+    PauseButton = Button("PAUSE", 62, X)
+    CopyButton = Button("COPY ALL", 75, X + 68)
+    ClearButton = Button("CLEAR", 58, X + 149)
+    CloseButton = Button("CLOSE", 58, X + 213)
+end
 
 local ContentY = 88
 local ContentHeight = WindowHeight - ContentY - 12
@@ -622,7 +636,6 @@ local function AddVariantCard(Variant, Index)
         TextYAlignment = Enum.TextYAlignment.Top,
     }, Card)
 
-    Card.Size = UDim2.new(1, -10, 0, 38 + Body.AbsoluteSize.Y)
     return Card
 end
 
@@ -662,23 +675,29 @@ local function RenderDetails()
     end
 end
 
+local function GetAllGroups()
+    local Result = {}
+    for _, Key in ipairs(State.groupOrder) do
+        local Group = State.groups[Key]
+        if Group then Result[#Result + 1] = Group end
+    end
+    table.sort(Result, function(A, B)
+        return A.lastClock > B.lastClock
+    end)
+    return Result
+end
+
 local function GetFilteredGroups()
     local Query = string.lower(Search.Text or "")
     local Result = {}
 
-    for _, Key in ipairs(State.groupOrder) do
-        local Group = State.groups[Key]
-        if Group then
-            local Haystack = string.lower(Group.path .. " " .. Group.method .. " " .. Group.caller .. " " .. Group.class)
-            if Query == "" or string.find(Haystack, Query, 1, true) then
-                Result[#Result + 1] = Group
-            end
+    for _, Group in ipairs(GetAllGroups()) do
+        local Haystack = string.lower(Group.path .. " " .. Group.method .. " " .. Group.caller .. " " .. Group.class)
+        if Query == "" or string.find(Haystack, Query, 1, true) then
+            Result[#Result + 1] = Group
         end
     end
 
-    table.sort(Result, function(A, B)
-        return A.lastClock > B.lastClock
-    end)
     return Result
 end
 
@@ -760,7 +779,7 @@ local function ExportAll()
         "",
     }
 
-    local Groups = GetFilteredGroups()
+    local Groups = GetAllGroups()
     for _, Group in ipairs(Groups) do
         Lines[#Lines + 1] = string.rep("=", 72)
         Lines[#Lines + 1] = string.format("[%d calls] %s", Group.count, Group.method)
