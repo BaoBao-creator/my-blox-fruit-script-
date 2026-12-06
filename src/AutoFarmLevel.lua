@@ -192,6 +192,8 @@ return function(Context)
             or Colors.PanelHover
     end
 
+    local ActiveAnchor = nil
+
     local function SetFarmAttack(Enabled, MobName)
         State.AutoFarmAttackEnabled = Enabled == true
         State.AutoFarmTargetName = Enabled and MobName or nil
@@ -203,6 +205,7 @@ return function(Context)
 
         if not Config.AutoFarmEnabled then
             Movement.Stop()
+            ActiveAnchor = nil
             SetFarmAttack(false)
             SetStatus("OFF")
             SetQuestLabel(nil)
@@ -308,18 +311,6 @@ return function(Context)
         return { Unknown = true }, true
     end
 
-    local function GetQuestDestination(NPCModel)
-        local Success, Pivot = pcall(function()
-            return NPCModel:GetPivot()
-        end)
-
-        if not Success then
-            return nil
-        end
-
-        return CFrame.new(Pivot.Position + Pivot.LookVector * 4 + Vector3.new(0, 2, 0))
-    end
-
     local PendingQuestKey = nil
     local PendingQuestAt = 0
     local NextQuestAttemptAt = 0
@@ -328,15 +319,9 @@ return function(Context)
     local function AcceptQuest(Target)
         SetFarmAttack(false)
 
-        local NPCModel = Target.NPCModel or QuestData.FindNPC(Target.NPC)
-        if not NPCModel then
-            SetStatus("QUEST NPC NOT LOADED", true)
-            return false
-        end
-
-        local Destination = GetQuestDestination(NPCModel)
+        local Destination = QuestData.GetQuestDestination(Target)
         if not Destination then
-            SetStatus("INVALID QUEST NPC", true)
+            SetStatus("WAITING FOR QUEST GIVER DATA")
             return false
         end
 
@@ -391,6 +376,7 @@ return function(Context)
         SetFarmAttack(false)
         Movement.Stop()
         PendingQuestKey = nil
+        ActiveAnchor = nil
 
         pcall(function()
             CommF:InvokeServer("AbandonQuest")
@@ -413,9 +399,10 @@ return function(Context)
             QuestData.Refresh()
         end
 
-        local Target = QuestData.GetBestQuest(Level)
+        local PlayerRoot = Movement.GetRoot()
+        local Target = QuestData.GetBestQuest(Level, PlayerRoot and PlayerRoot.Position)
         if not Target then
-            SetStatus(QuestData.GetError() or "NO QUEST NPC AVAILABLE", true)
+            SetStatus(QuestData.GetError() or "NO LEVEL QUEST DATA", true)
             SetQuestLabel(nil)
             SetFarmAttack(false)
             return
@@ -428,6 +415,7 @@ return function(Context)
             PendingQuestKey = nil
 
             if ActiveQuest.Unknown then
+                ActiveAnchor = nil
                 SetFarmAttack(false)
                 SetStatus("ACTIVE QUEST NOT RECOGNIZED", true)
                 return
@@ -437,6 +425,7 @@ return function(Context)
                 and ActiveQuest.Mob == Target.Mob
 
             if not MatchesTarget then
+                ActiveAnchor = nil
                 SetStatus("SWITCHING TO LEVEL QUEST")
                 AbandonCurrentQuest()
                 return
@@ -464,16 +453,37 @@ return function(Context)
 
         local Root = Movement.GetRoot()
         if not Root then
+            ActiveAnchor = nil
             SetFarmAttack(false)
             SetStatus("WAITING FOR CHARACTER")
             return
         end
 
-        local Mob, Humanoid, MobRoot, Distance = EnemyUtils.FindNearest(Target.Mob, Root.Position)
+        local AnchorHumanoid = ActiveAnchor and EnemyUtils.GetHumanoid(ActiveAnchor)
+        local AnchorRoot = ActiveAnchor and EnemyUtils.GetRoot(ActiveAnchor)
+
+        if not ActiveAnchor
+            or not ActiveAnchor.Parent
+            or not AnchorHumanoid
+            or AnchorHumanoid.Health <= 0
+            or not AnchorRoot
+            or ActiveAnchor.Name ~= Target.Mob then
+            ActiveAnchor = nil
+        end
+
+        if not ActiveAnchor then
+            local NearestMob = EnemyUtils.FindNearest(Target.Mob, Root.Position)
+            ActiveAnchor = NearestMob
+        end
+
+        local Mob = ActiveAnchor
+        local MobRoot = Mob and EnemyUtils.GetRoot(Mob)
+
         if not Mob or not MobRoot then
             SetFarmAttack(false)
-            local SpawnCFrame = EnemyUtils.GetSpawnCFrame(Target.Mob)
+            ActiveAnchor = nil
 
+            local SpawnCFrame = EnemyUtils.GetSpawnCFrame(Target.Mob)
             if SpawnCFrame then
                 SetStatus("MOVING TO MOB SPAWN")
                 Movement.MoveTo(SpawnCFrame * CFrame.new(0, 20, 0), 250)
@@ -484,10 +494,14 @@ return function(Context)
             return
         end
 
-        if Distance > 65 then
+        -- Keep the player above one stable anchor mob; Bring uses this mob as its center.
+        local HoverCFrame = MobRoot.CFrame * CFrame.new(0, 22, 0)
+        local HoverDistance = (Root.Position - HoverCFrame.Position).Magnitude
+
+        if HoverDistance > 9 then
             SetFarmAttack(false)
-            SetStatus("MOVING TO " .. string.upper(Target.Mob))
-            Movement.MoveTo(MobRoot.CFrame * CFrame.new(0, 22, 0), 250)
+            SetStatus("MOVING ABOVE " .. string.upper(Target.Mob))
+            Movement.MoveTo(HoverCFrame, 250)
             return
         end
 
@@ -495,7 +509,7 @@ return function(Context)
         SetFarmAttack(true, Target.Mob)
 
         if Config.AutoFarmBringEnabled then
-            Bring.Bring(Target.Mob, Root, 350, 12)
+            Bring.Bring(Target.Mob, Mob, 350, 12)
         end
 
         SetStatus("FARMING " .. string.upper(Target.Mob))
