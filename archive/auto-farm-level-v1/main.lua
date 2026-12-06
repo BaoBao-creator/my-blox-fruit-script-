@@ -1,0 +1,81 @@
+-- Blox Fruits | Modular Client Loader
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+local Enemies = workspace:WaitForChild("Enemies")
+local Net = ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net")
+
+local RegisterAttack = Net:WaitForChild("RE/RegisterAttack")
+local RegisterHit = Net:WaitForChild("RE/RegisterHit")
+local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
+
+local Env = (type(getgenv) == "function" and getgenv()) or _G
+local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
+
+local function LoadModule(Name)
+    local Success, Result = pcall(function()
+        local Source = game:HttpGet(MODULE_BASE .. Name .. ".lua")
+        local Chunk, CompileError = loadstring(Source)
+        assert(Chunk, CompileError or "compile failed")
+
+        local Factory = Chunk()
+        assert(type(Factory) == "function", "module must return an initializer")
+        return Factory
+    end)
+
+    if not Success then
+        error("[BF Control] Failed to load " .. Name .. ": " .. tostring(Result), 0)
+    end
+
+    return Result
+end
+
+local ConfigFactory = LoadModule("Config")
+local UIFactory = LoadModule("UI")
+local FastAttackFactory = LoadModule("FastAttack")
+local AutoStatFactory = LoadModule("AutoStat")
+local MovementFactory = LoadModule("Movement")
+local EnemyUtilsFactory = LoadModule("EnemyUtils")
+local BringFactory = LoadModule("Bring")
+local QuestDataFactory = LoadModule("QuestData")
+local AutoFarmLevelFactory = LoadModule("AutoFarmLevel")
+
+local Shared = ConfigFactory(Env)
+
+local Context = {
+    Config = Shared.Config,
+    State = Shared.State,
+    Generation = Shared.Generation,
+    StatOptions = Shared.StatOptions,
+    StatLabels = Shared.StatLabels,
+    KeepUIConnection = Shared.KeepUIConnection,
+    SaveSettings = Shared.SaveSettings,
+
+    LocalPlayer = LocalPlayer,
+    CoreGui = CoreGui,
+    UserInputService = UserInputService,
+    TweenService = TweenService,
+    Workspace = workspace,
+    ReplicatedStorage = ReplicatedStorage,
+    Enemies = Enemies,
+    RegisterAttack = RegisterAttack,
+    RegisterHit = RegisterHit,
+    CommF = CommF,
+}
+
+Context.Movement = MovementFactory(Context)
+Context.EnemyUtils = EnemyUtilsFactory(Context)
+Context.Bring = BringFactory(Context)
+Context.QuestData = QuestDataFactory(Context)
+Context.UI = UIFactory(Context)
+
+FastAttackFactory(Context)
+AutoStatFactory(Context)
+AutoFarmLevelFactory(Context)
+
+warn("[BF Control] Loaded. Fast Attack, Auto Stat, and Auto Farm Level are ready.")
