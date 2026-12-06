@@ -13,6 +13,7 @@ local Net = ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net")
 
 local RegisterAttack = Net:WaitForChild("RE/RegisterAttack")
 local RegisterHit = Net:WaitForChild("RE/RegisterHit")
+local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 
@@ -27,6 +28,7 @@ if type(Config) ~= "table" then
 end
 
 Config.Enabled = false
+Config.AutoMeleeEnabled = false
 Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
 Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
 
@@ -173,7 +175,7 @@ local Main = Create("Frame", {
     Name = "Main",
     AnchorPoint = Vector2.new(0.5, 0),
     Position = UDim2.new(0.5, 0, 0, 90),
-    Size = UDim2.fromOffset(340, 306),
+    Size = UDim2.fromOffset(340, 376),
     BackgroundColor3 = Colors.Background,
     BorderSizePixel = 0,
 }, ScreenGui)
@@ -384,8 +386,52 @@ MakeSlider(Body, 158, "Attack range", "AttackRange", 10, 150, 5, function(Value)
     return string.format("%d studs", Value)
 end)
 
+local MeleeCard = Create("Frame", {
+    Position = UDim2.fromOffset(12, 238),
+    Size = UDim2.new(1, -24, 0, 58),
+    BackgroundColor3 = Colors.Panel,
+    BorderSizePixel = 0,
+}, Body)
+AddCorner(MeleeCard, 6)
+
+Create("TextLabel", {
+    Position = UDim2.fromOffset(12, 7),
+    Size = UDim2.new(1, -100, 0, 22),
+    BackgroundTransparency = 1,
+    Text = "Auto Melee",
+    TextColor3 = Colors.Text,
+    TextSize = 13,
+    Font = Enum.Font.GothamSemibold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+}, MeleeCard)
+
+local MeleeInfoLabel = Create("TextLabel", {
+    Position = UDim2.fromOffset(12, 29),
+    Size = UDim2.new(1, -100, 0, 18),
+    BackgroundTransparency = 1,
+    Text = "Checking available stat points...",
+    TextColor3 = Colors.Muted,
+    TextSize = 10,
+    Font = Enum.Font.Gotham,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+}, MeleeCard)
+
+local MeleeToggleButton = Create("TextButton", {
+    Position = UDim2.new(1, -72, 0.5, -14),
+    Size = UDim2.fromOffset(60, 28),
+    BackgroundColor3 = Colors.PanelHover,
+    BorderSizePixel = 0,
+    Text = "OFF",
+    TextColor3 = Colors.Muted,
+    TextSize = 11,
+    Font = Enum.Font.GothamSemibold,
+    AutoButtonColor = true,
+}, MeleeCard)
+AddCorner(MeleeToggleButton, 5)
+
 local StatusLabel = Create("TextLabel", {
-    Position = UDim2.fromOffset(14, 238),
+    Position = UDim2.fromOffset(14, 308),
     Size = UDim2.new(1, -28, 0, 18),
     BackgroundTransparency = 1,
     Text = "M1 ONCE TO CAPTURE HIT ID",
@@ -427,7 +473,7 @@ local Minimized = false
 MinimizeButton.MouseButton1Click:Connect(function()
     Minimized = not Minimized
     Body.Visible = not Minimized
-    Main.Size = Minimized and UDim2.fromOffset(340, 40) or UDim2.fromOffset(340, 306)
+    Main.Size = Minimized and UDim2.fromOffset(340, 40) or UDim2.fromOffset(340, 376)
     MinimizeButton.Text = Minimized and "+" or "—"
 end)
 
@@ -481,7 +527,52 @@ KeepUIConnection(UserInputService.InputEnded:Connect(function(Input)
     end
 end))
 
+local function GetAvailableStatPoints()
+    local Data = LocalPlayer:FindFirstChild("Data")
+    local Points = Data and Data:FindFirstChild("Points")
+    if not Points then
+        return nil
+    end
+
+    local Value = tonumber(Points.Value)
+    if not Value then
+        return nil
+    end
+
+    return math.max(0, math.floor(Value))
+end
+
+local function RefreshMeleeToggle()
+    if Config.AutoMeleeEnabled then
+        MeleeToggleButton.Text = "ON"
+        MeleeToggleButton.TextColor3 = Colors.Text
+        MeleeToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
+    else
+        MeleeToggleButton.Text = "OFF"
+        MeleeToggleButton.TextColor3 = Colors.Muted
+        MeleeToggleButton.BackgroundColor3 = Colors.PanelHover
+    end
+end
+
+MeleeToggleButton.MouseButton1Click:Connect(function()
+    if not Config.AutoMeleeEnabled then
+        local Available = GetAvailableStatPoints()
+        if Available == nil then
+            MeleeInfoLabel.Text = "PLAYER DATA NOT READY"
+            return
+        end
+        if Available <= 0 then
+            MeleeInfoLabel.Text = "NO UNSPENT STAT POINTS"
+            return
+        end
+    end
+
+    Config.AutoMeleeEnabled = not Config.AutoMeleeEnabled
+    RefreshMeleeToggle()
+end)
+
 RefreshToggle()
+RefreshMeleeToggle()
 
 local function GetTargets()
     local Character = LocalPlayer.Character
@@ -548,6 +639,74 @@ task.spawn(function()
             else
                 State.LastError = nil
             end
+        end
+    end
+end)
+
+task.spawn(function()
+    local NoProgressCount = 0
+
+    while State.Generation == Generation and ScreenGui.Parent do
+        if not Config.AutoMeleeEnabled then
+            local Available = GetAvailableStatPoints()
+            MeleeInfoLabel.Text = Available == nil
+                and "WAITING FOR PLAYER DATA"
+                or string.format("%d POINTS AVAILABLE", Available)
+            NoProgressCount = 0
+            task.wait(0.4)
+            continue
+        end
+
+        local Available = GetAvailableStatPoints()
+        if Available == nil then
+            MeleeInfoLabel.Text = "WAITING FOR PLAYER DATA"
+            task.wait(0.5)
+            continue
+        end
+
+        if Available <= 0 then
+            Config.AutoMeleeEnabled = false
+            RefreshMeleeToggle()
+            MeleeInfoLabel.Text = "ALL AVAILABLE POINTS SPENT"
+            NoProgressCount = 0
+            task.wait(0.4)
+            continue
+        end
+
+        -- Match the observed AddPoint call: one point per request.
+        local Success, ErrorMessage = pcall(function()
+            CommF:InvokeServer("AddPoint", "Melee", 1)
+        end)
+
+        if not Success then
+            Config.AutoMeleeEnabled = false
+            RefreshMeleeToggle()
+            MeleeInfoLabel.Text = "REQUEST FAILED - AUTO PAUSED"
+            warn("[BF Control] AddPoint failed: " .. tostring(ErrorMessage))
+            task.wait(0.5)
+            continue
+        end
+
+        task.wait(0.25)
+
+        local Remaining = GetAvailableStatPoints()
+        if Remaining ~= nil and Remaining >= Available then
+            NoProgressCount = NoProgressCount + 1
+        else
+            NoProgressCount = 0
+        end
+
+        if Remaining == nil then
+            MeleeInfoLabel.Text = "WAITING FOR POINT UPDATE"
+        else
+            MeleeInfoLabel.Text = string.format("ADDING MELEE  /  %d POINTS LEFT", Remaining)
+        end
+
+        if NoProgressCount >= 3 then
+            Config.AutoMeleeEnabled = false
+            RefreshMeleeToggle()
+            MeleeInfoLabel.Text = "NO POINT CHANGE - AUTO PAUSED"
+            NoProgressCount = 0
         end
     end
 end)
