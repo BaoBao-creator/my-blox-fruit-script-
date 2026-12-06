@@ -39,7 +39,7 @@ Run the same main loader to use the **Auto Farm** tab.
 - Uses shared movement, enemy lookup, and a dedicated Bring service. **Bring matching mobs** is a separate toggle and starts OFF.
 - Auto Farm Level and Bring both start OFF every time the script runs.
 
-Quest data is discovered from the running game instead of a large hardcoded level/coordinate table. Internal game modules can still change, so live testing is required after updates.
+Quest data is discovered from the running game instead of a large hardcoded level/coordinate table. Internal game modules can still change, so live testing is required after updates. Bring is best-effort: it uses client-side enemy repositioning and optional executor simulation-radius support; whether those moves replicate to the server depends on network ownership and may vary by executor/game update.
 
 ## 3. Remote Inspector / Logger
 
