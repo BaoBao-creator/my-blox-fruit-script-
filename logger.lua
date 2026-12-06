@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local ENV = (type(getgenv) == "function" and getgenv()) or _G
 
-local VERSION = 3
+local VERSION = 4
 local Previous = ENV.__BF_REMOTE_LOGGER
 local State
 
@@ -43,9 +43,6 @@ else
         groups = {},
         groupOrder = {},
         total = 0,
-        filteredTotal = 0,
-        filteredGroups = {},
-        filteredOrder = {},
         filterEnabled = true,
         maxGroups = 250,
         maxVariants = 12,
@@ -58,9 +55,6 @@ end
 
 State.active = true
 State.enabled = true
-State.filteredTotal = State.filteredTotal or 0
-State.filteredGroups = State.filteredGroups or {}
-State.filteredOrder = State.filteredOrder or {}
 if State.filterEnabled == nil then State.filterEnabled = true end
 State.uiGeneration = (State.uiGeneration or 0) + 1
 local UIGeneration = State.uiGeneration
@@ -84,7 +78,7 @@ local function SafeString(Value)
 end
 
 -- Default filter profile is based on the uploaded 367-call session log.
--- Only high-confidence UI / clock / analytics / telemetry noise is excluded.
+-- Matching calls pass through without being counted or stored by this logger.
 -- Unknown remotes remain visible. xisd and CommE are deliberately retained.
 local FILTER_RULES = {
     ["ReplicatedStorage.Remotes.GetProfileBackgroundList"] = "UI: profile background list",
@@ -99,29 +93,6 @@ local FILTER_RULES = {
 
 local function GetFilterReason(Object)
     return FILTER_RULES[SafePath(Object)]
-end
-
-local function RecordFiltered(Object, Method, Reason)
-    local Path = SafePath(Object)
-    local Key = Path .. "\31" .. Method
-    local Entry = State.filteredGroups[Key]
-
-    if not Entry then
-        Entry = {
-            path = Path,
-            method = Method,
-            reason = Reason,
-            count = 0,
-            lastAt = os.date("%H:%M:%S"),
-        }
-        State.filteredGroups[Key] = Entry
-        State.filteredOrder[#State.filteredOrder + 1] = Key
-    end
-
-    Entry.count = Entry.count + 1
-    Entry.lastAt = os.date("%H:%M:%S")
-    State.filteredTotal = State.filteredTotal + 1
-    State.dirty = true
 end
 
 local function Serialize(Value, Depth, Seen)
@@ -331,12 +302,8 @@ if not State.hookInstalled then
                 end
 
                 local Args = table.pack(...)
-                if State.filterEnabled then
-                    local Reason = GetFilterReason(Self)
-                    if Reason then
-                        RecordFiltered(Self, Method, Reason)
-                        return OldNamecall(Self, table.unpack(Args, 1, Args.n))
-                    end
+                if State.filterEnabled and GetFilterReason(Self) then
+                    return OldNamecall(Self, table.unpack(Args, 1, Args.n))
                 end
 
                 local Group, Variant
@@ -835,33 +802,13 @@ local function ExportAll()
     local Lines = {
         "BLOX FRUITS REMOTE INSPECTOR",
         "Recorded calls (after filter): " .. tostring(State.total),
-        "Filtered calls: " .. tostring(State.filteredTotal or 0),
         "Groups retained: " .. tostring(#State.groupOrder),
         "Filter enabled: " .. tostring(State.filterEnabled == true),
         "Note: This is client-visible Remote API logging, not a raw packet capture.",
         "",
-        "FILTERED REMOTE SUMMARY:",
+        "Note: Filtered remote calls are passed through without being recorded.",
+        "",
     }
-
-    local FilteredKeys = {}
-    for _, Key in ipairs(State.filteredOrder or {}) do
-        if State.filteredGroups[Key] then
-            FilteredKeys[#FilteredKeys + 1] = Key
-        end
-    end
-    table.sort(FilteredKeys)
-
-    for _, Key in ipairs(FilteredKeys) do
-        local Entry = State.filteredGroups[Key]
-        Lines[#Lines + 1] = string.format(
-            "[%d filtered] %s | %s | %s",
-            Entry.count,
-            Entry.method,
-            Entry.path,
-            Entry.reason
-        )
-    end
-    Lines[#Lines + 1] = ""
 
     local Groups = GetAllGroups()
     for _, Group in ipairs(Groups) do
@@ -899,16 +846,14 @@ local function RefreshStatus()
         Status.TextColor3 = Color3.fromRGB(225, 120, 120)
     elseif State.enabled then
         Status.Text = string.format(
-            "REC  •  %d kept  •  %d filtered",
-            State.total,
-            State.filteredTotal or 0
+            "REC  •  %d calls logged",
+            State.total
         )
         Status.TextColor3 = Color3.fromRGB(145, 205, 160)
     else
         Status.Text = string.format(
-            "PAUSED  •  %d kept  •  %d filtered",
-            State.total,
-            State.filteredTotal or 0
+            "PAUSED  •  %d calls logged",
+            State.total
         )
         Status.TextColor3 = Colors.muted
     end
@@ -944,9 +889,6 @@ ClearButton.MouseButton1Click:Connect(function()
     State.groups = {}
     State.groupOrder = {}
     State.total = 0
-    State.filteredTotal = 0
-    State.filteredGroups = {}
-    State.filteredOrder = {}
     State.dirty = true
     SelectedKey = nil
     RenderGroups()
