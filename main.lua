@@ -595,7 +595,11 @@ task.spawn(function()
         end
 
         local Success, ErrorMessage = pcall(RunFastAttack)
-        State.LastError = Success and nil or tostring(ErrorMessage)
+        if Success then
+            State.LastError = nil
+        else
+            State.LastError = tostring(ErrorMessage)
+        end
     end
 end)
 
