@@ -193,10 +193,38 @@ return function(Context)
     end
 
     local ActiveAnchor = nil
+    local ActiveHoverY = nil
+    local BossProbe = nil
+    local UnavailableBosses = {}
+    local OriginalFastAttackEnabled = nil
 
     local function SetFarmAttack(Enabled, MobName)
         State.AutoFarmAttackEnabled = Enabled == true
         State.AutoFarmTargetName = Enabled and MobName or nil
+    end
+
+    local function SetFastAttackEnabled(Enabled)
+        if type(State.SetFastAttackEnabled) == "function" then
+            State.SetFastAttackEnabled(Enabled == true)
+        else
+            Config.Enabled = Enabled == true
+        end
+    end
+
+    local function BeginFarmFastAttack()
+        if OriginalFastAttackEnabled ~= nil then return end
+        OriginalFastAttackEnabled = Config.Enabled == true
+        if not OriginalFastAttackEnabled then
+            SetFastAttackEnabled(true)
+        end
+    end
+
+    local function EndFarmFastAttack()
+        if OriginalFastAttackEnabled == nil then return end
+        if not OriginalFastAttackEnabled then
+            SetFastAttackEnabled(false)
+        end
+        OriginalFastAttackEnabled = nil
     end
 
     FarmToggleButton.MouseButton1Click:Connect(function()
@@ -206,10 +234,14 @@ return function(Context)
         if not Config.AutoFarmEnabled then
             Movement.Stop()
             ActiveAnchor = nil
+            ActiveHoverY = nil
+            BossProbe = nil
             SetFarmAttack(false)
+            EndFarmFastAttack()
             SetStatus("OFF")
             SetQuestLabel(nil)
         else
+            BeginFarmFastAttack()
             SetStatus("STARTING")
         end
     end)
@@ -333,7 +365,7 @@ return function(Context)
 
         if (Root.Position - Destination.Position).Magnitude > 12 then
             SetStatus("MOVING TO QUEST GIVER")
-            Movement.MoveTo(Destination, 250)
+            Movement.MoveTo(Destination, 225)
         end
 
         if not Config.AutoFarmEnabled or State.Generation ~= Generation then
@@ -377,6 +409,7 @@ return function(Context)
         Movement.Stop()
         PendingQuestKey = nil
         ActiveAnchor = nil
+        ActiveHoverY = nil
 
         pcall(function()
             CommF:InvokeServer("AbandonQuest")
@@ -400,9 +433,23 @@ return function(Context)
         end
 
         local PlayerRoot = Movement.GetRoot()
-        local Target = QuestData.GetBestQuest(Level, PlayerRoot and PlayerRoot.Position)
+        local ExcludedBosses = {}
+        for MobName, ExpireAt in pairs(UnavailableBosses) do
+            if ExpireAt > os.clock() then
+                ExcludedBosses[MobName] = true
+            else
+                UnavailableBosses[MobName] = nil
+            end
+        end
+
+        local Target = QuestData.GetBestQuest(
+            Level,
+            PlayerRoot and PlayerRoot.Position,
+            ExcludedBosses
+        )
         if not Target then
             ActiveAnchor = nil
+            ActiveHoverY = nil
             Movement.Stop()
             SetStatus(QuestData.GetError() or "NO LEVEL QUEST DATA", true)
             SetQuestLabel(nil)
@@ -418,6 +465,7 @@ return function(Context)
 
             if ActiveQuest.Unknown then
                 ActiveAnchor = nil
+                ActiveHoverY = nil
                 SetFarmAttack(false)
                 SetStatus("ACTIVE QUEST NOT RECOGNIZED", true)
                 return
@@ -428,6 +476,7 @@ return function(Context)
 
             if not MatchesTarget then
                 ActiveAnchor = nil
+                ActiveHoverY = nil
                 SetStatus("SWITCHING TO LEVEL QUEST")
                 AbandonCurrentQuest()
                 return
@@ -441,6 +490,56 @@ return function(Context)
             end
 
             PendingQuestKey = nil
+            if Target.IsBoss then
+                local SpawnedBoss = EnemyUtils.FindNearest(Target.Mob, PlayerRoot and PlayerRoot.Position)
+                if not SpawnedBoss then
+                    local SpawnCFrame = EnemyUtils.GetSpawnCFrame(Target.Mob)
+                    if not SpawnCFrame then
+                        UnavailableBosses[Target.Mob] = os.clock() + 45
+                        BossProbe = nil
+                        SetStatus("BOSS SPAWN DATA UNAVAILABLE - SWITCHING QUEST", true)
+                        return
+                    end
+
+                    if not BossProbe or BossProbe.Mob ~= Target.Mob then
+                        BossProbe = { Mob = Target.Mob }
+                    end
+
+                    if not BossProbe.ReachedAt then
+                        SetFarmAttack(false)
+                        ActiveAnchor = nil
+                        ActiveHoverY = nil
+                        SetStatus("CHECKING BOSS SPAWN")
+                        local Moved = Movement.MoveTo(
+                            SpawnCFrame * CFrame.new(0, 16, 0),
+                            225
+                        )
+                        if not Moved then
+                            if Config.AutoFarmEnabled and State.Generation == Generation then
+                                SetStatus("BOSS SPAWN CHECK FAILED", true)
+                            end
+                            return
+                        end
+                        BossProbe.ReachedAt = os.clock()
+                        return
+                    end
+
+                    if os.clock() - BossProbe.ReachedAt < 3 then
+                        SetFarmAttack(false)
+                        SetStatus("WAITING FOR BOSS SPAWN")
+                        return
+                    end
+
+                    UnavailableBosses[Target.Mob] = os.clock() + 45
+                    BossProbe = nil
+                    SetStatus("BOSS NOT SPAWNED - SWITCHING QUEST")
+                    return
+                end
+                BossProbe = nil
+            else
+                BossProbe = nil
+            end
+
             AcceptQuest(Target)
             return
         end
@@ -456,6 +555,7 @@ return function(Context)
         local Root = Movement.GetRoot()
         if not Root then
             ActiveAnchor = nil
+            ActiveHoverY = nil
             SetFarmAttack(false)
             SetStatus("WAITING FOR CHARACTER")
             return
@@ -471,6 +571,7 @@ return function(Context)
             or not AnchorRoot
             or ActiveAnchor.Name ~= Target.Mob then
             ActiveAnchor = nil
+            ActiveHoverY = nil
         end
 
         if not ActiveAnchor then
@@ -484,11 +585,13 @@ return function(Context)
         if not Mob or not MobRoot then
             SetFarmAttack(false)
             ActiveAnchor = nil
+            ActiveHoverY = nil
+            Movement.Stop()
 
             local SpawnCFrame = EnemyUtils.GetSpawnCFrame(Target.Mob)
             if SpawnCFrame then
                 SetStatus("MOVING TO MOB SPAWN")
-                Movement.MoveTo(SpawnCFrame * CFrame.new(0, 20, 0), 250)
+                Movement.MoveTo(SpawnCFrame * CFrame.new(0, 20, 0), 225)
             else
                 SetStatus("WAITING FOR MOB SPAWN")
             end
@@ -496,18 +599,26 @@ return function(Context)
             return
         end
 
-        -- Keep the player above one stable anchor mob; Bring uses this mob as its center.
-        local HoverCFrame = MobRoot.CFrame * CFrame.new(0, 22, 0)
+        -- Keep a fixed altitude for this anchor; follow horizontal movement only.
+        if ActiveHoverY == nil then
+            ActiveHoverY = MobRoot.Position.Y + 22
+        end
+
+        local HoverCFrame = CFrame.new(
+            MobRoot.Position.X,
+            ActiveHoverY,
+            MobRoot.Position.Z
+        )
         local HoverDistance = (Root.Position - HoverCFrame.Position).Magnitude
 
-        if HoverDistance > 9 then
+        if HoverDistance > 12 then
             SetFarmAttack(false)
             SetStatus("MOVING ABOVE " .. string.upper(Target.Mob))
-            Movement.MoveTo(HoverCFrame, 250)
+            Movement.MoveTo(HoverCFrame, 225)
             return
         end
 
-        Movement.Stop()
+        Movement.HoldPosition(HoverCFrame)
         SetFarmAttack(true, Target.Mob)
 
         if Config.AutoFarmBringEnabled then
@@ -537,6 +648,9 @@ return function(Context)
         end
 
         Movement.Stop()
+        ActiveAnchor = nil
+        ActiveHoverY = nil
         SetFarmAttack(false)
+        EndFarmFastAttack()
     end)
 end
