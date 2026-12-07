@@ -36,7 +36,8 @@ The new implementation treats 300 studs as an acquisition radius and moves NPCs 
 ## Verification
 - Loader/module path audit: PASS (all 11 loaded modules existed before this Bring-only change; loader was not modified).
 - SDA STRUCTURE.json parse and mapped path/type audit: PASS before this change; STRUCTURE description updated with this change.
-- Static delimiter/block-balance review: NOT RUN after the Bring rewrite.
+- Static delimiter/block-balance review: PASS (Bring.lua, AutoFarm.lua, and FastAttack.lua; lexical balance only, not a Luau compile).
+- Bring behavior invariants: PASS (no forced SimulationRadius call, four-model batch cap, 70-stud step cap, spawn grace, movement verification, and retry cooldown).
 - Luau compiler: NOT RUN; no compiler result is available.
 - Live Roblox executor/game test: NOT RUN. It remains unknown whether this reduces NPC despawns or changes XP/Beli reward registration.
 
