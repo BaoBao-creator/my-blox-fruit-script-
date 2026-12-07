@@ -7,11 +7,11 @@ Implement the new Auto Farm Level feature as a modular runtime system integrated
 
 ## Decisions
 - Use live `ReplicatedStorage.Quests` and `GuideModule.Data.NPCList`; do not hardcode quest/NPC coordinates.
-- Capture both arguments from `QuestUpdate.OnClientEvent`; use the visible quest UI as a fallback for active quest/progress.
+- Capture both arguments from `QuestUpdate.OnClientEvent`; use visible quest UI as a fallback for active quest/progress.
 - Skip boss quests. Explicit tier flags take precedence; count-one single-objective quests are the fallback classifier. Exclude Bartilo/Citizen special chains.
-- Bring Distance defaults to **300 studs** as the initial configurable same-name grouping radius. It is not a verified server leash distance.
+- Bring Distance defaults to **300 studs**. It is the maximum distance from the selected anchor to same-name mobs that Bring will move; it is not a verified server leash distance.
 - Farm-controlled hits must filter to the exact active quest mob.
-- Auto Farm uses a temporary attack/LOCK override and must not alter the manual Fast Attack toggle or persisted LOCK preference.
+- Auto Farm uses temporary attack/LOCK overrides and must not alter the manual Fast Attack toggle or persisted LOCK preference.
 - Settings dropdown selects Melee, Sword, Gun, or Blox Fruit and persists the choice.
 - Farm weapon defaults to Melee; Bring defaults OFF; Auto Farm starts OFF.
 
@@ -22,12 +22,20 @@ Implement the new Auto Farm Level feature as a modular runtime system integrated
 - Added Farm/Attack/Stats/Settings tabs and persistent weapon/Bring Distance controls.
 - Added Fast Attack APIs for independent manual and Auto Farm state, including farm-only target filtering and temporary LOCK.
 - Added Auto Farm quest selection, boss skipping, StartQuest flow, QuestUpdate tracking, selected category equip, hover movement, and optional Bring.
+- Updated `main.lua`, README, PROJECT.md, and STRUCTURE.json.
+
+## Verification
+- Loader/module path audit: PASS (all 10 loaded modules exist on the current main branch).
+- SDA STRUCTURE.json parse and mapped path/type audit: PASS.
+- Static delimiter/block-balance review: PASS across main.lua and all 10 active src Lua files.
+- Integration contract checks: PASS (config v1 migration, saved settings keys, page exports, target-name filtering, farm state API, temporary LOCK, and Bring Distance default).
+- Luau compiler: NOT RUN; a delimiter/block check is not a compiler.
+- Live Roblox executor/game test: NOT RUN. Quest acceptance, current QuestUpdate payloads, weapon category metadata/equip, movement/hover replication, grouped attack acceptance, Bring replication, and the actual snap-back threshold remain unverified.
 
 ## Current state
-- All new files and runtime loader/UI/config integration have been committed to `main`.
-- README, PROJECT.md, and STRUCTURE.json have been updated.
-- Static source review is in progress; no Lua/Luau compiler or live Roblox executor is available in this environment.
-- Bring Distance is currently 300 studs. Actual server leash behavior, NPC movement replication, QuestUpdate payloads on the current game version, grouped attack acceptance, and tool category matching remain live-test items.
+- Implementation and static review are complete on `main`.
+- Bring Distance is set to 300 studs as the initial anchor-to-mob grouping radius.
+- This task remains ACTIVE until live gameplay verification is completed and any observed regressions are fixed.
 
 ## Next step
-Finish static contract review and verify that every loader path, UI page, state setter, config key, and SDA map entry matches the committed source. Then ask the user to run the script in-game and report observable issues; do not mark runtime behavior verified without that test.
+Run the current loadstring in-game with Auto Farm OFF first, then test a regular non-boss quest, selected weapon equip, Fast Attack/LOCK interaction, and Bring ON at 300 studs. Reduce the radius if NPCs snap back; report exact status text or executor errors for any failure.
