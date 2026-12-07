@@ -181,10 +181,10 @@ return function(Context)
     local ActiveSlider = nil
 
     local PageHeights = {
-        AutoFarm = 316,
+        AutoFarm = 346,
         FastAttack = 316,
         AutoStat = 388,
-        Settings = 260,
+        Settings = 280,
     }
 
     local TabButtons = {
