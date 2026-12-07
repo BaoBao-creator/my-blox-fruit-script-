@@ -114,7 +114,7 @@ return function(Context)
         return ActiveTween ~= nil
     end
 
-    local function MoveTo(Target, Speed)
+    local function MoveTo(Target, Speed, HoldAfter)
         if typeof(Target) == "Vector3" then
             Target = CFrame.new(Target)
         end
@@ -136,14 +136,18 @@ return function(Context)
 
         local Distance = (Root.Position - Target.Position).Magnitude
         if Distance <= 4 then
+            if HoldAfter == true then
+                HoldPosition(Target)
+            end
             return true
         end
 
-        -- The tween controls the full 3D route; resume hover as soon as it finishes.
+        -- Release the constraint only during travel, then restore it before yielding
+        -- back to Auto Farm so gravity cannot pull the character down between loops.
         ReleaseHover()
 
         local Token = MovementToken
-        local MoveSpeed = math.clamp(tonumber(Speed) or 225, 40, 350)
+        local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
         local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
         local Tween = TweenService:Create(
             Root,
@@ -185,7 +189,12 @@ return function(Context)
             return false, "Cancelled"
         end
 
-        return PlaybackState == Enum.PlaybackState.Completed
+        local Completed = PlaybackState == Enum.PlaybackState.Completed
+        if Completed and HoldAfter == true and Root.Parent then
+            HoldPosition(Target)
+        end
+
+        return Completed
     end
 
     local CharacterConnection = LocalPlayer.CharacterAdded:Connect(Stop)
