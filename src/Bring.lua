@@ -127,7 +127,7 @@ return function(Context)
                 ReleaseSlot(Model)
             else
                 local Distance = (Root.Position - AnchorPosition).Magnitude
-                if Distance > DistanceLimit or Distance <= GROUP_RADIUS then
+                if Distance > DistanceLimit then
                     PendingMoves[Model] = nil
                     ReleaseSlot(Model)
                 end
