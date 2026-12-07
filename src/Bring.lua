@@ -1,37 +1,35 @@
--- Blox Fruits | Controlled Client-side Enemy Grouping
+-- Blox Fruits | Cluster-aware Enemy Grouping
 
 return function(Context)
     local Enemies = Context.Enemies
 
-    -- Keep client movement gradual. The server may still correct NPC transforms.
-    local FIRST_SEEN_DELAY = 0.60
-    local BRING_INTERVAL = 0.50
-    local VERIFY_DELAY = 0.45
-    local RETRY_COOLDOWN = 4
-    local MAX_STEP_DISTANCE = 70
+    -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
+    local FIRST_SEEN_DELAY = 0.40
+    local BRING_INTERVAL = 0.40
+    local VERIFY_DELAY = 0.40
+    local RETRY_COOLDOWN = 2.5
+    local MAX_STEP_DISTANCE = 55
     local MAX_MOVES_PER_PASS = 4
-    local ARRIVAL_RADIUS = 24
-    local DESTINATION_TOLERANCE = 8
-    local VERIFY_TOLERANCE = 18
+    local GROUP_RADIUS = 20
+    local DESTINATION_TOLERANCE = 7
+    local VERIFY_TOLERANCE = 16
+    local MAX_GROUP_TARGETS = 9
 
     local Offsets = {
-        Vector3.new(-10, 0, -10),
-        Vector3.new(0, 0, -14),
-        Vector3.new(10, 0, -10),
-        Vector3.new(14, 0, 0),
-        Vector3.new(10, 0, 10),
-        Vector3.new(0, 0, 14),
-        Vector3.new(-10, 0, 10),
-        Vector3.new(-14, 0, 0),
-        Vector3.new(-19, 0, -7),
-        Vector3.new(0, 0, -21),
-        Vector3.new(19, 0, -7),
-        Vector3.new(0, 0, 21),
+        Vector3.new(-10, 0, -6),
+        Vector3.new(0, 0, -12),
+        Vector3.new(10, 0, -6),
+        Vector3.new(12, 0, 6),
+        Vector3.new(0, 0, 12),
+        Vector3.new(-12, 0, 6),
+        Vector3.new(-7, 0, 0),
+        Vector3.new(7, 0, 0),
+        Vector3.new(0, 0, -18),
     }
 
     local LastBringAt = 0
 
-    -- Per-model state uses weak keys so removed NPCs do not accumulate here.
+    -- Weak model keys avoid retaining NPC instances after they are removed.
     local FirstSeenAt = setmetatable({}, { __mode = "k" })
     local LastMovedAt = setmetatable({}, { __mode = "k" })
     local PendingMoves = setmetatable({}, { __mode = "k" })
@@ -77,7 +75,7 @@ return function(Context)
             return Existing
         end
 
-        for Index = 1, #Offsets do
+        for Index = 1, MAX_GROUP_TARGETS do
             if not SlotOwners[Index] then
                 SlotsByModel[Model] = Index
                 SlotOwners[Index] = Model
@@ -100,18 +98,13 @@ return function(Context)
 
         PendingMoves[Model] = nil
 
-        local ReachedDestination =
-            (Root.Position - Pending.Destination).Magnitude <= VERIFY_TOLERANCE
-
-        local CurrentDistance =
-            (Root.Position - Pending.AnchorPosition).Magnitude
-
+        local ReachedStep = (Root.Position - Pending.Destination).Magnitude <= VERIFY_TOLERANCE
+        local CurrentDistance = (Root.Position - Pending.AnchorPosition).Magnitude
         local Progress = Pending.StartDistance - CurrentDistance
-        local MinimumProgress = math.min(24, Pending.StepDistance * 0.30)
+        local MinimumProgress = math.min(18, Pending.StepDistance * 0.25)
 
-        -- A client-side pcall is not proof that the server accepted the move.
-        -- If the NPC was corrected back, stop retrying it every farm cycle.
-        if not ReachedDestination and Progress < MinimumProgress then
+        -- Client PivotTo success does not prove that the server kept the transform.
+        if not ReachedStep and Progress < MinimumProgress then
             FailedUntil[Model] = Now + RETRY_COOLDOWN
             ReleaseSlot(Model)
             return false
@@ -130,9 +123,14 @@ return function(Context)
                 or not Humanoid
                 or Humanoid.Health <= 0
                 or not Root then
+                PendingMoves[Model] = nil
                 ReleaseSlot(Model)
-            elseif (Root.Position - AnchorPosition).Magnitude > DistanceLimit then
-                ReleaseSlot(Model)
+            else
+                local Distance = (Root.Position - AnchorPosition).Magnitude
+                if Distance > DistanceLimit or Distance <= GROUP_RADIUS then
+                    PendingMoves[Model] = nil
+                    ReleaseSlot(Model)
+                end
             end
         end
     end
@@ -148,7 +146,7 @@ return function(Context)
         end
 
         local AnchorRoot = GetRoot(Anchor)
-        if not AnchorRoot or not AnchorRoot.Parent then
+        if not AnchorRoot or not AnchorRoot.Parent or not IsAlive(Anchor, Name) then
             return 0
         end
 
@@ -156,18 +154,18 @@ return function(Context)
 
         local DistanceLimit = math.clamp(tonumber(MaxDistance) or 300, 30, 1000)
         local TargetLimit = math.clamp(
-            math.floor(tonumber(MaxTargets) or #Offsets),
+            math.floor(tonumber(MaxTargets) or MAX_GROUP_TARGETS),
             1,
-            #Offsets
+            MAX_GROUP_TARGETS
         )
-
         local AnchorPosition = AnchorRoot.Position
+
         CleanupSlots(Name, AnchorPosition, DistanceLimit)
 
         local Candidates = {}
 
         for _, Model in ipairs(Enemies:GetChildren()) do
-            if IsAlive(Model, Name) then
+            if Model ~= Anchor and IsAlive(Model, Name) then
                 local Humanoid = GetHumanoid(Model)
                 local Root = GetRoot(Model)
 
@@ -176,17 +174,15 @@ return function(Context)
                     if not FirstSeen then
                         FirstSeenAt[Model] = Now
                     elseif Now - FirstSeen >= FIRST_SEEN_DELAY then
-                        local IsWaitingForVerification =
-                            VerifyPreviousMove(Model, Root, Now)
+                        local WaitingForVerification = VerifyPreviousMove(Model, Root, Now)
 
-                        if not IsWaitingForVerification
+                        if not WaitingForVerification
                             and (FailedUntil[Model] or 0) <= Now then
                             local Distance = (Root.Position - AnchorPosition).Magnitude
 
-                            if Distance <= DistanceLimit and Distance > ARRIVAL_RADIUS then
+                            if Distance > GROUP_RADIUS and Distance <= DistanceLimit then
                                 Candidates[#Candidates + 1] = {
                                     Model = Model,
-                                    Root = Root,
                                     Distance = Distance,
                                     Slot = SlotsByModel[Model],
                                     LastMoved = LastMovedAt[Model] or -math.huge,
@@ -198,17 +194,17 @@ return function(Context)
             end
         end
 
-        -- Allocate slots to new NPCs first, then rotate through previously moved ones.
+        -- Fill the compact attack group with the closest unassigned NPCs first.
         table.sort(Candidates, function(A, B)
             if (A.Slot == nil) ~= (B.Slot == nil) then
                 return A.Slot == nil
             end
 
-            if A.LastMoved ~= B.LastMoved then
-                return A.LastMoved < B.LastMoved
+            if A.Distance ~= B.Distance then
+                return A.Distance < B.Distance
             end
 
-            return A.Distance < B.Distance
+            return A.LastMoved < B.LastMoved
         end)
 
         local MoveLimit = math.min(TargetLimit, MAX_MOVES_PER_PASS)
@@ -260,6 +256,8 @@ return function(Context)
                             FailedUntil[Model] = Now + RETRY_COOLDOWN
                             ReleaseSlot(Model)
                         end
+                    else
+                        ReleaseSlot(Model)
                     end
                 end
             end
