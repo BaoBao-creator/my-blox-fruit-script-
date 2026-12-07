@@ -421,7 +421,7 @@ return function(Context)
         local Radius = math.clamp(tonumber(Config.FarmBringDistance) or 300, 30, 1000)
         local RadiusSquared = Radius * Radius
         local BestModel
-        local BestScore = math.huge
+        local BestScore = -math.huge
 
         for _, Candidate in ipairs(Candidates) do
             local CandidateRoot = EnemyUtils.GetRoot(Candidate)
