@@ -36,8 +36,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 ## 4. Settings
 
 - **Farm weapon** selects the tool category Auto Farm equips: Melee, Sword, Gun, or Blox Fruit. The default is Melee.
-- **Bring distance** controls the initial same-name mob grouping radius. The default is 300 studs.
-- Both values are saved automatically.
+- **Bring distance** controls the maximum distance from the selected anchor to same-name mobs that Bring will move. The default is 300 studs.
+- **Auto Armament Haki** checks for the character's `HasBuso` marker and calls `CommF_:InvokeServer("Buso")` only when the marker is absent. It is ON by default and can be disabled here.
+- All three values are saved automatically. Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
 
 ## Saved settings
 
@@ -46,11 +47,11 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 - Attack interval and range.
 - LOCK preference.
 - Auto Stat batch size and stat priorities.
-- Farm weapon category and Bring Distance.
+- Farm weapon category, Bring Distance, and Auto Haki preference.
 
 Settings version 2 remains backward-compatible with version 1 files: existing attack, LOCK, and Auto Stat values are retained and version 2 fields use their defaults until saved.
 
-The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Bring toggles are session-only and start OFF.
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Bring toggles are session-only and start OFF. Auto Haki is a saved preference and defaults ON for a new settings file.
 
 ## Runtime modules
 
@@ -64,7 +65,8 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Bring.lua` — best-effort same-name NPC grouping.
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
-- `Settings.lua` — farm weapon and Bring Distance controls.
+- `Settings.lua` — farm weapon, Bring Distance, and Auto Haki controls.
+- `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation.
 
 Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading.
