@@ -16,10 +16,11 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
+local MODULE_BUILD = "20261207-bring-vector3-fix-2"
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
-        local Source = game:HttpGet(MODULE_BASE .. Name .. ".lua")
+        local Source = game:HttpGet(MODULE_BASE .. Name .. ".lua?build=" .. MODULE_BUILD)
         local Chunk, CompileError = loadstring(Source)
         assert(Chunk, CompileError or "compile failed")
 
@@ -84,4 +85,4 @@ ShopFactory(Context)
 AutoFarmFactory(Context)
 AutoHakiFactory(Context)
 
-warn("[BF Control] Loaded. Auto Farm, Fast Attack, Auto Stat, Shop, Auto Haki, and Settings are ready.")
+warn("[BF Control] Loaded build 20261207-bring-vector3-fix-2. Auto Farm, Fast Attack, Auto Stat, Shop, Auto Haki, and Settings are ready.")
