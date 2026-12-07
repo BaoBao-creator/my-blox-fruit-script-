@@ -3,38 +3,31 @@
 Status: ACTIVE
 
 ## Goal
-Implement the new Auto Farm Level feature as a small, modular runtime system integrated with the current Fast Attack, LOCK, and shared UI/configuration architecture.
+Implement the new Auto Farm Level feature as a modular runtime system integrated with current Fast Attack, LOCK, UI, and settings architecture.
 
 ## Decisions
-- Use runtime `ReplicatedStorage.Quests` and `GuideModule.Data.NPCList` for quest tiers and quest-giver locations; do not hardcode quest coordinates.
-- Use `QuestUpdate.OnClientEvent` (both arguments) and the visible quest UI as a fallback for active quest state/progress.
-- Skip all boss quests. Use explicit boss flags when available and the verified one-objective/count-one quest pattern as a fallback; exclude special quest chains such as Bartilo/Citizen.
-- Default Bring Distance to **300 studs**, based on the user's observation. Treat it as an initial configurable grouping radius, not a verified server-side NPC leash threshold; adjust after live testing.
-- Integrate the active grouped Fast Attack module. Filter hits and farm LOCK to the selected quest mob only.
-- Keep manual Fast Attack and saved LOCK preference independent from Auto Farm overrides. Farm must not corrupt the user's manual toggle or persisted LOCK setting.
-- Add a Settings tab dropdown for weapon category: Melee, Sword, Gun, or Blox Fruit. Persist the selection; equip matching tools from Character/Backpack through Humanoid:EquipTool.
-- Keep the farm toggle session-only; Bring toggle and status/quest display live in the Farm tab.
+- Use live `ReplicatedStorage.Quests` and `GuideModule.Data.NPCList`; do not hardcode quest/NPC coordinates.
+- Capture both arguments from `QuestUpdate.OnClientEvent`; use the visible quest UI as a fallback for active quest/progress.
+- Skip boss quests. Explicit tier flags take precedence; count-one single-objective quests are the fallback classifier. Exclude Bartilo/Citizen special chains.
+- Bring Distance defaults to **300 studs** as the initial configurable same-name grouping radius. It is not a verified server leash distance.
+- Farm-controlled hits must filter to the exact active quest mob.
+- Auto Farm uses a temporary attack/LOCK override and must not alter the manual Fast Attack toggle or persisted LOCK preference.
+- Settings dropdown selects Melee, Sword, Gun, or Blox Fruit and persists the choice.
+- Farm weapon defaults to Melee; Bring defaults OFF; Auto Farm starts OFF.
 
-## Implementation scope
-- Add QuestData, Movement, Bring, and AutoFarm modules.
-- Extend EnemyUtils for name-filtered attack collection, mob lookup, and dynamic spawn-marker lookup.
-- Extend Config with backward-compatible saved settings, selected weapon, and Bring Distance.
-- Extend UI with Farm and Settings tabs and expose the pages to feature modules.
-- Add the new modules to main.lua's loader and shared context.
-- Update README, PROJECT.md, and STRUCTURE.json.
-
-## Current research
-- Public v4623 decompile shows quest tiers use `LevelReq`, `Name`, `Task`; guide NPC records are keyed by an Instance/HRP and carry `InternalQuestName`, `NPCName`, `Position`, and `Levels`.
-- The quest tracker receives snapshot data in the first QuestUpdate argument; controller metadata such as `Context == "Complete"` can be in the second.
-- The old archived AutoFarm/Movement/Bring code is reference only. Reuse useful patterns selectively; do not restore it wholesale.
-- Public scripts' BringDistance values are implementation radii, not evidence of the game's server leash distance.
-- The active FastAttack currently selects nearest NPCs globally; it needs a name filter and a setter/API for coordinated manual and farm state.
+## Implemented
+- Added `QuestData.lua`, `Movement.lua`, `Bring.lua`, `AutoFarm.lua`, and `Settings.lua`.
+- Extended `EnemyUtils.lua` with exact-name target filtering, living mob lookup, and dynamic spawn-marker enumeration.
+- Added version 2 config migration while preserving version 1 saved values.
+- Added Farm/Attack/Stats/Settings tabs and persistent weapon/Bring Distance controls.
+- Added Fast Attack APIs for independent manual and Auto Farm state, including farm-only target filtering and temporary LOCK.
+- Added Auto Farm quest selection, boss skipping, StartQuest flow, QuestUpdate tracking, selected category equip, hover movement, and optional Bring.
 
 ## Current state
-- Research and repository architecture inspection complete.
-- No runtime implementation changes made yet.
-- Relevant previous v1 modules remain under `archive/auto-farm-level-v1/`.
-- Repository live-testing is unavailable from GitHub; executor verification must be reported separately.
+- All new files and runtime loader/UI/config integration have been committed to `main`.
+- README, PROJECT.md, and STRUCTURE.json have been updated.
+- Static source review is in progress; no Lua/Luau compiler or live Roblox executor is available in this environment.
+- Bring Distance is currently 300 studs. Actual server leash behavior, NPC movement replication, QuestUpdate payloads on the current game version, grouped attack acceptance, and tool category matching remain live-test items.
 
 ## Next step
-Implement the modules and integration, validate source contracts/config migration/UI paths statically, and leave all in-game behavior explicitly marked for live verification.
+Finish static contract review and verify that every loader path, UI page, state setter, config key, and SDA map entry matches the committed source. Then ask the user to run the script in-game and report observable issues; do not mark runtime behavior verified without that test.
