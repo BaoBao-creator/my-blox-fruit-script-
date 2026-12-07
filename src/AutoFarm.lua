@@ -1,0 +1,692 @@
+-- Blox Fruits | Auto Farm Level
+-- Quest-driven farm controller. Boss tiers are intentionally skipped.
+
+return function(Context)
+    local Config = Context.Config
+    local State = Context.State
+    local Generation = Context.Generation
+    local LocalPlayer = Context.LocalPlayer
+    local ReplicatedStorage = Context.ReplicatedStorage
+    local CommF = Context.CommF
+
+    local UI = Context.UI
+    local Create = UI.Create
+    local AddCorner = UI.AddCorner
+    local Colors = UI.Colors
+    local Page = UI.AutoFarmPage
+
+    local Movement = Context.Movement
+    local EnemyUtils = Context.EnemyUtils
+    local Bring = Context.Bring
+    local QuestData = Context.QuestData
+
+    Config.AutoFarmEnabled = false
+    Config.AutoFarmBringEnabled = false
+    State.AutoFarmAttackEnabled = false
+    State.AutoFarmTargetName = nil
+    State.AutoFarmLockEnabled = false
+
+    local FarmCard = Create("Frame", {
+        Position = UDim2.fromOffset(12, 12),
+        Size = UDim2.new(1, -24, 0, 58),
+        BackgroundColor3 = Colors.Panel,
+        BorderSizePixel = 0,
+    }, Page)
+    AddCorner(FarmCard, 6)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 7),
+        Size = UDim2.new(1, -100, 0, 22),
+        BackgroundTransparency = 1,
+        Text = "Auto Farm Level",
+        TextColor3 = Colors.Text,
+        TextSize = 13,
+        Font = Enum.Font.GothamSemibold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, FarmCard)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 30),
+        Size = UDim2.new(1, -100, 0, 17),
+        BackgroundTransparency = 1,
+        Text = "Highest available regular quest",
+        TextColor3 = Colors.Muted,
+        TextSize = 9,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, FarmCard)
+
+    local FarmToggleButton = Create("TextButton", {
+        Position = UDim2.new(1, -72, 0.5, -14),
+        Size = UDim2.fromOffset(60, 28),
+        BackgroundColor3 = Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "OFF",
+        TextColor3 = Colors.Muted,
+        TextSize = 11,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, FarmCard)
+    AddCorner(FarmToggleButton, 5)
+
+    local BringCard = Create("Frame", {
+        Position = UDim2.fromOffset(12, 82),
+        Size = UDim2.new(1, -24, 0, 58),
+        BackgroundColor3 = Colors.Panel,
+        BorderSizePixel = 0,
+    }, Page)
+    AddCorner(BringCard, 6)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 7),
+        Size = UDim2.new(1, -100, 0, 22),
+        BackgroundTransparency = 1,
+        Text = "Bring matching mobs",
+        TextColor3 = Colors.Text,
+        TextSize = 12,
+        Font = Enum.Font.GothamSemibold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, BringCard)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 30),
+        Size = UDim2.new(1, -100, 0, 17),
+        BackgroundTransparency = 1,
+        Text = "Group matching mobs near the target",
+        TextColor3 = Colors.Muted,
+        TextSize = 9,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, BringCard)
+
+    local BringToggleButton = Create("TextButton", {
+        Position = UDim2.new(1, -72, 0.5, -14),
+        Size = UDim2.fromOffset(60, 28),
+        BackgroundColor3 = Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "OFF",
+        TextColor3 = Colors.Muted,
+        TextSize = 11,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, BringCard)
+    AddCorner(BringToggleButton, 5)
+
+    local StatusCard = Create("Frame", {
+        Position = UDim2.fromOffset(12, 152),
+        Size = UDim2.new(1, -24, 0, 118),
+        BackgroundColor3 = Colors.Panel,
+        BorderSizePixel = 0,
+    }, Page)
+    AddCorner(StatusCard, 6)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 8),
+        Size = UDim2.new(1, -24, 0, 18),
+        BackgroundTransparency = 1,
+        Text = "FARM STATUS",
+        TextColor3 = Colors.Muted,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, StatusCard)
+
+    local StatusLabel = Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 30),
+        Size = UDim2.new(1, -24, 0, 21),
+        BackgroundTransparency = 1,
+        Text = "OFF",
+        TextColor3 = Colors.Text,
+        TextSize = 11,
+        Font = Enum.Font.GothamMedium,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, StatusCard)
+
+    local QuestLabel = Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 55),
+        Size = UDim2.new(1, -24, 0, 52),
+        BackgroundTransparency = 1,
+        Text = "Quest: -",
+        TextColor3 = Colors.Muted,
+        TextSize = 10,
+        Font = Enum.Font.Gotham,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+    }, StatusCard)
+
+    local function SetStatus(Text, IsError)
+        StatusLabel.Text = tostring(Text)
+        StatusLabel.TextColor3 = IsError
+            and Color3.fromRGB(225, 135, 135)
+            or Colors.Text
+    end
+
+    local function SetQuestLabel(Target)
+        if not Target then
+            QuestLabel.Text = "Quest: -"
+            return
+        end
+
+        QuestLabel.Text = string.format(
+            "Lv. %d+  •  %s\n%s  /  %d",
+            Target.Min,
+            Target.Title,
+            Target.Mob,
+            Target.Count
+        )
+    end
+
+    local function RefreshFarmToggle()
+        FarmToggleButton.Text = Config.AutoFarmEnabled and "ON" or "OFF"
+        FarmToggleButton.TextColor3 = Config.AutoFarmEnabled and Colors.Text or Colors.Muted
+        FarmToggleButton.BackgroundColor3 = Config.AutoFarmEnabled
+            and Color3.fromRGB(70, 73, 80)
+            or Colors.PanelHover
+    end
+
+    local function RefreshBringToggle()
+        BringToggleButton.Text = Config.AutoFarmBringEnabled and "ON" or "OFF"
+        BringToggleButton.TextColor3 = Config.AutoFarmBringEnabled and Colors.Text or Colors.Muted
+        BringToggleButton.BackgroundColor3 = Config.AutoFarmBringEnabled
+            and Color3.fromRGB(70, 73, 80)
+            or Colors.PanelHover
+    end
+
+    local ActiveAnchor = nil
+    local ActiveHoverY = nil
+    local PendingQuestKey = nil
+    local PendingQuestAt = 0
+    local NextQuestAttemptAt = 0
+    local LastQuestRefreshAt = 0
+    local ActiveQuestSnapshot = nil
+
+    local function SetFarmAttack(Enabled, MobName)
+        if type(State.SetAutoFarmAttack) == "function" then
+            State.SetAutoFarmAttack(Enabled == true, MobName)
+        else
+            State.AutoFarmAttackEnabled = Enabled == true
+            State.AutoFarmTargetName = Enabled and MobName or nil
+            State.AutoFarmLockEnabled = Enabled == true
+        end
+    end
+
+    local function StopFarmMotion()
+        Movement.Stop()
+        ActiveAnchor = nil
+        ActiveHoverY = nil
+        SetFarmAttack(false)
+    end
+
+    FarmToggleButton.MouseButton1Click:Connect(function()
+        Config.AutoFarmEnabled = not Config.AutoFarmEnabled
+        RefreshFarmToggle()
+
+        if not Config.AutoFarmEnabled then
+            StopFarmMotion()
+            PendingQuestKey = nil
+            SetStatus("OFF")
+            SetQuestLabel(nil)
+        else
+            SetFarmAttack(false)
+            SetStatus("STARTING")
+        end
+    end)
+
+    BringToggleButton.MouseButton1Click:Connect(function()
+        Config.AutoFarmBringEnabled = not Config.AutoFarmBringEnabled
+        RefreshBringToggle()
+    end)
+
+    RefreshFarmToggle()
+    RefreshBringToggle()
+
+    local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
+    local QuestUpdate = Remotes and Remotes:FindFirstChild("QuestUpdate")
+    if QuestUpdate and QuestUpdate:IsA("RemoteEvent") then
+        local Connection = QuestUpdate.OnClientEvent:Connect(function(Data, Metadata)
+            ActiveQuestSnapshot = type(Data) == "table" and Data or nil
+
+            if type(Metadata) == "table" and Metadata.Context == "Complete" then
+                ActiveQuestSnapshot = nil
+                PendingQuestKey = nil
+                SetFarmAttack(false)
+                Movement.Stop()
+            end
+        end)
+
+        if type(Context.KeepUIConnection) == "function" then
+            Context.KeepUIConnection(Connection)
+        end
+    end
+
+    local function GetLevel()
+        local Data = LocalPlayer:FindFirstChild("Data")
+        local Level = Data and Data:FindFirstChild("Level")
+        return Level and tonumber(Level.Value) or nil
+    end
+
+    local function GetQuestFrame()
+        local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        local MainGui = PlayerGui and PlayerGui:FindFirstChild("Main")
+        return MainGui and MainGui:FindFirstChild("Quest") or nil
+    end
+
+    local function ReadActiveQuest()
+        local QuestFrame = GetQuestFrame()
+        if QuestFrame and not QuestFrame.Visible then
+            return nil, false
+        end
+
+        local Snapshot = ActiveQuestSnapshot
+        if type(Snapshot) == "table" and type(Snapshot.Info) == "table" then
+            local MobName, Count = QuestData.ParseTask(Snapshot.Info.Task)
+            if MobName then
+                local Progress = nil
+                if type(Snapshot.Progress) == "table" then
+                    local Value = Snapshot.Progress[MobName]
+                    Progress = Value == true and Count or tonumber(Value)
+                end
+
+                if Progress == nil and QuestFrame then
+                    for _, Descendant in ipairs(QuestFrame:GetDescendants()) do
+                        if Descendant:IsA("TextLabel")
+                            and string.find(string.lower(Descendant.Text), string.lower(MobName), 1, true) then
+                            local Current = Descendant.Text:match("%((%d+)%s*/%s*%d+%)")
+                            if Current then
+                                Progress = tonumber(Current)
+                                break
+                            end
+                        end
+                    end
+                end
+
+                local Entry = QuestData.FindEntry(Snapshot.InternalQuestName, MobName)
+                return {
+                    Quest = Snapshot.InternalQuestName,
+                    Mob = MobName,
+                    Count = Count,
+                    Progress = Progress,
+                    Required = Count,
+                    IsBoss = Count == 1 or (Entry and Entry.IsBoss == true) or false,
+                }, true
+            end
+        end
+
+        if QuestFrame and QuestFrame.Visible then
+            for _, Descendant in ipairs(QuestFrame:GetDescendants()) do
+                if Descendant:IsA("TextLabel") and Descendant.Text ~= "" then
+                    local Text = string.lower(Descendant.Text)
+                    for _, Entry in ipairs(QuestData.GetEntries()) do
+                        if string.find(Text, string.lower(Entry.Mob), 1, true) then
+                            local Current, Required = Descendant.Text:match("%((%d+)%s*/%s*(%d+)%)")
+                            return {
+                                Quest = Entry.Quest,
+                                Mob = Entry.Mob,
+                                Count = Entry.Count,
+                                Progress = tonumber(Current),
+                                Required = tonumber(Required) or Entry.Count,
+                                IsBoss = Entry.IsBoss == true,
+                            }, true
+                        end
+                    end
+                end
+            end
+
+            return { Unknown = true }, true
+        end
+
+        return nil, false
+    end
+
+    local function AcceptQuest(Target)
+        SetFarmAttack(false)
+
+        local Destination = QuestData.GetQuestDestination(Target)
+        if not Destination then
+            SetStatus("WAITING FOR QUEST GIVER DATA")
+            return false
+        end
+
+        local Root = Movement.GetRoot()
+        if not Root then
+            SetStatus("WAITING FOR CHARACTER")
+            return false
+        end
+
+        if (Root.Position - Destination.Position).Magnitude > 12 then
+            SetStatus("MOVING TO QUEST GIVER")
+            local Moved = Movement.MoveTo(Destination, 225)
+            if not Moved and Config.AutoFarmEnabled then
+                SetStatus("QUEST GIVER MOVEMENT FAILED", true)
+                return false
+            end
+        end
+
+        if not Config.AutoFarmEnabled or State.Generation ~= Generation then
+            return false
+        end
+
+        Root = Movement.GetRoot()
+        if not Root or (Root.Position - Destination.Position).Magnitude > 24 then
+            SetStatus("QUEST GIVER OUT OF REACH", true)
+            return false
+        end
+
+        if os.clock() < NextQuestAttemptAt then
+            return false
+        end
+        NextQuestAttemptAt = os.clock() + 1.5
+
+        local Success, Result = pcall(function()
+            return CommF:InvokeServer("StartQuest", Target.Quest, Target.Slot)
+        end)
+
+        if not Success then
+            SetStatus("QUEST REQUEST FAILED", true)
+            warn("[BF Control] StartQuest failed: " .. tostring(Result))
+            return false
+        end
+
+        if Result == 0 or Result == true or Result == nil then
+            PendingQuestKey = Target.Quest .. ":" .. tostring(Target.Slot)
+            PendingQuestAt = os.clock()
+            SetStatus(Result == nil and "WAITING FOR QUEST UPDATE" or "QUEST ACCEPTED")
+            return true
+        end
+
+        SetStatus("QUEST REJECTED", true)
+        NextQuestAttemptAt = os.clock() + 3
+        return false
+    end
+
+    local function AbandonCurrentQuest()
+        StopFarmMotion()
+        PendingQuestKey = nil
+
+        pcall(function()
+            CommF:InvokeServer("AbandonQuest")
+        end)
+
+        task.wait(0.3)
+    end
+
+    local function FindBestAnchor(MobName, Origin)
+        local Candidates = EnemyUtils.GetAlive(MobName)
+        if #Candidates == 0 then
+            return nil
+        end
+
+        local Radius = math.clamp(tonumber(Config.FarmBringDistance) or 300, 30, 1000)
+        local RadiusSquared = Radius * Radius
+        local BestModel
+        local BestScore = math.huge
+
+        for _, Candidate in ipairs(Candidates) do
+            local CandidateRoot = EnemyUtils.GetRoot(Candidate)
+            if CandidateRoot then
+                local NearbyCount = 0
+
+                for _, Other in ipairs(Candidates) do
+                    local OtherRoot = EnemyUtils.GetRoot(Other)
+                    if OtherRoot then
+                        local Offset = OtherRoot.Position - CandidateRoot.Position
+                        if Offset:Dot(Offset) <= RadiusSquared then
+                            NearbyCount = NearbyCount + 1
+                        end
+                    end
+                end
+
+                local Distance = Origin and (CandidateRoot.Position - Origin).Magnitude or 0
+                local Score = Distance / math.sqrt(math.max(1, math.min(NearbyCount, 12)))
+
+                if not BestModel or Score < BestScore then
+                    BestModel = Candidate
+                    BestScore = Score
+                end
+            end
+        end
+
+        return BestModel
+    end
+
+    local function GetNearestSpawn(MobName, Origin)
+        local SpawnCFrames = EnemyUtils.GetSpawnCFrames(MobName)
+        local Best
+        local BestDistance = math.huge
+
+        for _, SpawnCFrame in ipairs(SpawnCFrames) do
+            local Distance = Origin
+                and (SpawnCFrame.Position - Origin).Magnitude
+                or 0
+
+            if not Best or Distance < BestDistance then
+                Best = SpawnCFrame
+                BestDistance = Distance
+            end
+        end
+
+        return Best
+    end
+
+    local function GetToolCategory(Tool)
+        local Tooltip = ""
+        pcall(function()
+            Tooltip = Tool.ToolTip
+        end)
+
+        Tooltip = string.lower(tostring(Tooltip or ""))
+        if Tooltip == "melee" or Tooltip == "sword" or Tooltip == "gun" then
+            return string.upper(string.sub(Tooltip, 1, 1)) .. string.sub(Tooltip, 2)
+        end
+
+        if Tooltip == "blox fruit" or Tooltip == "demon fruit" then
+            return "Blox Fruit"
+        end
+
+        if Tooltip == "" and string.lower(Tool.Name) == "combat" then
+            return "Melee"
+        end
+
+        return nil
+    end
+
+    local function EquipSelectedWeapon()
+        local Character = LocalPlayer.Character
+        local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+        local Backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+            or LocalPlayer:FindFirstChild("Backpack")
+
+        if not Character or not Humanoid or not Backpack then
+            return false
+        end
+
+        local Category = Config.FarmWeapon or "Melee"
+        for _, Container in ipairs({ Character, Backpack }) do
+            for _, Tool in ipairs(Container:GetChildren()) do
+                if Tool:IsA("Tool") and GetToolCategory(Tool) == Category then
+                    if Tool.Parent ~= Character then
+                        local Success = pcall(function()
+                            Humanoid:EquipTool(Tool)
+                        end)
+                        if not Success then
+                            return false
+                        end
+                    end
+                    return true
+                end
+            end
+        end
+
+        return false
+    end
+
+    local function RunFarmStep()
+        local Level = GetLevel()
+        if not Level then
+            StopFarmMotion()
+            SetStatus("WAITING FOR LEVEL DATA")
+            SetQuestLabel(nil)
+            return
+        end
+
+        if os.clock() - LastQuestRefreshAt >= 5 then
+            LastQuestRefreshAt = os.clock()
+            QuestData.Refresh()
+        end
+
+        local PlayerRoot = Movement.GetRoot()
+        local Target = QuestData.GetBestQuest(
+            Level,
+            PlayerRoot and PlayerRoot.Position
+        )
+
+        if not Target then
+            StopFarmMotion()
+            SetStatus(QuestData.GetError() or "NO REGULAR QUEST", true)
+            SetQuestLabel(nil)
+            return
+        end
+
+        SetQuestLabel(Target)
+
+        local ActiveQuest, HasActiveQuest = ReadActiveQuest()
+        if HasActiveQuest then
+            PendingQuestKey = nil
+
+            local MatchesTarget = not ActiveQuest.Unknown
+                and not ActiveQuest.IsBoss
+                and ActiveQuest.Mob == Target.Mob
+                and (not ActiveQuest.Quest or ActiveQuest.Quest == Target.Quest)
+
+            if not MatchesTarget then
+                SetStatus("SWITCHING TO REGULAR LEVEL QUEST")
+                AbandonCurrentQuest()
+                return
+            end
+        else
+            local TargetKey = Target.Quest .. ":" .. tostring(Target.Slot)
+            if PendingQuestKey == TargetKey and os.clock() - PendingQuestAt < 4 then
+                SetFarmAttack(false)
+                SetStatus("WAITING FOR QUEST UPDATE")
+                return
+            end
+
+            PendingQuestKey = nil
+            AcceptQuest(Target)
+            return
+        end
+
+        if ActiveQuest.Progress and ActiveQuest.Required
+            and ActiveQuest.Progress >= ActiveQuest.Required then
+            SetFarmAttack(false)
+            Movement.Stop()
+            ActiveAnchor = nil
+            ActiveHoverY = nil
+            SetStatus("QUEST COMPLETED")
+            return
+        end
+
+        local Root = Movement.GetRoot()
+        if not Root then
+            StopFarmMotion()
+            SetStatus("WAITING FOR CHARACTER")
+            return
+        end
+
+        local AnchorHumanoid = ActiveAnchor and EnemyUtils.GetHumanoid(ActiveAnchor)
+        local AnchorRoot = ActiveAnchor and EnemyUtils.GetRoot(ActiveAnchor)
+
+        if not ActiveAnchor
+            or not ActiveAnchor.Parent
+            or not AnchorHumanoid
+            or AnchorHumanoid.Health <= 0
+            or not AnchorRoot
+            or ActiveAnchor.Name ~= Target.Mob then
+            ActiveAnchor = FindBestAnchor(Target.Mob, Root.Position)
+            ActiveHoverY = nil
+        end
+
+        local Mob = ActiveAnchor
+        local MobRoot = Mob and EnemyUtils.GetRoot(Mob)
+
+        if not Mob or not MobRoot then
+            SetFarmAttack(false)
+            ActiveAnchor = nil
+            ActiveHoverY = nil
+            Movement.Stop()
+
+            local SpawnCFrame = GetNearestSpawn(Target.Mob, Root.Position)
+            if SpawnCFrame then
+                SetStatus("MOVING TO MOB SPAWN")
+                Movement.MoveTo(SpawnCFrame * CFrame.new(0, 20, 0), 225)
+            else
+                SetStatus("WAITING FOR MOB SPAWN")
+            end
+            return
+        end
+
+        if ActiveHoverY == nil then
+            ActiveHoverY = MobRoot.Position.Y + 22
+        end
+
+        local HoverCFrame = CFrame.new(
+            MobRoot.Position.X,
+            ActiveHoverY,
+            MobRoot.Position.Z
+        )
+        local HoverDistance = (Root.Position - HoverCFrame.Position).Magnitude
+
+        if HoverDistance > 12 then
+            SetFarmAttack(false)
+            Movement.ReleaseHover()
+            SetStatus("MOVING ABOVE " .. string.upper(Target.Mob))
+            Movement.MoveTo(HoverCFrame, 225)
+            return
+        end
+
+        Movement.HoldPosition(HoverCFrame)
+
+        if not EquipSelectedWeapon() then
+            SetFarmAttack(false)
+            SetStatus("WAITING FOR " .. string.upper(Config.FarmWeapon or "MELEE") .. " WEAPON")
+            return
+        end
+
+        SetFarmAttack(true, Target.Mob)
+
+        if Config.AutoFarmBringEnabled then
+            Bring.Bring(
+                Target.Mob,
+                Mob,
+                Config.FarmBringDistance or 300,
+                12
+            )
+        end
+
+        SetStatus("FARMING " .. string.upper(Target.Mob))
+    end
+
+    task.spawn(function()
+        while State.Generation == Generation and UI.ScreenGui.Parent do
+            if not Config.AutoFarmEnabled then
+                SetFarmAttack(false)
+                task.wait(0.2)
+                continue
+            end
+
+            local Success, ErrorMessage = pcall(RunFarmStep)
+            if not Success then
+                StopFarmMotion()
+                SetStatus("FARM ERROR", true)
+                warn("[BF Control] Auto Farm error: " .. tostring(ErrorMessage))
+                task.wait(0.75)
+            else
+                task.wait(0.2)
+            end
+        end
+
+        StopFarmMotion()
+    end)
+end
