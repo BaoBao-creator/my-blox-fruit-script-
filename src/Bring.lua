@@ -160,6 +160,9 @@ return function(Context)
         )
         local AnchorPosition = AnchorRoot.Position
 
+        -- The selected anchor is already part of the hit batch; it must not occupy a Bring slot.
+        PendingMoves[Anchor] = nil
+        ReleaseSlot(Anchor)
         CleanupSlots(Name, AnchorPosition, DistanceLimit)
 
         local Candidates = {}
