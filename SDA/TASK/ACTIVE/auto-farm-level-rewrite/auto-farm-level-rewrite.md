@@ -81,3 +81,10 @@ Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, 
 - Static source review: PASS for persistent hover state, rigid alignment settings, Heartbeat enforcement, travel/Stop cleanup, and character respawn cleanup. Luau compiler: NOT RUN. Live Roblox executor/game test: NOT RUN; user confirmation is still required to establish whether this resolves the fall.
 
 - The Shop feature was implemented in a separate task while this Auto Farm task was paused; this task is now the sole active SDA task.
+
+## Vector3 position error and fall regression — 2026-12-07
+- User runtime log reported repeated `Position is not a valid member of Vector3` errors from Auto Farm.
+- Confirmed failure chain in source: an exception from `RunFarmStep` entered the error handler, which called `StopFarmMotion()`; that called `Movement.Stop()`, clearing `HoverTarget` and destroying the hover constraint. This directly explains why a farm-step error can make the player fall.
+- Updated `AutoFarm.lua` to normalize spatial values at quest-giver and spawn-marker boundaries, accepting `Vector3`, `CFrame`, `BasePart`, `Attachment`, and `Model` values before accessing coordinates. Hover target calculations now stay in `Vector3` form.
+- Changed farm-step error recovery to disable attack and reassert the current hover instead of releasing it. Error reporting now includes a traceback when the runtime exposes `debug.traceback`, to identify any remaining invalid access.
+- Verification: source-level checks only; live executor reproduction and Luau compiler remain NOT RUN.
