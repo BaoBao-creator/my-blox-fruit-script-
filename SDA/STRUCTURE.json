@@ -13,9 +13,9 @@
   "main.lua": "Active modular entry point; loads only Config, UI, Fast Attack, Auto Stat, and the minimal enemy-target helper.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Loads and validates settings, preserves runtime NPC-freeze restoration state, and debounces persistence.",
+    "Config.lua": "Loads and validates settings, persists the LOCK preference, preserves runtime NPC-freeze restoration state, and debounces persistence.",
     "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
-    "FastAttack.lua": "Batches up to 10 nearest living NPCs into one grouped hit request per cycle; includes interval/range controls and optional reversible local NPC freezing.",
+    "FastAttack.lua": "Batches up to 10 nearest living NPCs into one grouped hit request per cycle; attack and reversible local NPC freeze run independently.",
     "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
     "EnemyUtils.lua": "Collects distance-sorted living NPC model, humanoid, root-part, and hit-part records; retains a root-part lookup helper."
   },
