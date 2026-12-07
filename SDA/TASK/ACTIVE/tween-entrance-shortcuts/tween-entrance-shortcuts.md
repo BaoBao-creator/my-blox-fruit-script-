@@ -12,7 +12,7 @@ Choose the shortest movement option for each MoveTo destination by comparing dir
 - For each entrance, calculate `distance(expectedArrivalPosition, target)`; choose the smallest option across direct Tween and all entrances. Since requestEntrance relocates the character, do not add a physical distance-to-portal term.
 - Do not apply a minimum player distance, minimum target distance, or target-region radius cutoff. A route is chosen strictly by shortest remaining Euclidean distance.
 - Use separate `Remote` and `Arrival` values. Underwater City and Whirlpool have user-measured arrival values; other routes use provisional public-script coordinates until verified in game.
-- Current candidate list: Sea 1 Whirlpool and Underwater City only; Sea 2 Dock, Cafe, Ice Castle approach, Cursed Ship; Sea 3 Mansion, Castle on the Sea, Hydra Island. The old Skylands shortcuts were removed until fresh coordinates can be captured after the Sea 1 map rework.
+- Current candidate list: Sea 1 Whirlpool, Skylands -> Upper Skylands, and Underwater City; Sea 2 Dock, Cafe, Ice Castle approach, Cursed Ship; Sea 3 Mansion, Castle on the Sea, Hydra Island. The Skylands -> Upper Skylands requestEntrance coordinate was captured from AnimateEntrance and then tested successfully only after clearing the cloud barrier; it does not bypass that server-side prerequisite. The reverse Sky 2 route remains removed pending separate verification.
 - After a selected remote, wait for the character root to reach its expected landing. If validation fails or the remote errors, use direct Tween from the current root.
 - Preserve cancellation/generation checks and existing hover behavior.
 
