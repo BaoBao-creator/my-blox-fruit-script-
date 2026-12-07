@@ -19,7 +19,12 @@ return function(Context)
     local FREEZE_FORCE_NAME = "BF_FastAttackFreeze"
 
     State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
+    State.AutoFarmAttackEnabled = false
+    State.AutoFarmTargetName = nil
+    State.AutoFarmLockEnabled = false
+    State.ManualFastAttackEnabled = false
     Config.FreezeTargets = Config.FreezeTargets == true
+    Config.Enabled = false
 
     local function RestoreFrozenTarget(Model)
         local Saved = State.FrozenNPCs[Model]
@@ -79,7 +84,6 @@ return function(Context)
         end
 
         pcall(function()
-            -- Preserve non-zero values if the game changes an NPC's movement settings mid-freeze.
             if Humanoid.WalkSpeed > 0 then
                 Saved.WalkSpeed = Humanoid.WalkSpeed
             end
@@ -132,7 +136,6 @@ return function(Context)
         end
     end
 
-    -- Clean up any locally frozen NPCs left by the previous script generation.
     RestoreAllFrozen()
 
     local ToggleCard = Create("Frame", {
@@ -193,8 +196,15 @@ return function(Context)
     end
 
     local function RefreshFreezeToggle()
-        if Config.FreezeTargets then
+        local IsManualLock = Config.FreezeTargets == true
+        local IsFarmLock = State.AutoFarmLockEnabled == true
+
+        if IsManualLock then
             FreezeButton.Text = "LOCK ON"
+            FreezeButton.TextColor3 = Colors.Text
+            FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
+        elseif IsFarmLock then
+            FreezeButton.Text = "AUTO LOCK"
             FreezeButton.TextColor3 = Colors.Text
             FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
         else
@@ -204,20 +214,34 @@ return function(Context)
         end
     end
 
-    ToggleButton.MouseButton1Click:Connect(function()
-        Config.Enabled = not Config.Enabled
-
-        if not Config.Enabled then
-            State.TargetCount = 0
-        end
+    local function ApplyFastAttackState()
+        Config.Enabled = State.ManualFastAttackEnabled == true
+            or State.AutoFarmAttackEnabled == true
 
         RefreshToggle()
+        RefreshFreezeToggle()
+    end
+
+    State.SetFastAttackEnabled = function(Enabled)
+        State.ManualFastAttackEnabled = Enabled == true
+        ApplyFastAttackState()
+    end
+
+    State.SetAutoFarmAttack = function(Enabled, MobName)
+        State.AutoFarmAttackEnabled = Enabled == true
+        State.AutoFarmTargetName = State.AutoFarmAttackEnabled and MobName or nil
+        State.AutoFarmLockEnabled = State.AutoFarmAttackEnabled
+        ApplyFastAttackState()
+    end
+
+    ToggleButton.MouseButton1Click:Connect(function()
+        State.SetFastAttackEnabled(not State.ManualFastAttackEnabled)
     end)
 
     FreezeButton.MouseButton1Click:Connect(function()
         Config.FreezeTargets = not Config.FreezeTargets
 
-        if not Config.FreezeTargets then
+        if not Config.FreezeTargets and not State.AutoFarmLockEnabled then
             RestoreAllFrozen()
         end
 
@@ -356,18 +380,27 @@ return function(Context)
             return {}
         end
 
+        local NameFilter = State.AutoFarmAttackEnabled
+            and State.AutoFarmTargetName
+            or nil
+
         return EnemyUtils.GetTargets(
             Root.Position,
             Config.AttackRange,
-            MAX_TARGETS_PER_HIT
+            MAX_TARGETS_PER_HIT,
+            NameFilter
         )
+    end
+
+    local function IsFreezeEnabled()
+        return Config.FreezeTargets == true or State.AutoFarmLockEnabled == true
     end
 
     local function RunAttackCycle()
         local Targets = GetTargets()
 
-        -- LOCK is independent: refresh frozen NPCs even when Fast Attack is OFF.
-        if Config.FreezeTargets then
+        -- Farm LOCK is a temporary override; it never changes the saved user preference.
+        if IsFreezeEnabled() then
             ApplyFreeze(Targets)
         else
             RestoreAllFrozen()
@@ -393,7 +426,6 @@ return function(Context)
             return
         end
 
-        -- One attack registration and one grouped hit request for the selected NPCs.
         RegisterAttack:FireServer(0.1)
         RegisterHit:FireServer(HitTargets[1][2], HitTargets)
     end
@@ -401,7 +433,7 @@ return function(Context)
     task.spawn(function()
         while State.Generation == Generation do
             local AttackEnabled = Config.Enabled == true
-            local FreezeEnabled = Config.FreezeTargets == true
+            local FreezeEnabled = IsFreezeEnabled()
 
             if not AttackEnabled and not FreezeEnabled then
                 State.TargetCount = 0
@@ -410,7 +442,6 @@ return function(Context)
                 continue
             end
 
-            -- Fast Attack keeps its configured cadence; LOCK alone refreshes at 0.10 s.
             local CycleDelay = AttackEnabled and Config.AttackSpeed or 0.10
             task.wait(math.max(CycleDelay, 0.08))
 
@@ -418,7 +449,7 @@ return function(Context)
                 break
             end
 
-            if not Config.Enabled and not Config.FreezeTargets then
+            if not Config.Enabled and not IsFreezeEnabled() then
                 State.TargetCount = 0
                 RestoreAllFrozen()
                 continue
