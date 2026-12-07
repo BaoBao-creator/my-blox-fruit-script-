@@ -28,10 +28,10 @@ Implement and stabilize the quest-driven Auto Farm Level feature as a modular ru
 - Removed the forced hidden `SimulationRadius` increase; it did not establish that the client owned or could authoritatively move each NPC.
 - Updated `main.lua`, README, PROJECT.md, and STRUCTURE.json.
 
-## Bring stability investigation — 2026-12-07
+## Bring stability investigation — initial patch (SUPERSEDED)
 The previous Bring implementation could instantly move up to 12 same-name NPC models per call, including models detected just after spawning. It counted a successful `pcall(PivotTo)` as a successful move without checking whether the position persisted. This made client-side/server-side position disagreement a plausible cause of NPCs snapping back or disappearing locally; the exact Blox Fruits server behavior is not confirmed.
 
-The new implementation treats 300 studs as an acquisition radius and moves NPCs in steps no larger than 70 studs. It limits each pass to four models, waits 0.60 seconds after first detecting a model, checks position progress after 0.45 seconds, and pauses retries for four seconds when the move appears not to persist. This is a conservative reliability trade-off and may gather distant NPCs more slowly.
+The initial conservative patch treated 300 studs as an acquisition radius and moved NPCs in steps no larger than 70 studs, with a 0.60-second first-seen delay, 0.45-second progress check, and four-second retry cooldown. These provisional values were replaced by the Bring and hover optimization below.
 
 ## Bring and hover optimization — 2026-12-07
 - Changed cluster selection to cache each living NPC's root position once, then score candidate anchors by `groupSize² / (playerDistance + 100)`, capped at the 10-target Fast Attack batch. This favors dense same-name clusters while accounting for travel distance.
