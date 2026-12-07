@@ -1,41 +1,77 @@
-# Blox Fruits — Simple Tools
+# Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. Fast Attack and Auto Stat are maintained as separate modules under `src/`, while `main.lua` remains the single entry point. Auto Farm Level has been removed from runtime and archived while it is redesigned.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Auto Stat, and the shared settings UI.
 
-## 1. Fast Attack
+## Launch
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"))()
 ```
 
-- Fast Attack starts OFF.
-- No manual M1 or HitId capture is required.
-- Each attack cycle sends one attack registration and one grouped hit request for up to 10 nearest living NPCs in range.
-- Adjust Attack interval (default 0.12 s) and Attack range (default 60 studs).
-- The separate **LOCK** toggle applies a best-effort local freeze to targeted NPCs by disabling movement/jumping and holding local velocity at zero. LOCK works even when Fast Attack is OFF and remains enabled when Fast Attack is toggled.
-- Saved movement values are restored when LOCK is disabled, targets leave range/die, or the script is reloaded.
-- NPC freezing is client-side: server-owned NPC simulation may override local changes, so verify the result in a live session.
-- **Auto Stat** is in its own tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit. Choose **None** to skip a priority slot.
-- It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Each request uses `CommF_:InvokeServer("AddPoint", stat, amount)`.
-- Auto Stat starts OFF. When unspent points reach zero, it waits without turning the toggle OFF and resumes when points become available. Request errors are shown in the tab and retried.
+## 1. Auto Farm Level
 
-### Saved settings
+- Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded.
+- Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
+- Accepts the selected quest, listens to `QuestUpdate` for current quest/progress, moves to the quest giver or mob spawn, then holds position above the selected mob.
+- Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
+- **Bring matching mobs** is a separate toggle and starts OFF. When enabled, it groups up to 12 same-name mobs around the selected anchor.
+- Bring Distance defaults to **300 studs** and can be changed in Settings. This is the initial grouping radius selected for live testing, not a verified server-side NPC leash threshold.
+- Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
+- Movement, NPC grouping, and LOCK are client-side best effort. Server-owned NPC physics or validation may override them.
 
-Attack interval, attack range, the LOCK preference, Auto Stat batch size, and the three stat priorities are saved automatically after changes. They are restored the next time the main script runs.
+## 2. Fast Attack
 
-- Settings are stored in the executor file `MyBloxFruitScript_Settings.json`.
-- The executor must support both `readfile` and `writefile` for persistent settings. Without them, the script still runs but settings are not saved between executions.
-- Fast Attack and Auto Stat are session toggles and start OFF on each execution. LOCK is a saved preference and restores its previous ON/OFF state.
+- Starts OFF. Each cycle sends one attack registration and one grouped hit request for up to 10 nearest living NPCs inside the configured range.
+- Adjust **Attack interval** (default 0.12 s) and **Attack range** (default 60 studs).
+- Manual Fast Attack can be toggled independently while Auto Farm is running.
+- **LOCK** is independent of Fast Attack. It locally freezes eligible targets and restores saved movement values when disabled, when targets leave the active set, or when the script reloads.
+- The Auto Farm LOCK override is temporary and does not overwrite the saved LOCK preference.
 
-Source: [main.lua](main.lua)
+## 3. Auto Stat
 
-The loader fetches `src/Config.lua`, `src/UI.lua`, `src/FastAttack.lua`, `src/AutoStat.lua`, and `src/EnemyUtils.lua` from this repository. Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading. Running the same single loadstring still starts the active features.
+- Runs in its own tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit.
+- Choose **None** to skip a priority slot.
+- It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Auto Stat starts OFF.
 
-## 2. Auto Farm Level — archived
+## 4. Settings
 
-Auto Farm Level is currently **disabled and removed from the runtime loader** while it is redesigned from scratch. The complete previous implementation and its integration snapshots are preserved under `archive/auto-farm-level-v1/` for reference only. Nothing in that archive is loaded by `main.lua`.
+- **Farm weapon** selects the tool category Auto Farm equips: Melee, Sword, Gun, or Blox Fruit. The default is Melee.
+- **Bring distance** controls the initial same-name mob grouping radius. The default is 300 studs.
+- Both values are saved automatically.
 
-The active UI currently contains only Fast Attack and Auto Stat. No previous farm modules or behaviors are active.
+## Saved settings
+
+The main script stores these values in the executor file `MyBloxFruitScript_Settings.json`:
+
+- Attack interval and range.
+- LOCK preference.
+- Auto Stat batch size and stat priorities.
+- Farm weapon category and Bring Distance.
+
+Settings version 2 remains backward-compatible with version 1 files: existing attack, LOCK, and Auto Stat values are retained and version 2 fields use their defaults until saved.
+
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Bring toggles are session-only and start OFF.
+
+## Runtime modules
+
+`main.lua` loads the active modules from `src/`:
+
+- `Config.lua` — configuration, settings migration, and persistence.
+- `UI.lua` — shared window and Farm, Attack, Stats, and Settings tabs.
+- `EnemyUtils.lua` — living enemy lookup, name-filtered targets, and dynamic spawn markers.
+- `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
+- `Movement.lua` — character tween movement and hover positioning.
+- `Bring.lua` — best-effort same-name NPC grouping.
+- `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
+- `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
+- `Settings.lua` — farm weapon and Bring Distance controls.
+- `AutoStat.lua` — stat allocation.
+
+Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading.
+
+## Runtime verification
+
+Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Reduce Bring Distance below 300 if mobs snap back or stop following; the exact threshold has not been measured.
 
 ## 3. Remote Inspector / Logger
 
