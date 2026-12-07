@@ -15,6 +15,125 @@ return function(Context)
     local Colors = UI.Colors
     local Page = UI.FastAttackPage
 
+    local MAX_TARGETS_PER_HIT = 10
+    local FREEZE_FORCE_NAME = "BF_FastAttackFreeze"
+
+    State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
+    Config.FreezeTargets = Config.FreezeTargets == true
+
+    local function RestoreFrozenTarget(Model)
+        local Saved = State.FrozenNPCs[Model]
+        if not Saved then
+            return
+        end
+
+        local Humanoid = Saved.Humanoid
+        if Humanoid and Humanoid.Parent then
+            pcall(function()
+                Humanoid.WalkSpeed = Saved.WalkSpeed
+                Humanoid.JumpPower = Saved.JumpPower
+                Humanoid.JumpHeight = Saved.JumpHeight
+                Humanoid.AutoRotate = Saved.AutoRotate
+            end)
+        end
+
+        local RootPart = Saved.RootPart
+        if RootPart and RootPart.Parent then
+            local Force = RootPart:FindFirstChild(FREEZE_FORCE_NAME)
+            if Force then
+                pcall(function()
+                    Force:Destroy()
+                end)
+            end
+        end
+
+        State.FrozenNPCs[Model] = nil
+    end
+
+    local function RestoreAllFrozen()
+        for Model in pairs(State.FrozenNPCs) do
+            RestoreFrozenTarget(Model)
+        end
+    end
+
+    local function FreezeTarget(Target)
+        local Model = Target.Model
+        local Humanoid = Target.Humanoid
+        local RootPart = Target.RootPart
+
+        if not (Model and Humanoid and RootPart) then
+            return
+        end
+
+        local Saved = State.FrozenNPCs[Model]
+        if not Saved then
+            Saved = {
+                Humanoid = Humanoid,
+                RootPart = RootPart,
+                WalkSpeed = Humanoid.WalkSpeed,
+                JumpPower = Humanoid.JumpPower,
+                JumpHeight = Humanoid.JumpHeight,
+                AutoRotate = Humanoid.AutoRotate,
+            }
+            State.FrozenNPCs[Model] = Saved
+        end
+
+        pcall(function()
+            -- Preserve non-zero values if the game changes an NPC's movement settings mid-freeze.
+            if Humanoid.WalkSpeed > 0 then
+                Saved.WalkSpeed = Humanoid.WalkSpeed
+            end
+            if Humanoid.JumpPower > 0 then
+                Saved.JumpPower = Humanoid.JumpPower
+            end
+            if Humanoid.JumpHeight > 0 then
+                Saved.JumpHeight = Humanoid.JumpHeight
+            end
+
+            Humanoid.WalkSpeed = 0
+            Humanoid.JumpPower = 0
+            Humanoid.JumpHeight = 0
+            Humanoid.AutoRotate = false
+
+            RootPart.AssemblyLinearVelocity = Vector3.zero
+            RootPart.AssemblyAngularVelocity = Vector3.zero
+
+            local Force = RootPart:FindFirstChild(FREEZE_FORCE_NAME)
+            if not (Force and Force:IsA("BodyVelocity")) then
+                if Force then
+                    Force:Destroy()
+                end
+
+                Force = Instance.new("BodyVelocity")
+                Force.Name = FREEZE_FORCE_NAME
+                Force.MaxForce = Vector3.new(100000, 100000, 100000)
+                Force.P = 1000
+                Force.Velocity = Vector3.zero
+                Force.Parent = RootPart
+            end
+        end)
+    end
+
+    local function ApplyFreeze(Targets)
+        local ActiveTargets = {}
+
+        for _, Target in ipairs(Targets) do
+            if Target.Model and Target.Humanoid and Target.RootPart then
+                ActiveTargets[Target.Model] = true
+                FreezeTarget(Target)
+            end
+        end
+
+        for Model in pairs(State.FrozenNPCs) do
+            if not ActiveTargets[Model] then
+                RestoreFrozenTarget(Model)
+            end
+        end
+    end
+
+    -- Clean up any locally frozen NPCs left by the previous script generation.
+    RestoreAllFrozen()
+
     local ToggleCard = Create("Frame", {
         Position = UDim2.fromOffset(12, 12),
         Size = UDim2.new(1, -24, 0, 58),
@@ -25,7 +144,7 @@ return function(Context)
 
     Create("TextLabel", {
         Position = UDim2.fromOffset(12, 18),
-        Size = UDim2.new(1, -100, 0, 22),
+        Size = UDim2.new(1, -154, 0, 22),
         BackgroundTransparency = 1,
         Text = "Fast Attack",
         TextColor3 = Colors.Text,
@@ -47,6 +166,19 @@ return function(Context)
     }, ToggleCard)
     AddCorner(ToggleButton, 5)
 
+    local FreezeButton = Create("TextButton", {
+        Position = UDim2.new(1, -140, 0.5, -14),
+        Size = UDim2.fromOffset(60, 28),
+        BackgroundColor3 = Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "LOCK OFF",
+        TextColor3 = Colors.Muted,
+        TextSize = 8,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, ToggleCard)
+    AddCorner(FreezeButton, 5)
+
     local function RefreshToggle()
         if Config.Enabled then
             ToggleButton.Text = "ON"
@@ -59,9 +191,39 @@ return function(Context)
         end
     end
 
+    local function RefreshFreezeToggle()
+        if Config.FreezeTargets then
+            FreezeButton.Text = "LOCK ON"
+            FreezeButton.TextColor3 = Colors.Text
+            FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
+        else
+            FreezeButton.Text = "LOCK OFF"
+            FreezeButton.TextColor3 = Colors.Muted
+            FreezeButton.BackgroundColor3 = Colors.PanelHover
+        end
+    end
+
     ToggleButton.MouseButton1Click:Connect(function()
         Config.Enabled = not Config.Enabled
+
+        if not Config.Enabled then
+            Config.FreezeTargets = false
+            State.TargetCount = 0
+            RestoreAllFrozen()
+            RefreshFreezeToggle()
+        end
+
         RefreshToggle()
+    end)
+
+    FreezeButton.MouseButton1Click:Connect(function()
+        Config.FreezeTargets = not Config.FreezeTargets
+
+        if not Config.FreezeTargets then
+            RestoreAllFrozen()
+        end
+
+        RefreshFreezeToggle()
     end)
 
     local function MakeSlider(Y, Title, ConfigKey, Minimum, Maximum, Step, Formatter)
@@ -183,6 +345,7 @@ return function(Context)
     end)
 
     RefreshToggle()
+    RefreshFreezeToggle()
 
     local function GetTargets()
         local Character = LocalPlayer.Character
@@ -191,30 +354,47 @@ return function(Context)
             return {}
         end
 
-        return EnemyUtils.GetTargetParts(Root.Position, Config.AttackRange, nil)
+        return EnemyUtils.GetTargets(
+            Root.Position,
+            Config.AttackRange,
+            MAX_TARGETS_PER_HIT
+        )
     end
 
     local function RunFastAttack()
         local Targets = GetTargets()
-        State.TargetCount = #Targets
 
-        if #Targets == 0 then
+        if Config.FreezeTargets then
+            ApplyFreeze(Targets)
+        else
+            RestoreAllFrozen()
+        end
+
+        local HitTargets = {}
+        for _, Target in ipairs(Targets) do
+            if Target.Model.Parent
+                and Target.Humanoid.Parent
+                and Target.Humanoid.Health > 0
+                and Target.HitPart.Parent then
+                HitTargets[#HitTargets + 1] = { Target.Model, Target.HitPart }
+            end
+        end
+
+        State.TargetCount = #HitTargets
+        if #HitTargets == 0 then
             return
         end
 
+        -- One attack registration and one grouped hit request for the selected NPCs.
         RegisterAttack:FireServer(0.1)
-
-        for _, TargetPart in ipairs(Targets) do
-            if TargetPart.Parent then
-                RegisterHit:FireServer(TargetPart, {})
-            end
-        end
+        RegisterHit:FireServer(HitTargets[1][2], HitTargets)
     end
 
     task.spawn(function()
         while State.Generation == Generation do
             if not Config.Enabled then
                 State.TargetCount = 0
+                RestoreAllFrozen()
                 task.wait(0.15)
                 continue
             end
@@ -222,6 +402,9 @@ return function(Context)
             task.wait(math.max(Config.AttackSpeed, 0.08))
 
             if State.Generation ~= Generation or not Config.Enabled then
+                if not Config.Enabled then
+                    RestoreAllFrozen()
+                end
                 continue
             end
 
