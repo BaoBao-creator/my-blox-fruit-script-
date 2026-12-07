@@ -7,11 +7,11 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 ## Architecture
 - `main.lua` loads modules from `src/`, builds one shared context, initializes common services, then starts feature modules.
-- `src/Config.lua` initializes shared configuration/runtime state, migrates settings version 1 to version 2, persists user settings, advances the generation counter, preserves NPC-freeze restoration data, and manages UI connection cleanup.
+- `src/Config.lua` initializes shared configuration/runtime state, migrates settings versions 1 and 2 to version 3, persists user settings, advances the generation counter, preserves NPC-freeze restoration data, and manages UI connection cleanup.
 - `src/UI.lua` creates the shared window with Farm, Attack, Stats, and Settings tabs.
 - `src/EnemyUtils.lua` returns living NPC records, supports exact mob-name filters, and resolves all matching dynamic spawn markers.
 - `src/QuestData.lua` resolves quest tiers and quest givers from live `ReplicatedStorage.Quests`, `GuideModule.Data.NPCList`, and a DialoguesList fallback. It marks explicit boss tiers and uses the count-one single-objective rule as the researched fallback.
-- `src/Movement.lua` handles cancellable full-3D travel and a persistent AlignPosition hover/altitude hold; hover is released only when actual travel or Stop is required.
+- `src/Movement.lua` handles cancellable full-3D travel at the 180-stud/s Auto Farm speed and a persistent AlignPosition hover/altitude hold; mob/spawn travel reapplies hover synchronously when its tween completes.
 - `src/Bring.lua` fills a stable pack of up to nine non-anchor NPCs around one anchor (10 total, matching Fast Attack), prioritizes nearby candidates, moves at most four per pass with 55-stud steps, verifies movement, and keeps formation slots until a target dies or leaves the acquisition radius.
 - `src/FastAttack.lua` sends one grouped hit request for up to 10 targets, preserves an independent manual toggle, exposes Auto Farm control APIs, and provides reversible local LOCK.
 - `src/AutoFarm.lua` selects the highest eligible regular quest, chooses a dense same-name NPC cluster with travel-distance weighting, accepts/tracks the quest, equips the configured weapon, and preserves hover altitude through target death, quest completion, and spawn waits.
@@ -21,20 +21,20 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - `logger.lua` remains standalone. It observes client-visible Remote API calls; it is not a raw packet capture.
 
 ## Settings persistence
-- `MyBloxFruitScript_Settings.json` stores AttackSpeed, AttackRange, FreezeTargets, AutoStatAmount, AutoStatPriority, FarmWeapon, FarmBringDistance, and AutoHakiEnabled.
-- Settings version 2 reads version 1 files and preserves their existing values; new fields default to Melee, 300 studs, and Auto Haki ON.
+- `MyBloxFruit_Settings.json` stores AttackSpeed, AttackRange, FreezeTargets, AutoStatAmount, AutoStatPriority, FarmWeapon, FarmBringDistance, AutoHakiEnabled, and AutoFarmBringEnabled.
+- Settings version 3 reads version 1 and 2 files. A legacy 300-stud default migrates to 200 while other custom distances remain unchanged; Bring defaults ON when no saved preference exists.
 - The executor must expose both `readfile` and `writefile`; without them, features continue with in-memory/default settings.
-- Fast Attack, Auto Stat, Auto Farm, and Bring toggles are session-only and start OFF. Auto Haki is a saved preference and defaults ON.
+- Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring ON/OFF and Auto Haki are saved preferences; both default ON when no preference exists.
 - The user's LOCK preference persists. Auto Farm's LOCK is a temporary override and must not mutate `Config.FreezeTargets`.
 - Manual Fast Attack state and Auto Farm's temporary attack state are independent. Auto Farm filters hits to the active quest mob only.
 
 ## Auto Farm behavior and constraints
 - Quest selection uses runtime game modules rather than a hardcoded level/coordinate table.
 - Boss quests are skipped. Explicit tier flags take precedence; the count-one single-objective rule is a fallback based on the inspected public quest data and must be rechecked if game data changes.
-- Bring Distance defaults to 300 studs and is the maximum scan distance from the selected anchor, not a single-move distance.
-- Bring uses a 300-stud default acquisition radius, one anchor plus up to nine stable NPC slots, at most four moves per 0.4-second pass, and 55-stud maximum steps. Newly detected NPCs receive a 0.4-second grace period; each attempted move is checked after 0.4 seconds, with a 2.5-second retry cooldown when the server appears to correct it.
+- Bring Distance defaults to 200 studs and is the maximum scan distance from the selected anchor, not a single-move distance.
+- Bring uses a 200-stud default acquisition radius, one anchor plus up to nine stable NPC slots, at most four moves per 0.4-second pass, and 55-stud maximum steps. Newly detected NPCs receive a 0.4-second grace period; each attempted move is checked after 0.4 seconds, with a 2.5-second retry cooldown when the server appears to correct it.
 - Bring remains client-side best effort. Position checks are only client-visible evidence, not proof of server acceptance or reward registration.
-- Auto Farm keeps one hover altitude across anchor switches, `QuestUpdate` completion, and mob-empty waits; the baseline resets when the selected quest changes or Auto Farm is stopped. Horizontal repositioning is separated from vertical correction so small altitude errors do not repeatedly cancel/restart full 3D tweens. `AlignPosition` is strengthened and downward velocity is damped while holding.
+- Auto Farm keeps one safe hover altitude across anchor switches, `QuestUpdate` completion, and mob-empty waits; it raises the baseline when a replacement anchor is higher but does not descend just because the next anchor is lower. Mob/spawn tweens run at 180 studs/s and reapply `AlignPosition` before returning control to the farm loop, removing the post-tween gravity gap. Downward velocity is damped while holding.
 - The previous forced hidden `SimulationRadius` increase was removed; the client does not have a reliable API to force server ownership of an NPC.
 - Movement uses a direct linear TweenService CFrame tween and AlignPosition hover. Smoothness, collision behavior, and replication require live testing.
 - QuestUpdate event data is received from the first event argument; the controller metadata argument is also captured for completion context.
