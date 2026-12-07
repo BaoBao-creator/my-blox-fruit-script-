@@ -7,8 +7,9 @@ return function(Context)
     local Generation = Context.Generation
     local CommF = Context.CommF
 
-    -- requestEntrance shortcuts are enabled only in a recognized Sea 1 place.
-    -- These two endpoints were captured from the current user's Remote Inspector.
+    -- Entrance shortcuts are enabled only for recognized Sea places.
+    -- Sea 1 keeps only the user-measured Whirlpool and Underwater City routes;
+    -- old Skylands shortcuts are omitted pending fresh coordinates after the map rework.
     local SeaByPlaceId = {
         [2753915549] = 1,
         [85211729168715] = 1,
@@ -31,18 +32,6 @@ return function(Context)
                 Remote = Vector3.new(3864.6879882812, 6.7369995117188, -1926.2139892578),
                 Arrival = Vector3.new(3864.688, 8.319, -1926.212),
                 ArrivalTolerance = 500,
-            },
-            {
-                Name = "Sky 1",
-                Remote = Vector3.new(-4700.8232421875, 874.39099121094, -1700.5570068359),
-                Arrival = Vector3.new(-4700.8232421875, 874.39099121094, -1700.5570068359),
-                ArrivalTolerance = 1800,
-            },
-            {
-                Name = "Sky 2",
-                Remote = Vector3.new(-7894.6181640625, 5547.1420898438, -380.29098510742),
-                Arrival = Vector3.new(-7894.6181640625, 5547.1420898438, -380.29098510742),
-                ArrivalTolerance = 1800,
             },
             {
                 Name = "Underwater City",
