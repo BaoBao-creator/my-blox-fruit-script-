@@ -12,12 +12,12 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 
 - Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded.
 - Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
-- Accepts the selected quest, listens to `QuestUpdate` for current quest/progress, moves to the quest giver or mob spawn, then holds position above the selected mob.
+- Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths and spawn waits.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
-- **Bring matching mobs** is a separate toggle and starts OFF. When enabled, it groups up to 12 same-name mobs around the selected anchor.
-- Bring Distance defaults to **300 studs** and can be changed in Settings. It is the maximum distance from the selected anchor to same-name mobs that Bring will move. This is an initial setting for live testing, not a verified server-side NPC leash threshold.
+- **Bring matching mobs** is a separate toggle and starts OFF. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
+- Bring Distance defaults to **300 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Each step is capped at 55 studs; NPC positions are checked after movement, but server acceptance is not guaranteed.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
-- Movement, NPC grouping, and LOCK are client-side best effort. Server-owned NPC physics or validation may override them.
+- Hover uses a persistent `AlignPosition` hold and keeps its altitude when the current target dies or the farm waits for a respawn. Bring and movement remain client-side best effort; server-owned NPC physics or validation may override NPC movement.
 
 ## 2. Fast Attack
 
@@ -61,8 +61,8 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `UI.lua` — shared window and Farm, Attack, Stats, and Settings tabs.
 - `EnemyUtils.lua` — living enemy lookup, name-filtered targets, and dynamic spawn markers.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
-- `Movement.lua` — character tween movement and hover positioning.
-- `Bring.lua` — best-effort same-name NPC grouping.
+- `Movement.lua` — cancellable travel, stable `AlignPosition` hover, and explicit altitude holding.
+- `Bring.lua` — dense-pack grouping, stable NPC slots, paced movement, and post-move checks.
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
 - `Settings.lua` — farm weapon, Bring Distance, and Auto Haki controls.
