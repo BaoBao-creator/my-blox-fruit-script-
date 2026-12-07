@@ -650,10 +650,8 @@ return function(Context)
             if ActiveAnchor and ActiveAnchor ~= PreviousAnchor then
                 local NewAnchorRoot = EnemyUtils.GetRoot(ActiveAnchor)
                 if NewAnchorRoot then
-                    local SafeHoverY = NewAnchorRoot.Position.Y + 22
-                    ActiveHoverY = ActiveHoverY
-                        and math.max(ActiveHoverY, SafeHoverY)
-                        or SafeHoverY
+                    -- Rebase the hover target to the new anchor's actual height.
+                    ActiveHoverY = NewAnchorRoot.Position.Y + 22
                 end
             end
         end
@@ -695,8 +693,9 @@ return function(Context)
             return
         end
 
-        if ActiveHoverY == nil then
-            ActiveHoverY = MobRoot.Position.Y + 22
+        local MinimumHoverY = MobRoot.Position.Y + 22
+        if ActiveHoverY == nil or MinimumHoverY > ActiveHoverY then
+            ActiveHoverY = MinimumHoverY
         end
 
         local HoverCFrame = CFrame.new(
