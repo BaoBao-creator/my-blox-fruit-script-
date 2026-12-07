@@ -21,7 +21,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - `logger.lua` remains standalone. It observes client-visible Remote API calls; it is not a raw packet capture.
 
 ## Settings persistence
-- `MyBloxFruit_Settings.json` stores AttackSpeed, AttackRange, FreezeTargets, AutoStatAmount, AutoStatPriority, FarmWeapon, FarmBringDistance, AutoHakiEnabled, and AutoFarmBringEnabled.
+- `MyBloxFruitScript_Settings.json` stores AttackSpeed, AttackRange, FreezeTargets, AutoStatAmount, AutoStatPriority, FarmWeapon, FarmBringDistance, AutoHakiEnabled, and AutoFarmBringEnabled.
 - Settings version 3 reads version 1 and 2 files. A legacy 300-stud default migrates to 200 while other custom distances remain unchanged; Bring defaults ON when no saved preference exists.
 - The executor must expose both `readfile` and `writefile`; without them, features continue with in-memory/default settings.
 - Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring ON/OFF and Auto Haki are saved preferences; both default ON when no preference exists.
