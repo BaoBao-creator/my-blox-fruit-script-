@@ -4,22 +4,42 @@
     "importance": {
       "main.lua": "CORE",
       "src": "CORE",
-      "logger.lua": "NORMAL",
+      "src/AutoFarm.lua": "CORE",
+      "src/QuestData.lua": "CORE",
+      "src/FastAttack.lua": "CORE",
+      "src/Movement.lua": "CORE",
       "src/EnemyUtils.lua": "CORE",
-      "src/FastAttack.lua": "CORE"
+      "archive": "LOW_PRIORITY",
+      "SDA/TASK/ARCHIVE": "LOW_PRIORITY"
     }
   },
-  "README.md": "Usage instructions, runtime requirements, setting persistence, module loading, and logger scope.",
-  "main.lua": "Active modular entry point; loads only Config, UI, Fast Attack, Auto Stat, and the minimal enemy-target helper.",
+  "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Settings, and supporting services.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Loads and validates settings, persists the LOCK preference, preserves runtime NPC-freeze restoration state, and debounces persistence.",
-    "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
-    "FastAttack.lua": "Batches up to 10 nearest living NPCs into one grouped hit request per cycle; attack and reversible local NPC freeze run independently.",
-    "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
-    "EnemyUtils.lua": "Collects distance-sorted living NPC model, humanoid, root-part, and hit-part records; retains a root-part lookup helper."
+    "Config.lua": "Loads and validates versioned settings, migrates v1 files, persists LOCK and Auto Farm options, and manages shared runtime state.",
+    "UI.lua": "Builds the shared control window with Farm, Attack, Stats, and Settings tabs.",
+    "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
+    "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
+    "Movement.lua": "Provides cancellable character movement tweens and a reversible AlignPosition hover hold.",
+    "Bring.lua": "Attempts to group same-name NPC models around a chosen anchor using client-side movement.",
+    "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
+    "AutoFarm.lua": "Selects/accepts regular level quests, tracks QuestUpdate progress, equips the chosen weapon, moves to mobs, and coordinates filtered attack/LOCK/Bring.",
+    "Settings.lua": "Provides persistent Farm weapon category and Bring Distance controls.",
+    "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation."
   },
   "archive": {
-    "auto-farm-level-v1": "Complete reference-only snapshot of the previous Auto Farm implementation and its integration/documentation state; not loaded at runtime."
+    "auto-farm-level-v1": "Reference-only snapshot of the earlier Auto Farm implementation; not loaded by the active runtime."
+  },
+  "SDA": {
+    "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
+    "STRUCTURE.json": "Selective repository map and importance metadata.",
+    "TASK": {
+      "ACTIVE": {
+        "auto-farm-level-rewrite": {
+          "auto-farm-level-rewrite.md": "Active Auto Farm implementation task, decisions, progress, and verification handoff."
+        }
+      }
+    }
   }
 }
