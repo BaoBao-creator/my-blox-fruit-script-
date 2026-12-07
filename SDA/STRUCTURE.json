@@ -24,7 +24,7 @@
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
-    "Movement.lua": "Provides cancellable full-3D travel and persistent rigid AlignPosition hover; Heartbeat continuously reapplies the target and damps vertical fall velocity.",
+    "Movement.lua": "Provides cancellable travel, verified Sea 1-only Underwater City/Whirlpool requestEntrance shortcuts with direct-Tween fallback, and persistent rigid AlignPosition hover.",
     "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, ground-raycast slot validation, water/cross-floor rejection, capped horizontal/vertical steps, post-move checks, and per-target cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
@@ -44,11 +44,14 @@
         },
         "ui-resize-and-layout": {
           "ui-resize-and-layout.md": "Completed resizable, scrollable control-window redesign and draggable square minimize/restore button; live Roblox input test remains unverified."
+        },
+        "misc-tab-walk-on-water": {
+          "misc-tab-walk-on-water.md": "Paused Misc tab and Walk on Water feature; static checks passed, live runtime verification remains pending."
         }
       },
       "ACTIVE": {
-        "misc-tab-walk-on-water": {
-          "misc-tab-walk-on-water.md": "Misc tab grouping for Auto Stat, Auto Haki, and the client-side Walk on Water platform."
+        "tween-entrance-shortcuts": {
+          "tween-entrance-shortcuts.md": "Sea-aware requestEntrance shortcuts in Movement.MoveTo for the user-verified Sea 1 Underwater City/Whirlpool pair, with landing checks and safe Tween fallback."
         }
       }
     }

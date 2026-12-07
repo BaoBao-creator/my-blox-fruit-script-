@@ -5,6 +5,31 @@ return function(Context)
     local LocalPlayer = Context.LocalPlayer
     local State = Context.State
     local Generation = Context.Generation
+    local CommF = Context.CommF
+
+    -- requestEntrance shortcuts are enabled only in a recognized Sea 1 place.
+    -- These two endpoints were captured from the current user's Remote Inspector.
+    local SeaByPlaceId = {
+        [2753915549] = 1,
+        [85211729168715] = 1,
+        [113741252407134] = 1,
+        [114279672983750] = 1,
+        [4442272183] = 2,
+        [79091703265657] = 2,
+        [7449423635] = 3,
+        [100117331123089] = 3,
+    }
+    local SeaId = SeaByPlaceId[game.PlaceId]
+
+    local UnderwaterCityRemote = Vector3.new(61163.8515625, 11.6800079, 1819.7840576)
+    local UnderwaterCityLanding = Vector3.new(61163.883, 5.372, 1819.778)
+    local WhirlpoolRemote = Vector3.new(3864.6879883, 6.7369995, -1926.2139893)
+    local WhirlpoolLanding = Vector3.new(3864.688, 8.319, -1926.212)
+
+    local UnderwaterRegionRadius = 2600
+    local MainlandReachRadius = 20000
+    local EntranceCooldown = 3
+    local LastEntranceAt = -math.huge
 
     local ActiveTween = nil
     local MovementToken = 0
@@ -121,6 +146,72 @@ return function(Context)
         return ActiveTween ~= nil
     end
 
+    local function TryEntranceShortcut(Root, TargetPosition, Token)
+        -- The supplied Underwater City / Whirlpool coordinates are Sea 1 only.
+        -- Sea 2, Sea 3, and unknown places always use the normal Tween path.
+        if SeaId ~= 1 or not CommF or not CommF:IsA("RemoteFunction") then
+            return Root, false, false
+        end
+
+        local SourcePosition = Root.Position
+        local SourceToUnderwater = (SourcePosition - UnderwaterCityLanding).Magnitude
+        local TargetToUnderwater = (TargetPosition - UnderwaterCityLanding).Magnitude
+        local RouteName
+        local RemotePosition
+        local ExpectedLanding
+
+        if TargetToUnderwater <= UnderwaterRegionRadius and SourceToUnderwater >= 5000 then
+            RouteName = "Underwater City"
+            RemotePosition = UnderwaterCityRemote
+            ExpectedLanding = UnderwaterCityLanding
+        elseif SourceToUnderwater <= UnderwaterRegionRadius
+            and (TargetPosition - WhirlpoolLanding).Magnitude <= MainlandReachRadius then
+            RouteName = "Whirlpool"
+            RemotePosition = WhirlpoolRemote
+            ExpectedLanding = WhirlpoolLanding
+        end
+
+        if not RouteName or os.clock() - LastEntranceAt < EntranceCooldown then
+            return Root, false, false
+        end
+
+        LastEntranceAt = os.clock()
+        local Success, Result = pcall(function()
+            return CommF:InvokeServer("requestEntrance", RemotePosition)
+        end)
+
+        if not Success then
+            warn("[BF Control] requestEntrance " .. RouteName .. " failed: " .. tostring(Result))
+            return GetRoot() or Root, false, false
+        end
+
+        -- The InvokeServer return alone does not prove that the character moved.
+        -- Wait briefly for the root to reach the observed landing area before using it.
+        local Deadline = os.clock() + 1.75
+        repeat
+            local CurrentRoot = GetRoot()
+            if CurrentRoot and CurrentRoot.Parent then
+                local LandingDistance = (CurrentRoot.Position - ExpectedLanding).Magnitude
+                local TravelledDistance = (CurrentRoot.Position - SourcePosition).Magnitude
+                if LandingDistance <= 1800 and TravelledDistance >= 2500 then
+                    return CurrentRoot, true, false
+                end
+            end
+
+            if Token ~= MovementToken or State.Generation ~= Generation then
+                return GetRoot() or Root, false, true
+            end
+
+            if os.clock() >= Deadline then
+                break
+            end
+            task.wait(0.1)
+        until false
+
+        warn("[BF Control] requestEntrance " .. RouteName .. " did not reach its expected landing; using direct Tween")
+        return GetRoot() or Root, false, false
+    end
+
     local function MoveTo(Target, Speed, HoldAfter)
         if typeof(Target) == "Vector3" then
             Target = CFrame.new(Target)
@@ -141,7 +232,28 @@ return function(Context)
 
         CancelTween()
 
+        local Token = MovementToken
         local Distance = (Root.Position - Target.Position).Magnitude
+        if Distance <= 4 then
+            if HoldAfter == true then
+                HoldPosition(Target)
+            end
+            return true
+        end
+
+        -- Use a verified Sea 1 entrance only when it clearly shortens this route.
+        -- If the remote does not move the player to the expected area, continue normally.
+        local RoutedRoot, _, WasCancelled = TryEntranceShortcut(Root, Target.Position, Token)
+        if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
+            return false, "Cancelled"
+        end
+
+        Root = RoutedRoot or GetRoot() or Root
+        if not Root or not Root.Parent then
+            return false, "Character unavailable"
+        end
+
+        Distance = (Root.Position - Target.Position).Magnitude
         if Distance <= 4 then
             if HoldAfter == true then
                 HoldPosition(Target)
@@ -154,7 +266,7 @@ return function(Context)
         HoverTarget = nil
         ReleaseHover()
 
-        local Token = MovementToken
+        Token = MovementToken
         local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
         local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
         local Tween = TweenService:Create(

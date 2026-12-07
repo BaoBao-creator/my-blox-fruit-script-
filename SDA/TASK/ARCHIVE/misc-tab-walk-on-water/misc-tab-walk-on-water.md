@@ -1,6 +1,6 @@
 # Misc tab and Walk on Water
 
-Status: ACTIVE
+Status: PAUSED
 
 ## Goal
 Group Auto Stat, Auto Haki, and Walk on Water under one Misc tab, while keeping Farm, Attack, Shop, and Settings separate.
@@ -31,3 +31,9 @@ Verify the new build in the executor: entering water, walking across it, reachin
 - Misc binds each toggle once and persists both preferences through settings v4.
 - Walk on Water creates a local platform on Swimming, checks the surface below, removes on a definite dry surface, and suppresses the platform during Auto Farm.
 - Static Luau delimiter/block checks: PASS for UI.lua, AutoStat.lua, Settings.lua, Config.lua, Misc.lua, and main.lua.
+
+
+## Handoff — paused 2026-12-07
+- Implementation and static checks are recorded above.
+- Live testing remains pending for swimming entry/exit, moving to shore, toggle OFF, respawn, Auto Haki, Auto Stat, and Auto Farm interaction.
+- Resume this task before further changes to Walk on Water or its Misc controls; do not duplicate it while the entrance-shortcut task is active.

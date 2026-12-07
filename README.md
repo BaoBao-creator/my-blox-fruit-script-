@@ -19,7 +19,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
 - Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Bring raycasts both the NPC's current floor and its destination slot, rejects water/missing ground, NPCs below the ground surface, and floors more than 12 studs above or below the anchor floor, moves at most 55 studs horizontally and 8 studs vertically per step, then checks whether movement persists.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
-- Auto Farm travel speed is **180 studs/s**, 20% slower than the previous 225. Mob/spawn Tweens restore `AlignPosition` immediately on arrival, so gravity cannot pull the character down during the gap before the next farm loop. Hover height is recalibrated for a newly selected anchor and held through target death, quest completion, and respawn waits. Bring and movement remain client-side best effort; server-owned NPC physics or validation may override NPC movement.
+- Auto Farm travel speed is **180 studs/s**, 20% slower than the previous 225. On recognized Sea 1 places, long trips into Underwater City can use the observed `requestEntrance` endpoint, and trips out from that region can use the Whirlpool endpoint; the script verifies the resulting character position before tweening the remaining distance. Sea 2, Sea 3, and unknown places never use these Sea 1 coordinates and keep normal Tween movement. Mob/spawn Tweens restore `AlignPosition` immediately on arrival, so gravity cannot pull the character down during the gap before the next farm loop. Hover height is recalibrated for a newly selected anchor and held through target death, quest completion, and respawn waits. Bring and movement remain client-side best effort; server-owned NPC physics or validation may override NPC movement.
 
 ## Kill Aura compatibility note
 
@@ -86,7 +86,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `UI.lua` — shared window and Farm, Attack, Misc, Shop, and Settings tabs.
 - `EnemyUtils.lua` — living enemy lookup, name-filtered targets, and dynamic spawn markers.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
-- `Movement.lua` — cancellable travel, stable `AlignPosition` hover, and explicit altitude holding.
+- `Movement.lua` — cancellable travel, Sea 1-only verified Underwater City/Whirlpool `requestEntrance` shortcuts with landing checks and direct-Tween fallback, stable `AlignPosition` hover, and explicit altitude holding.
 - `Bring.lua` — dense-pack grouping, stable NPC slots, paced movement, and post-move checks.
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
