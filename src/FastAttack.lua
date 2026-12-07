@@ -193,7 +193,12 @@ return function(Context)
     end
 
     local function RefreshFreezeToggle()
-        if Config.FreezeTargets then
+        local Available = Config.Enabled == true
+
+        FreezeButton.Active = Available
+        FreezeButton.AutoButtonColor = Available
+
+        if Config.FreezeTargets and Available then
             FreezeButton.Text = "LOCK ON"
             FreezeButton.TextColor3 = Colors.Text
             FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
@@ -218,6 +223,10 @@ return function(Context)
     end)
 
     FreezeButton.MouseButton1Click:Connect(function()
+        if not Config.Enabled then
+            return
+        end
+
         Config.FreezeTargets = not Config.FreezeTargets
 
         if not Config.FreezeTargets then
