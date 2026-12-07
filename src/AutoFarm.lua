@@ -22,6 +22,29 @@ return function(Context)
     local SaveSettings = Context.SaveSettings
     local FARM_MOVE_SPEED = 180
 
+    local function GetWorldPosition(Value)
+        local ValueType = typeof(Value)
+
+        if ValueType == "Vector3" then
+            return Value
+        elseif ValueType == "CFrame" then
+            return Value.Position
+        elseif ValueType == "Instance" then
+            if Value:IsA("BasePart") then
+                return Value.Position
+            elseif Value:IsA("Attachment") then
+                return Value.WorldPosition
+            elseif Value:IsA("Model") then
+                local Success, Pivot = pcall(function()
+                    return Value:GetPivot()
+                end)
+                return Success and Pivot.Position or nil
+            end
+        end
+
+        return nil
+    end
+
     Config.AutoFarmEnabled = false
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
@@ -366,7 +389,8 @@ return function(Context)
         SetFarmAttack(false)
 
         local Destination = QuestData.GetQuestDestination(Target)
-        if not Destination then
+        local DestinationPosition = GetWorldPosition(Destination)
+        if not DestinationPosition then
             SetStatus("WAITING FOR QUEST GIVER DATA")
             return false
         end
@@ -377,9 +401,9 @@ return function(Context)
             return false
         end
 
-        if (Root.Position - Destination.Position).Magnitude > 12 then
+        if (Root.Position - DestinationPosition).Magnitude > 12 then
             SetStatus("MOVING TO QUEST GIVER")
-            local Moved = Movement.MoveTo(Destination, FARM_MOVE_SPEED)
+            local Moved = Movement.MoveTo(DestinationPosition, FARM_MOVE_SPEED)
             if not Moved and Config.AutoFarmEnabled then
                 SetStatus("QUEST GIVER MOVEMENT FAILED", true)
                 return false
@@ -391,7 +415,7 @@ return function(Context)
         end
 
         Root = Movement.GetRoot()
-        if not Root or (Root.Position - Destination.Position).Magnitude > 24 then
+        if not Root or (Root.Position - DestinationPosition).Magnitude > 24 then
             SetStatus("QUEST GIVER OUT OF REACH", true)
             return false
         end
@@ -488,14 +512,17 @@ return function(Context)
         local Best
         local BestDistance = math.huge
 
-        for _, SpawnCFrame in ipairs(SpawnCFrames) do
-            local Distance = Origin
-                and (SpawnCFrame.Position - Origin).Magnitude
-                or 0
+        for _, SpawnValue in ipairs(SpawnCFrames) do
+            local SpawnPosition = GetWorldPosition(SpawnValue)
+            if SpawnPosition then
+                local Distance = Origin
+                    and (SpawnPosition - Origin).Magnitude
+                    or 0
 
-            if not Best or Distance < BestDistance then
-                Best = SpawnCFrame
-                BestDistance = Distance
+                if not Best or Distance < BestDistance then
+                    Best = SpawnPosition
+                    BestDistance = Distance
+                end
             end
         end
 
@@ -663,14 +690,14 @@ return function(Context)
             SetFarmAttack(false)
             ActiveAnchor = nil
 
-            local SpawnCFrame = GetNearestSpawn(Target.Mob, Root.Position)
-            if SpawnCFrame then
-                ActiveHoverY = ActiveHoverY or (SpawnCFrame.Position.Y + 22)
+            local SpawnPosition = GetNearestSpawn(Target.Mob, Root.Position)
+            if SpawnPosition then
+                ActiveHoverY = ActiveHoverY or (SpawnPosition.Y + 22)
 
                 local SpawnTarget = Vector3.new(
-                    SpawnCFrame.Position.X,
+                    SpawnPosition.X,
                     ActiveHoverY,
-                    SpawnCFrame.Position.Z
+                    SpawnPosition.Z
                 )
                 local HorizontalOffset = Vector3.new(
                     Root.Position.X - SpawnTarget.X,
@@ -698,25 +725,25 @@ return function(Context)
             ActiveHoverY = MinimumHoverY
         end
 
-        local HoverCFrame = CFrame.new(
+        local HoverPosition = Vector3.new(
             MobRoot.Position.X,
             ActiveHoverY,
             MobRoot.Position.Z
         )
         local HorizontalOffset = Vector3.new(
-            Root.Position.X - HoverCFrame.Position.X,
+            Root.Position.X - HoverPosition.X,
             0,
-            Root.Position.Z - HoverCFrame.Position.Z
+            Root.Position.Z - HoverPosition.Z
         )
 
         if HorizontalOffset.Magnitude > 14 then
             SetFarmAttack(false)
             SetStatus("MOVING ABOVE " .. string.upper(Target.Mob))
-            Movement.MoveTo(HoverCFrame, FARM_MOVE_SPEED, true)
+            Movement.MoveTo(HoverPosition, FARM_MOVE_SPEED, true)
             return
         end
 
-        Movement.HoldPosition(HoverCFrame)
+        Movement.HoldPosition(HoverPosition)
 
         if not EquipSelectedWeapon() then
             SetFarmAttack(false)
@@ -746,11 +773,20 @@ return function(Context)
                 continue
             end
 
-            local Success, ErrorMessage = pcall(RunFarmStep)
+            local Success, ErrorMessage = xpcall(RunFarmStep, function(Error)
+                if debug and type(debug.traceback) == "function" then
+                    return debug.traceback(tostring(Error), 2)
+                end
+                return tostring(Error)
+            end)
+
             if not Success then
-                StopFarmMotion()
+                -- A recoverable farm-step error must not destroy the active hover.
+                -- Disable attacks, then pin the player at the current farm altitude.
+                SetFarmAttack(false)
+                pcall(HoldCurrentHover)
                 SetStatus("FARM ERROR", true)
-                warn("[BF Control] Auto Farm error: " .. tostring(ErrorMessage))
+                warn("[BF Control] Auto Farm error:\n" .. tostring(ErrorMessage))
                 task.wait(0.75)
             else
                 task.wait(0.2)
