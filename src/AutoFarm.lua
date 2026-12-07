@@ -203,6 +203,20 @@ return function(Context)
     local LastQuestRefreshAt = 0
     local ActiveQuestSnapshot = nil
 
+    local function HoldCurrentHover()
+        local Root = Movement.GetRoot()
+        if not Root then
+            return false
+        end
+
+        ActiveHoverY = ActiveHoverY or Root.Position.Y
+        return Movement.HoldPosition(Vector3.new(
+            Root.Position.X,
+            ActiveHoverY,
+            Root.Position.Z
+        ))
+    end
+
     local function SetFarmAttack(Enabled, MobName)
         if type(State.SetAutoFarmAttack) == "function" then
             State.SetAutoFarmAttack(Enabled == true, MobName)
@@ -253,7 +267,7 @@ return function(Context)
                 ActiveQuestSnapshot = nil
                 PendingQuestKey = nil
                 SetFarmAttack(false)
-                Movement.Stop()
+                HoldCurrentHover()
             end
         end)
 
@@ -600,15 +614,7 @@ return function(Context)
             and ActiveQuest.Progress >= ActiveQuest.Required then
             SetFarmAttack(false)
 
-            local HoldRoot = Movement.GetRoot()
-            if HoldRoot then
-                ActiveHoverY = ActiveHoverY or HoldRoot.Position.Y
-                Movement.HoldPosition(Vector3.new(
-                    HoldRoot.Position.X,
-                    ActiveHoverY,
-                    HoldRoot.Position.Z
-                ))
-            end
+            HoldCurrentHover()
 
             ActiveAnchor = nil
             SetStatus("QUEST COMPLETED")
