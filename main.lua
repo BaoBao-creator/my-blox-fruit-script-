@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local Enemies = workspace:WaitForChild("Enemies")
@@ -39,6 +40,11 @@ local UIFactory = LoadModule("UI")
 local FastAttackFactory = LoadModule("FastAttack")
 local AutoStatFactory = LoadModule("AutoStat")
 local EnemyUtilsFactory = LoadModule("EnemyUtils")
+local QuestDataFactory = LoadModule("QuestData")
+local MovementFactory = LoadModule("Movement")
+local BringFactory = LoadModule("Bring")
+local SettingsFactory = LoadModule("Settings")
+local AutoFarmFactory = LoadModule("AutoFarm")
 
 local Shared = ConfigFactory(Env)
 
@@ -54,7 +60,9 @@ local Context = {
     LocalPlayer = LocalPlayer,
     CoreGui = CoreGui,
     UserInputService = UserInputService,
+    TweenService = TweenService,
     ReplicatedStorage = ReplicatedStorage,
+    Workspace = workspace,
     Enemies = Enemies,
     RegisterAttack = RegisterAttack,
     RegisterHit = RegisterHit,
@@ -63,8 +71,13 @@ local Context = {
 
 Context.EnemyUtils = EnemyUtilsFactory(Context)
 Context.UI = UIFactory(Context)
+Context.Movement = MovementFactory(Context)
+Context.QuestData = QuestDataFactory(Context)
+Context.Bring = BringFactory(Context)
 
 FastAttackFactory(Context)
 AutoStatFactory(Context)
+SettingsFactory(Context)
+AutoFarmFactory(Context)
 
-warn("[BF Control] Loaded. Fast Attack and Auto Stat are ready.")
+warn("[BF Control] Loaded. Auto Farm, Fast Attack, Auto Stat, and Settings are ready.")
