@@ -21,10 +21,70 @@ return function(Context)
     }
     local SeaId = SeaByPlaceId[game.PlaceId]
 
-    local UnderwaterCityRemote = Vector3.new(61163.8515625, 11.6800079, 1819.7840576)
-    local UnderwaterCityLanding = Vector3.new(61163.883, 5.372, 1819.778)
+    -- User-verified Sea 1 routes use measured arrival positions.
+    -- Other entries are community-referenced candidates and are accepted only
+    -- when the character visibly arrives near the expected region.
+    local EntranceRoutes = {
+        [1] = {
+            {
+                Name = "Underwater City",
+                Remote = Vector3.new(61163.8515625, 11.6800079, 1819.7840576),
+                Expected = Vector3.new(61163.883, 5.372, 1819.778),
+                TargetRadius = 2600,
+                ArrivalRadius = 500,
+            },
+            {
+                Name = "Skylands 2",
+                Remote = Vector3.new(-4607.82275, 872.54248, -1667.55688),
+                Expected = Vector3.new(-4607.82275, 872.54248, -1667.55688),
+                TargetRadius = 2400,
+                ArrivalRadius = 1800,
+            },
+            {
+                Name = "Skylands 3",
+                Remote = Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047),
+                Expected = Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047),
+                TargetRadius = 2400,
+                ArrivalRadius = 1800,
+            },
+        },
+        [2] = {
+            {
+                Name = "Cursed Ship",
+                Remote = Vector3.new(923.40197753906, 125.05712890625, 32885.875),
+                Expected = Vector3.new(923.40197753906, 125.05712890625, 32885.875),
+                TargetRadius = 3000,
+                ArrivalRadius = 1800,
+            },
+        },
+        [3] = {
+            {
+                Name = "Castle on the Sea",
+                Remote = Vector3.new(-5075.50927734375, 314.5155029296875, -3150.0224609375),
+                Expected = Vector3.new(-5075.50927734375, 314.5155029296875, -3150.0224609375),
+                TargetRadius = 3500,
+                ArrivalRadius = 1800,
+            },
+            {
+                Name = "Hydra Island",
+                Remote = Vector3.new(5753.5478515625, 610.7880859375, -282.33172607421875),
+                Expected = Vector3.new(5753.5478515625, 610.7880859375, -282.33172607421875),
+                TargetRadius = 3500,
+                ArrivalRadius = 1800,
+            },
+            {
+                Name = "Mansion",
+                Remote = Vector3.new(-12468.5380859375, 375.0094299316406, -7554.62548828125),
+                Expected = Vector3.new(-12468.5380859375, 375.0094299316406, -7554.62548828125),
+                TargetRadius = 3000,
+                ArrivalRadius = 1800,
+            },
+        },
+    }
+
     local WhirlpoolRemote = Vector3.new(3864.6879883, 6.7369995, -1926.2139893)
     local WhirlpoolLanding = Vector3.new(3864.688, 8.319, -1926.212)
+    local UnderwaterCityLanding = Vector3.new(61163.883, 5.372, 1819.778)
 
     local UnderwaterRegionRadius = 2600
     local MainlandReachRadius = 20000
@@ -147,28 +207,42 @@ return function(Context)
     end
 
     local function TryEntranceShortcut(Root, TargetPosition, Token)
-        -- The supplied Underwater City / Whirlpool coordinates are Sea 1 only.
-        -- Sea 2, Sea 3, and unknown places always use the normal Tween path.
-        if SeaId ~= 1 or not CommF or not CommF:IsA("RemoteFunction") then
+        if not SeaId or not CommF or not CommF:IsA("RemoteFunction") then
             return Root, false, false
         end
 
         local SourcePosition = Root.Position
-        local SourceToUnderwater = (SourcePosition - UnderwaterCityLanding).Magnitude
-        local TargetToUnderwater = (TargetPosition - UnderwaterCityLanding).Magnitude
         local RouteName
         local RemotePosition
         local ExpectedLanding
+        local ArrivalRadius = 1800
 
-        if TargetToUnderwater <= UnderwaterRegionRadius and SourceToUnderwater >= 5000 then
-            RouteName = "Underwater City"
-            RemotePosition = UnderwaterCityRemote
-            ExpectedLanding = UnderwaterCityLanding
-        elseif SourceToUnderwater <= UnderwaterRegionRadius
+        -- Special reverse route: leave the Sea 1 Underwater City through Whirlpool.
+        if SeaId == 1
+            and (SourcePosition - UnderwaterCityLanding).Magnitude <= UnderwaterRegionRadius
+            and (TargetPosition - UnderwaterCityLanding).Magnitude > UnderwaterRegionRadius
             and (TargetPosition - WhirlpoolLanding).Magnitude <= MainlandReachRadius then
             RouteName = "Whirlpool"
             RemotePosition = WhirlpoolRemote
             ExpectedLanding = WhirlpoolLanding
+            ArrivalRadius = 500
+        else
+            -- A route is considered only when the requested destination is inside
+            -- its known area and the character is still far enough away to benefit.
+            local BestDistance = math.huge
+            for _, Route in ipairs(EntranceRoutes[SeaId] or {}) do
+                local TargetDistance = (TargetPosition - Route.Expected).Magnitude
+                local SourceDistance = (SourcePosition - Route.Expected).Magnitude
+                if TargetDistance <= Route.TargetRadius
+                    and SourceDistance >= 5000
+                    and TargetDistance < BestDistance then
+                    RouteName = Route.Name
+                    RemotePosition = Route.Remote
+                    ExpectedLanding = Route.Expected
+                    ArrivalRadius = Route.ArrivalRadius or ArrivalRadius
+                    BestDistance = TargetDistance
+                end
+            end
         end
 
         if not RouteName or os.clock() - LastEntranceAt < EntranceCooldown then
@@ -185,15 +259,15 @@ return function(Context)
             return GetRoot() or Root, false, false
         end
 
-        -- The InvokeServer return alone does not prove that the character moved.
-        -- Wait briefly for the root to reach the observed landing area before using it.
-        local Deadline = os.clock() + 1.75
+        -- The InvokeServer return is not proof of a successful teleport.
+        -- Verify the root position before trusting the shortcut.
+        local Deadline = os.clock() + 2.5
         repeat
             local CurrentRoot = GetRoot()
             if CurrentRoot and CurrentRoot.Parent then
                 local LandingDistance = (CurrentRoot.Position - ExpectedLanding).Magnitude
                 local TravelledDistance = (CurrentRoot.Position - SourcePosition).Magnitude
-                if LandingDistance <= 1800 and TravelledDistance >= 2500 then
+                if LandingDistance <= ArrivalRadius and TravelledDistance >= 2500 then
                     return CurrentRoot, true, false
                 end
             end

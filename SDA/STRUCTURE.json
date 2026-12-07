@@ -24,7 +24,7 @@
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
-    "Movement.lua": "Provides cancellable travel, verified Sea 1-only Underwater City/Whirlpool requestEntrance shortcuts with direct-Tween fallback, and persistent rigid AlignPosition hover.",
+    "Movement.lua": "Provides cancellable travel, Sea PlaceId-gated entrance shortcuts for verified/candidate regions in Sea 1/2/3 with landing checks and direct-Tween fallback.",
     "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, ground-raycast slot validation, water/cross-floor rejection, capped horizontal/vertical steps, post-move checks, and per-target cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
@@ -51,7 +51,7 @@
       },
       "ACTIVE": {
         "tween-entrance-shortcuts": {
-          "tween-entrance-shortcuts.md": "Sea-aware requestEntrance shortcuts in Movement.MoveTo for the user-verified Sea 1 Underwater City/Whirlpool pair, with landing checks and safe Tween fallback."
+          "tween-entrance-shortcuts.md": "Sea PlaceId-gated entrance shortcuts for user-verified Sea 1 routes and community-referenced routes in Sea 1/2/3, with root-position validation and direct-Tween fallback."
         }
       }
     }

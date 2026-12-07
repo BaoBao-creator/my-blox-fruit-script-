@@ -3,26 +3,29 @@
 Status: ACTIVE
 
 ## Goal
-Shorten long Auto Farm travel by using the observed Blox Fruits entrance RemoteFunction where a known Sea 1 transition applies, then Tween only the remaining distance.
+Shorten long Auto Farm travel by using a known Blox Fruits entrance RemoteFunction for the matching destination region and current Sea, then Tween only the remaining distance.
 
 ## Decisions
-- Integrate the route check into the existing `Movement.MoveTo` path so Auto Farm quest-giver, spawn, and target movement share the behavior.
-- Classify the current Sea from recognized `game.PlaceId` values. Unknown places must not receive entrance requests.
-- Enable only the user's inspected Sea 1 pair: `requestEntrance(61163.8515625, 11.6800079, 1819.7840576)` for Underwater City and `requestEntrance(3864.6879883, 6.7369995, -1926.2139893)` for Whirlpool.
-- Do not reuse either Sea 1 coordinate in Sea 2 or Sea 3. Research shows other scripts use separate Sea 2 entrance coordinates, but those routes are not enabled without an independently verified call/landing sample.
-- Treat the remote return as insufficient proof. Confirm that HumanoidRootPart reaches the observed landing area; otherwise continue with the regular Tween from the current character position.
-- Keep cancellation, generation checks, and existing hover restore behavior intact. Apply a cooldown to avoid repeated remote requests.
+- Integrate route selection into the shared `Movement.MoveTo` path so quest-giver, spawn, and target movement use the same logic.
+- Classify the current Sea from recognized `game.PlaceId` values. Unknown places never receive entrance requests.
+- Sea 1 user-verified routes: Underwater City and Whirlpool, with measured post-call root positions from the user's Remote Inspector output.
+- Sea 1 community-referenced candidates: Skylands 2 and Skylands 3.
+- Sea 2 community-referenced candidate: Cursed Ship.
+- Sea 3 community-referenced candidates: Castle on the Sea, Hydra Island, and Mansion.
+- Do not reuse a route's coordinates in another Sea. Public scripts provide evidence that these are separate Sea-specific entrances, not proof that current servers still accept every route.
+- A shortcut is eligible only when the target is near its intended region and the player is at least 5,000 studs away. The Whirlpool route is a special exit used only from the Underwater City region toward the mainland.
+- After every call, verify both proximity to the expected landing and meaningful displacement. Sea 1 uses measured arrival locations; other routes use their request coordinate provisionally. If the check fails, continue with direct Tween from the current root.
+- Preserve movement cancellation/generation checks, existing hover behavior, and a global entrance cooldown.
 
 ## Implemented
-- Added Sea detection and the two Sea 1 route endpoints to `src/Movement.lua`.
-- Added route selection for travel into Underwater City and from the Underwater City region to the mainland via Whirlpool.
-- Added landing-position verification, cooldown, cancellation checks, and direct-Tween fallback.
-- Bumped the module build identifier and documented the behavior in README and PROJECT.
+- Added recognized Sea PlaceId mapping and individual route tables for Sea 1, Sea 2, and Sea 3.
+- Added target-region matching, per-route expected-arrival validation, Whirlpool exit routing, and direct-Tween fallback.
+- Bumped the module build identifier and updated README, PROJECT, and STRUCTURE.
 
 ## Verification
-- Static source/interface checks: pending.
+- Static source/integration checks: PASS (Sea gates, route definitions, one RemoteFunction call site, target-region selection, landing/displacement validation, fallback, cancellation checks, build identifier, and one ACTIVE SDA task).
 - Luau compiler: NOT RUN.
 - Live Roblox executor/game test: NOT RUN.
 
 ## Next step
-Test long travel from the mainland to Underwater City, travel from Underwater City back to a mainland target, confirm Sea 2 and Sea 3 never issue these Sea 1 remote requests, and verify direct-Tween fallback when a route does not teleport.
+Test each route from a different far-away region in the corresponding Sea. Confirm the character reaches the expected destination before the remaining Tween, verify a rejected/ineffective route falls back without hanging, and ensure no route from another Sea is ever called.
