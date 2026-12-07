@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Auto Stat, and the shared settings UI.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Auto Stat, Shop purchases, and the shared settings UI.
 
 ## Launch
 
@@ -44,6 +44,13 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - **Auto Armament Haki** checks for the character's `HasBuso` marker and calls `CommF_:InvokeServer("Buso")` only when the marker is absent. It is ON by default and can be disabled here.
 - Farm weapon, Bring Distance, Auto Haki, and the Bring ON/OFF preference are saved automatically. Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
 
+## 5. Shop
+
+- The **Haki** dropdown is collapsed by default. Expand it to show the Geppo, Buso, and Soru purchase buttons.
+- Each button sends the observed `CommF_:InvokeServer("BuyHaki", itemName)` request for its item.
+- Shop groups use one reusable dropdown builder. Add future categories by appending a group and its item request callbacks in `src/Shop.lua`.
+- A **Sent** label means the remote call returned without a local error; it is not proof that the game server accepted or completed the purchase.
+
 ## Saved settings
 
 The main script stores these values in the executor file `MyBloxFruitScript_Settings.json`:
@@ -62,7 +69,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 `main.lua` loads the active modules from `src/`:
 
 - `Config.lua` — configuration, settings migration, and persistence.
-- `UI.lua` — shared window and Farm, Attack, Stats, and Settings tabs.
+- `UI.lua` — shared window and Farm, Attack, Stats, Shop, and Settings tabs.
 - `EnemyUtils.lua` — living enemy lookup, name-filtered targets, and dynamic spawn markers.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable travel, stable `AlignPosition` hover, and explicit altitude holding.
@@ -70,6 +77,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
 - `Settings.lua` — farm weapon, Bring Distance, and Auto Haki controls.
+- `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation.
 
@@ -79,7 +87,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Ground-aware Bring may intentionally leave NPCs ungrouped on water, missing ground, or a different elevation.
 
-## 5. Remote Inspector / Logger
+## 6. Remote Inspector / Logger
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/logger.lua"))()
