@@ -73,9 +73,6 @@ return function(Env)
         if type(SavedSettings.AutoHakiEnabled) == "boolean" then
             Config.AutoHakiEnabled = SavedSettings.AutoHakiEnabled
         end
-        if type(SavedSettings.AutoFarmBringEnabled) == "boolean" then
-            Config.AutoFarmBringEnabled = SavedSettings.AutoFarmBringEnabled
-        end
     end
 
     local StatOptions = {
@@ -96,7 +93,7 @@ return function(Env)
 
     local DefaultPriority = { "Melee", "Defense", "Sword" }
 
-    -- Feature toggles are session-only; the LOCK preference remains persistent.
+    -- Auto Farm/attack/stat toggles are session-only; Bring and Haki preferences persist.
     Config.Enabled = false
     Config.FreezeTargets = Config.FreezeTargets == true
     Config.AutoStatEnabled = false
