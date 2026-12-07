@@ -15,9 +15,13 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
 - **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
-- Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Each step is capped at 55 studs; NPC positions are checked after movement, but server acceptance is not guaranteed.
+- Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Bring raycasts each formation slot, rejects water/no-ground locations and floors more than 12 studs above or below the anchor floor, moves at most 55 studs horizontally and 8 studs vertically per step, then checks whether movement persists.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
 - Auto Farm travel speed is **180 studs/s**, 20% slower than the previous 225. Mob/spawn Tweens restore `AlignPosition` immediately on arrival, so gravity cannot pull the character down during the gap before the next farm loop. Hover height is recalibrated for a newly selected anchor and held through target death, quest completion, and respawn waits. Bring and movement remain client-side best effort; server-owned NPC physics or validation may override NPC movement.
+
+## Kill Aura compatibility note
+
+The active project does not set enemy `Humanoid.Health` to zero locally. Fast Attack sends `RE/RegisterAttack` and `RE/RegisterHit`. Public Blox Fruits scripts were found that implement a separate Kill Aura by writing `Humanoid.Health = 0` on the client; Roblox documents `Humanoid.Health` as **Not Replicated**, so this can make an enemy appear dead locally without proving a server-credited kill. Do not run an unrelated Kill Aura alongside this script while diagnosing missing NPCs/rewards.
 
 ## 2. Fast Attack
 
@@ -73,7 +77,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 ## Runtime verification
 
-Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Reduce Bring Distance below 300 if mobs snap back or stop following; the exact threshold has not been measured.
+Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Ground-aware Bring may intentionally leave NPCs ungrouped on water, missing ground, or a different elevation.
 
 ## 5. Remote Inspector / Logger
 
