@@ -23,3 +23,10 @@ Make the shared control window user-resizable, prevent tab contents from drawing
 
 ## Next step
 Verify resize/drag/minimize behavior in the executor, including long Shop and Auto Stat pages, and adjust any runtime-specific input or scrolling behavior that differs from Roblox UI expectations.
+
+
+## Minimize-button drag regression — 2026-12-07
+- Root cause: minimizing hides `DragArea`, but the previous window-drag handler was attached only to that area. The visible 48×48 BF button had no drag handler.
+- Updated the button to track its own press. While minimized, movement beyond 6 pixels drags the square and clamps it within screen bounds; a release without movement restores the full window. In expanded mode, a normal button press still minimizes the window.
+- Static source review: PASS for drag threshold, minimized-only movement, viewport clamping, click-to-restore, and removal of the old click callback to avoid double toggles.
+- Live Roblox mouse/touch input test: NOT RUN.

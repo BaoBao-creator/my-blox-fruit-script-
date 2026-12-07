@@ -394,10 +394,6 @@ return function(Context)
         RefreshTabs()
     end)
 
-    MinimizeButton.MouseButton1Click:Connect(function()
-        SetMinimized(not Minimized)
-    end)
-
     local function IsPrimaryInput(Input)
         return Input.UserInputType == Enum.UserInputType.MouseButton1
             or Input.UserInputType == Enum.UserInputType.Touch
@@ -411,6 +407,24 @@ return function(Context)
     local function GetPointer(Input)
         return Vector2.new(Input.Position.X, Input.Position.Y)
     end
+
+    -- The restore button doubles as the drag handle while the window is minimized.
+    -- A small movement threshold separates dragging from a normal click.
+    local MinimizePressInput = nil
+    local MinimizePressStart = nil
+    local MinimizePressPosition = nil
+    local MinimizeButtonMoved = false
+
+    MinimizeButton.InputBegan:Connect(function(Input)
+        if not IsPrimaryInput(Input) then
+            return
+        end
+
+        MinimizePressInput = Input
+        MinimizePressStart = GetPointer(Input)
+        MinimizePressPosition = Main.AbsolutePosition
+        MinimizeButtonMoved = false
+    end)
 
     DragArea.InputBegan:Connect(function(Input)
         if IsPrimaryInput(Input) and not Minimized then
@@ -431,6 +445,28 @@ return function(Context)
     KeepUIConnection(UserInputService.InputChanged:Connect(function(Input)
         if ActiveSlider and IsPointerMove(Input) then
             ActiveSlider.SetFromX(Input.Position.X)
+        end
+
+        if MinimizePressInput and Minimized
+            and MinimizePressStart and MinimizePressPosition
+            and IsPointerMove(Input) then
+            local Delta = GetPointer(Input) - MinimizePressStart
+            if Delta.Magnitude >= 6 then
+                MinimizeButtonMoved = true
+
+                local Viewport = GetViewportSize()
+                local NewX = math.clamp(
+                    MinimizePressPosition.X + Delta.X,
+                    8,
+                    math.max(8, Viewport.X - MINIMIZED_SIZE - 8)
+                )
+                local NewY = math.clamp(
+                    MinimizePressPosition.Y + Delta.Y,
+                    8,
+                    math.max(8, Viewport.Y - MINIMIZED_SIZE - 8)
+                )
+                Main.Position = UDim2.fromOffset(NewX, NewY)
+            end
         end
 
         if Dragging and DragStart and IsPointerMove(Input) then
@@ -480,6 +516,28 @@ return function(Context)
     end))
 
     KeepUIConnection(UserInputService.InputEnded:Connect(function(Input)
+        local IsMinimizeRelease = MinimizePressInput ~= nil
+            and (
+                (MinimizePressInput.UserInputType == Enum.UserInputType.MouseButton1
+                    and Input.UserInputType == Enum.UserInputType.MouseButton1)
+                or (MinimizePressInput.UserInputType == Enum.UserInputType.Touch
+                    and Input.UserInputType == Enum.UserInputType.Touch)
+            )
+
+        if IsMinimizeRelease then
+            local WasMinimized = Minimized
+            local WasDragged = MinimizeButtonMoved
+
+            MinimizePressInput = nil
+            MinimizePressStart = nil
+            MinimizePressPosition = nil
+            MinimizeButtonMoved = false
+
+            if not WasDragged then
+                SetMinimized(not WasMinimized)
+            end
+        end
+
         if IsPrimaryInput(Input) then
             ActiveSlider = nil
             Dragging = false
