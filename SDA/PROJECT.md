@@ -2,13 +2,13 @@
 
 ## Purpose
 A modular collection of client-side Roblox executor scripts for Blox Fruits:
-- `main.lua` loads Auto Farm Level, Fast Attack, Auto Stat, and their shared UI/configuration modules.
+- `main.lua` loads Auto Farm Level, Fast Attack, Auto Stat, Shop, and their shared UI/configuration modules.
 - `logger.lua` is a separate Remote Inspector for client-visible Remote API calls.
 
 ## Architecture
 - `main.lua` loads modules from `src/`, builds one shared context, initializes common services, then starts feature modules.
 - `src/Config.lua` initializes shared configuration/runtime state, migrates settings versions 1 and 2 to version 3, persists user settings, advances the generation counter, preserves NPC-freeze restoration data, and manages UI connection cleanup.
-- `src/UI.lua` creates the shared window with Farm, Attack, Stats, and Settings tabs.
+- `src/UI.lua` creates the shared window with Farm, Attack, Stats, Shop, and Settings tabs.
 - `src/EnemyUtils.lua` returns living NPC records, supports exact mob-name filters, and resolves all matching dynamic spawn markers.
 - `src/QuestData.lua` resolves quest tiers and quest givers from live `ReplicatedStorage.Quests`, `GuideModule.Data.NPCList`, and a DialoguesList fallback. It marks explicit boss tiers and uses the count-one single-objective rule as the researched fallback.
 - `src/Movement.lua` handles cancellable full-3D travel at the 180-stud/s Auto Farm speed and a persistent AlignPosition hover/altitude hold; mob/spawn travel reapplies hover synchronously when its tween completes.
@@ -16,6 +16,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - `src/FastAttack.lua` sends one grouped hit request for up to 10 targets, preserves an independent manual toggle, exposes Auto Farm control APIs, and provides reversible local LOCK.
 - `src/AutoFarm.lua` selects the highest eligible regular quest, chooses a dense same-name NPC cluster with travel-distance weighting, accepts/tracks the quest, equips the configured weapon, and preserves hover altitude through target death, quest completion, and spawn waits.
 - `src/Settings.lua` exposes the farm weapon category, Bring Distance, and Auto Haki toggle.
+- `src/Shop.lua` builds reusable collapsible shop groups; the Haki group sends `CommF_:InvokeServer("BuyHaki", itemName)` requests for Geppo, Buso, and Soru.
 - `src/AutoHaki.lua` checks the active character's `HasBuso` marker and rate-limits `CommF_:InvokeServer("Buso")` activation requests.
 - `src/AutoStat.lua` handles stat batch sizing, priority selection, and allocation.
 - `logger.lua` remains standalone. It observes client-visible Remote API calls; it is not a raw packet capture.
