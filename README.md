@@ -73,7 +73,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Reduce Bring Distance below 300 if mobs snap back or stop following; the exact threshold has not been measured.
 
-## 3. Remote Inspector / Logger
+## 5. Remote Inspector / Logger
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/logger.lua"))()
