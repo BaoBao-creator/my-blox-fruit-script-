@@ -15,7 +15,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Accepts the selected quest, listens to `QuestUpdate` for current quest/progress, moves to the quest giver or mob spawn, then holds position above the selected mob.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
 - **Bring matching mobs** is a separate toggle and starts OFF. When enabled, it groups up to 12 same-name mobs around the selected anchor.
-- Bring Distance defaults to **300 studs** and can be changed in Settings. This is the initial grouping radius selected for live testing, not a verified server-side NPC leash threshold.
+- Bring Distance defaults to **300 studs** and can be changed in Settings. It is the maximum distance from the selected anchor to same-name mobs that Bring will move. This is an initial setting for live testing, not a verified server-side NPC leash threshold.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
 - Movement, NPC grouping, and LOCK are client-side best effort. Server-owned NPC physics or validation may override them.
 
