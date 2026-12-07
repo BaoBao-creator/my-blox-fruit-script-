@@ -33,13 +33,22 @@ The previous Bring implementation could instantly move up to 12 same-name NPC mo
 
 The new implementation treats 300 studs as an acquisition radius and moves NPCs in steps no larger than 70 studs. It limits each pass to four models, waits 0.60 seconds after first detecting a model, checks position progress after 0.45 seconds, and pauses retries for four seconds when the move appears not to persist. This is a conservative reliability trade-off and may gather distant NPCs more slowly.
 
+## Bring and hover optimization — 2026-12-07
+- Changed cluster selection to cache each living NPC's root position once, then score candidate anchors by `groupSize² / (playerDistance + 100)`, capped at the 10-target Fast Attack batch. This favors dense same-name clusters while accounting for travel distance.
+- Bring now manages one anchor plus up to nine non-anchor NPCs. Stable slots persist for living NPCs until they die, disappear, or leave the configured acquisition radius; the selected anchor's old slot is released when it becomes the new anchor.
+- Bring prioritizes nearby unassigned NPCs, moves at most four NPCs per 0.4-second pass, caps each movement step at 55 studs, applies a 0.4-second first-seen grace period, and verifies progress after 0.4 seconds. Targets that appear to be corrected back receive a 2.5-second retry cooldown.
+- Movement now separates tween cancellation from hover release. The hover constraint uses stronger force/responsiveness, and vertical fall velocity is damped while holding.
+- Auto Farm no longer resets its hover height when the anchor dies or no matching NPC is visible. It holds the current altitude while waiting at spawn markers or without a spawn marker, keeps holding after quest completion, and only starts a full 3D tween when horizontal repositioning is actually needed. Vertical errors are left to AlignPosition instead of repeatedly restarting the tween.
+- The bring pack size is limited to nine moved NPCs plus the anchor, matching Fast Attack's ten-target batch.
+
 ## Verification
 - Loader/module path audit: PASS (all 11 loaded modules existed before this Bring-only change; loader was not modified).
 - SDA STRUCTURE.json parse and mapped path/type audit: PASS before this change; STRUCTURE description updated with this change.
-- Static delimiter/block-balance review: PASS (Bring.lua, AutoFarm.lua, and FastAttack.lua; lexical balance only, not a Luau compile).
-- Bring behavior invariants: PASS (no forced SimulationRadius call, four-model batch cap, 70-stud step cap, spawn grace, movement verification, and retry cooldown).
+- Static delimiter/block-balance review: PASS (Bring.lua, Movement.lua, AutoFarm.lua, and FastAttack.lua; lexical balance only, not a Luau compile).
+- Static behavior invariants: PASS (10-target grouping cap, stable slots, four-model batch cap, 55-stud step cap, cluster-score cache, persistent hover during no-mob wait and quest completion, and horizontal-only repositioning).
+- SDA STRUCTURE.json parse: PASS.
 - Luau compiler: NOT RUN; no compiler result is available.
-- Live Roblox executor/game test: NOT RUN. It remains unknown whether this reduces NPC despawns or changes XP/Beli reward registration.
+- Live Roblox executor/game test: NOT RUN. NPC grouping, server-side NPC movement acceptance/reward registration, and whether hover remains stable under combat physics still require in-game testing.
 
 ## Current state
 - The quest-driven Auto Farm implementation remains active on `main`.
@@ -47,4 +56,4 @@ The new implementation treats 300 studs as an acquisition radius and moves NPCs 
 - This task remains ACTIVE until live gameplay verification is completed and any observed regressions are fixed.
 
 ## Next step
-Run a controlled comparison with Bring OFF and then ON, keeping the quest, weapon, Fast Attack, and LOCK settings unchanged. Observe at least 30 NPC kills per mode, including whether NPCs visibly snap back, vanish, or fail to award XP/Beli. Capture the farm status and any executor errors if the issue remains.
+Test the new build in-game with Bring ON: confirm the group contains at most ten targets including the anchor, the selected cluster is dense and nearby, and already-gathered NPCs keep their positions after the anchor dies. Observe at least 30 kills; separately verify that hover height stays constant during combat, immediately after a kill, and while waiting for respawn. Compare Bring OFF only if NPC disappearance or reward loss continues.
