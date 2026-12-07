@@ -45,6 +45,7 @@ local MovementFactory = LoadModule("Movement")
 local BringFactory = LoadModule("Bring")
 local SettingsFactory = LoadModule("Settings")
 local AutoFarmFactory = LoadModule("AutoFarm")
+local AutoHakiFactory = LoadModule("AutoHaki")
 
 local Shared = ConfigFactory(Env)
 
@@ -79,5 +80,6 @@ FastAttackFactory(Context)
 AutoStatFactory(Context)
 SettingsFactory(Context)
 AutoFarmFactory(Context)
+AutoHakiFactory(Context)
 
-warn("[BF Control] Loaded. Auto Farm, Fast Attack, Auto Stat, and Settings are ready.")
+warn("[BF Control] Loaded. Auto Farm, Fast Attack, Auto Stat, Auto Haki, and Settings are ready.")
