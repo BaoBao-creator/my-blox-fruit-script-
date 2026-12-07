@@ -68,6 +68,7 @@ return function(Env)
 
     -- Runtime toggles intentionally reset on every execution.
     Config.Enabled = false
+    Config.FreezeTargets = false
     Config.AutoStatEnabled = false
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
@@ -107,6 +108,8 @@ return function(Env)
         }
         Env.BloxFruitCoreState = State
     end
+
+    State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
 
     State.RegisterHit = nil
     State.HitId = nil
