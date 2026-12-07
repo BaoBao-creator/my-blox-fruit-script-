@@ -11,6 +11,7 @@ return function(Context)
     local MAX_STEP_DISTANCE = 70
     local MAX_MOVES_PER_PASS = 4
     local ARRIVAL_RADIUS = 24
+    local DESTINATION_TOLERANCE = 8
     local VERIFY_TOLERANCE = 18
 
     local Offsets = {
@@ -230,7 +231,7 @@ return function(Context)
                     local Delta = Destination - Root.Position
                     local Distance = Delta.Magnitude
 
-                    if Distance > ARRIVAL_RADIUS then
+                    if Distance > DESTINATION_TOLERANCE then
                         local StepDistance = math.min(Distance, MAX_STEP_DISTANCE)
                         local MoveDelta = Delta.Unit * StepDistance
                         local StartPosition = Root.Position
