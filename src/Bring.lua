@@ -1,15 +1,20 @@
--- Blox Fruits | Cluster-aware Enemy Grouping
+-- Blox Fruits | Ground-aware Cluster Bring
 
 return function(Context)
     local Enemies = Context.Enemies
+    local Workspace = Context.Workspace or workspace
+    local LocalPlayer = Context.LocalPlayer
 
     -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
     local FIRST_SEEN_DELAY = 0.40
     local BRING_INTERVAL = 0.40
     local VERIFY_DELAY = 0.40
     local RETRY_COOLDOWN = 2.5
+    local UNSAFE_SLOT_COOLDOWN = 1.5
     local MAX_STEP_DISTANCE = 55
+    local MAX_VERTICAL_STEP = 8
     local MAX_MOVES_PER_PASS = 4
+    local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local GROUP_RADIUS = 20
     local DESTINATION_TOLERANCE = 7
     local VERIFY_TOLERANCE = 16
@@ -26,6 +31,13 @@ return function(Context)
         Vector3.new(7, 0, 0),
         Vector3.new(0, 0, -18),
     }
+
+    local GroundParams = RaycastParams.new()
+    GroundParams.FilterType = Enum.RaycastFilterType.Exclude
+    GroundParams.IgnoreWater = false
+    pcall(function()
+        GroundParams.RespectCanCollide = true
+    end)
 
     local LastBringAt = 0
 
@@ -57,6 +69,75 @@ return function(Context)
 
         local Humanoid = GetHumanoid(Model)
         return Humanoid ~= nil and Humanoid.Health > 0 and GetRoot(Model) ~= nil
+    end
+
+    local function UpdateGroundFilter()
+        local Excluded = { Enemies }
+        local Character = LocalPlayer and LocalPlayer.Character
+        if Character then
+            Excluded[#Excluded + 1] = Character
+        end
+        GroundParams.FilterDescendantsInstances = Excluded
+    end
+
+    local function GetGroundAt(Position, ReferenceY)
+        local Origin = Vector3.new(
+            Position.X,
+            ReferenceY + 18,
+            Position.Z
+        )
+        local Result = Workspace:Raycast(
+            Origin,
+            Vector3.new(0, -80, 0),
+            GroundParams
+        )
+
+        if not Result or Result.Material == Enum.Material.Water then
+            return nil
+        end
+
+        return Result.Position
+    end
+
+    local function GetRootClearance(Model, Root, Humanoid)
+        local Success, BoxCFrame, BoxSize = pcall(function()
+            return Model:GetBoundingBox()
+        end)
+
+        if Success and typeof(BoxCFrame) == "CFrame" and typeof(BoxSize) == "Vector3" then
+            local ModelBottomY = BoxCFrame.Position.Y - BoxSize.Y * 0.5
+            local Clearance = Root.Position.Y - ModelBottomY
+            if Clearance > 0 then
+                return math.clamp(Clearance, 1.5, 8)
+            end
+        end
+
+        return math.clamp(
+            (tonumber(Humanoid.HipHeight) or 0) + Root.Size.Y * 0.5 + 0.5,
+            2,
+            8
+        )
+    end
+
+    local function GetSafeDestination(AnchorPosition, AnchorGroundY, Offset, Model, Root, Humanoid)
+        local SlotXZ = AnchorPosition + Vector3.new(Offset.X, 0, Offset.Z)
+        local Ground = GetGroundAt(SlotXZ, AnchorPosition.Y)
+
+        if not Ground then
+            return nil
+        end
+
+        -- Do not pull an NPC onto a different floor, cliff level, or water surface.
+        if math.abs(Ground.Y - AnchorGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
+            return nil
+        end
+
+        local RootClearance = GetRootClearance(Model, Root, Humanoid)
+        return Vector3.new(
+            SlotXZ.X,
+            Ground.Y + RootClearance + 0.5,
+            SlotXZ.Z
+        )
     end
 
     local function ReleaseSlot(Model)
@@ -152,13 +233,20 @@ return function(Context)
 
         LastBringAt = Now
 
-        local DistanceLimit = math.clamp(tonumber(MaxDistance) or 300, 30, 1000)
+        local DistanceLimit = math.clamp(tonumber(MaxDistance) or 200, 30, 1000)
         local TargetLimit = math.clamp(
             math.floor(tonumber(MaxTargets) or MAX_GROUP_TARGETS),
             1,
             MAX_GROUP_TARGETS
         )
         local AnchorPosition = AnchorRoot.Position
+
+        UpdateGroundFilter()
+        local AnchorGround = GetGroundAt(AnchorPosition, AnchorPosition.Y)
+        if not AnchorGround then
+            -- Never use an anchor over water or without a confirmed supporting surface.
+            return 0
+        end
 
         -- The selected anchor is already part of the hit batch; it must not occupy a Bring slot.
         PendingMoves[Anchor] = nil
@@ -226,41 +314,68 @@ return function(Context)
                 local Slot = GetSlot(Model)
 
                 if Slot then
-                    local Destination = AnchorPosition + Offsets[Slot]
-                    local Delta = Destination - Root.Position
-                    local Distance = Delta.Magnitude
+                    local Destination = GetSafeDestination(
+                        AnchorPosition,
+                        AnchorGround.Position.Y,
+                        Offsets[Slot],
+                        Model,
+                        Root,
+                        Humanoid
+                    )
 
-                    if Distance > DESTINATION_TOLERANCE then
-                        local StepDistance = math.min(Distance, MAX_STEP_DISTANCE)
-                        local MoveDelta = Delta.Unit * StepDistance
-                        local StartPosition = Root.Position
+                    if not Destination then
+                        FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
+                        ReleaseSlot(Model)
+                    else
+                        local Delta = Destination - Root.Position
+                        local HorizontalDelta = Vector3.new(Delta.X, 0, Delta.Z)
+                        local HorizontalDistance = HorizontalDelta.Magnitude
+                        local HorizontalMove = Vector3.zero
 
-                        local Success = pcall(function()
-                            Model:PivotTo(Model:GetPivot() + MoveDelta)
-                        end)
-
-                        if not Success then
-                            Success = pcall(function()
-                                Root.CFrame = Root.CFrame + MoveDelta
-                            end)
+                        if HorizontalDistance > 0.01 then
+                            local HorizontalStep = math.min(HorizontalDistance, MAX_STEP_DISTANCE)
+                            HorizontalMove = HorizontalDelta.Unit * HorizontalStep
                         end
 
-                        if Success then
-                            PendingMoves[Model] = {
-                                At = Now,
-                                AnchorPosition = AnchorPosition,
-                                StartDistance = (StartPosition - AnchorPosition).Magnitude,
-                                Destination = StartPosition + MoveDelta,
-                                StepDistance = StepDistance,
-                            }
-                            LastMovedAt[Model] = Now
-                            Moved = Moved + 1
-                        else
-                            FailedUntil[Model] = Now + RETRY_COOLDOWN
+                        -- Handle height separately so a bring step cannot pull a mob sharply through terrain.
+                        local VerticalMove = math.clamp(
+                            Delta.Y,
+                            -MAX_VERTICAL_STEP,
+                            MAX_VERTICAL_STEP
+                        )
+                        local MoveDelta = HorizontalMove + Vector3.new(0, VerticalMove, 0)
+                        local StepDistance = MoveDelta.Magnitude
+
+                        if Delta.Magnitude > DESTINATION_TOLERANCE and StepDistance > 0.01 then
+                            local StartPosition = Root.Position
+
+                            local Success = pcall(function()
+                                Model:PivotTo(Model:GetPivot() + MoveDelta)
+                            end)
+
+                            if not Success then
+                                Success = pcall(function()
+                                    Root.CFrame = Root.CFrame + MoveDelta
+                                end)
+                            end
+
+                            if Success then
+                                PendingMoves[Model] = {
+                                    At = Now,
+                                    AnchorPosition = AnchorPosition,
+                                    StartDistance = (StartPosition - AnchorPosition).Magnitude,
+                                    Destination = StartPosition + MoveDelta,
+                                    StepDistance = StepDistance,
+                                }
+                                LastMovedAt[Model] = Now
+                                Moved = Moved + 1
+                            else
+                                FailedUntil[Model] = Now + RETRY_COOLDOWN
+                                ReleaseSlot(Model)
+                            end
+                        elseif Delta.Magnitude <= DESTINATION_TOLERANCE then
                             ReleaseSlot(Model)
                         end
-                    else
-                        ReleaseSlot(Model)
                     end
                 end
             end
