@@ -95,3 +95,11 @@ Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, 
 - Confirmed exact type mismatch: `GetGroundAt()` returns `RaycastResult.Position`, which is already a `Vector3`; the caller incorrectly read `AnchorGround.Position.Y`. Replaced it with `AnchorGround.Y`.
 - This error occurred during optional Bring processing after the player had reached the mob. The previous Auto Farm error recovery now preserves hover, so this exception should no longer release the player's hover while Bring fails.
 - Static source verification: PASS for the corrected access and no remaining `AnchorGround.Position` usage. Live executor reproduction and Luau compilation: NOT RUN.
+
+
+## Stale module cache investigation — 2026-12-07
+- User repeated the same `Bring()` traceback after the line-327 fix.
+- Re-fetched the current GitHub default-branch source: `src/Bring.lua` line 327 is `AnchorGround.Y`; there is no remaining `AnchorGround.Position` expression. The remaining `.Position` accesses in Bring apply to RaycastResult/CFrame/BasePart or Vector3 values in appropriate ways.
+- Strong diagnosis: the executor is likely executing a cached copy of the old module. Before this change, `main.lua` requested every module from a stable raw.githubusercontent.com URL without a build query parameter; README's launcher URL was also stable.
+- Added a versioned query parameter to module fetches and to the documented main.lua launch URL. Startup log now prints build ID `20261207-bring-vector3-fix-2` so runtime version can be confirmed.
+- Verification: re-fetched source and checked version/build strings and launch command. Runtime cache-bypass behavior still requires the user's executor test; Luau compiler NOT RUN.
