@@ -17,7 +17,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
 - Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Each step is capped at 55 studs; NPC positions are checked after movement, but server acceptance is not guaranteed.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
-- Hover uses a persistent `AlignPosition` hold and keeps its altitude when the current target dies or the farm waits for a respawn. Bring and movement remain client-side best effort; server-owned NPC physics or validation may override NPC movement.
+- Auto Farm travel speed is **180 studs/s**, 20% slower than the previous 225. Mob/spawn Tweens restore `AlignPosition` immediately on arrival, so gravity cannot pull the character down during the gap before the next farm loop. Hover height is recalibrated for a newly selected anchor and held through target death, quest completion, and respawn waits. Bring and movement remain client-side best effort; server-owned NPC physics or validation may override NPC movement.
 
 ## 2. Fast Attack
 
