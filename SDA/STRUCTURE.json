@@ -22,7 +22,7 @@
     "UI.lua": "Builds the shared control window with Farm, Attack, Stats, Shop, and Settings tabs.",
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
-    "Movement.lua": "Provides cancellable full-3D travel at the 180-stud/s Auto Farm speed and reapplies persistent AlignPosition hover immediately after mob/spawn tweens.",
+    "Movement.lua": "Provides cancellable full-3D travel and persistent rigid AlignPosition hover; Heartbeat continuously reapplies the target and damps vertical fall velocity.",
     "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, ground-raycast slot validation, water/cross-floor rejection, capped horizontal/vertical steps, post-move checks, and per-target cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
@@ -35,9 +35,10 @@
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
     "STRUCTURE.json": "Selective repository map and importance metadata.",
     "TASK": {
-      "ARCHIVE": {
-        "auto-farm-level-rewrite-paused-2026-12-07": {
-          "auto-farm-level-rewrite.md": "Paused Auto Farm implementation task with live-game verification still pending."
+      "ARCHIVE": {},
+      "ACTIVE": {
+        "auto-farm-level-rewrite": {
+          "auto-farm-level-rewrite.md": "Active Auto Farm implementation and live verification task, including the player hover regression investigation."
         }
       }
     }
