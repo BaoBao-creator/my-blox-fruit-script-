@@ -324,7 +324,7 @@ return function(Context)
                 if Slot then
                     local Destination = GetSafeDestination(
                         AnchorPosition,
-                        AnchorGround.Position.Y,
+                        AnchorGround.Y,
                         Offsets[Slot],
                         Model,
                         Root,
