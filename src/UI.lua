@@ -1,6 +1,4 @@
 return function(Context)
-    local Config = Context.Config
-    local State = Context.State
     local LocalPlayer = Context.LocalPlayer
     local CoreGui = Context.CoreGui
     local UserInputService = Context.UserInputService
@@ -130,31 +128,26 @@ return function(Context)
         BackgroundTransparency = 1,
     }, Main)
 
-    local FastAttackTabButton = Create("TextButton", {
-        Position = UDim2.fromOffset(12, 4),
-        Size = UDim2.fromOffset(101, 28),
-        BackgroundColor3 = Colors.PanelHover,
-        BorderSizePixel = 0,
-        Text = "Fast Attack",
-        TextColor3 = Colors.Text,
-        TextSize = 10,
-        Font = Enum.Font.GothamSemibold,
-        AutoButtonColor = true,
-    }, TabBar)
-    AddCorner(FastAttackTabButton, 5)
+    local function CreateTabButton(Text, X)
+        local Button = Create("TextButton", {
+            Position = UDim2.fromOffset(X, 4),
+            Size = UDim2.fromOffset(76, 28),
+            BackgroundColor3 = Colors.Panel,
+            BorderSizePixel = 0,
+            Text = Text,
+            TextColor3 = Colors.Muted,
+            TextSize = 9,
+            Font = Enum.Font.GothamSemibold,
+            AutoButtonColor = true,
+        }, TabBar)
+        AddCorner(Button, 5)
+        return Button
+    end
 
-    local AutoStatTabButton = Create("TextButton", {
-        Position = UDim2.fromOffset(119, 4),
-        Size = UDim2.fromOffset(101, 28),
-        BackgroundColor3 = Colors.Panel,
-        BorderSizePixel = 0,
-        Text = "Auto Stat",
-        TextColor3 = Colors.Muted,
-        TextSize = 10,
-        Font = Enum.Font.GothamSemibold,
-        AutoButtonColor = true,
-    }, TabBar)
-    AddCorner(AutoStatTabButton, 5)
+    local FarmTabButton = CreateTabButton("Farm", 8)
+    local FastAttackTabButton = CreateTabButton("Attack", 88)
+    local AutoStatTabButton = CreateTabButton("Stats", 168)
+    local SettingsTabButton = CreateTabButton("Settings", 248)
 
     local TabDivider = Create("Frame", {
         Position = UDim2.fromOffset(12, 75),
@@ -169,37 +162,65 @@ return function(Context)
         BackgroundTransparency = 1,
     }, Main)
 
-    local FastAttackPage = Create("Frame", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-    }, Body)
+    local function CreatePage(Name, Visible)
+        return Create("Frame", {
+            Name = Name,
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            Visible = Visible == true,
+        }, Body)
+    end
 
-    local AutoStatPage = Create("Frame", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        Visible = false,
-    }, Body)
+    local AutoFarmPage = CreatePage("AutoFarmPage", false)
+    local FastAttackPage = CreatePage("FastAttackPage", true)
+    local AutoStatPage = CreatePage("AutoStatPage", false)
+    local SettingsPage = CreatePage("SettingsPage", false)
 
     local ActiveTab = "FastAttack"
     local Minimized = false
     local ActiveSlider = nil
 
-    local function RefreshTabs()
-        local IsFastAttack = ActiveTab == "FastAttack"
-        local IsAutoStat = ActiveTab == "AutoStat"
-        FastAttackPage.Visible = IsFastAttack
-        AutoStatPage.Visible = IsAutoStat
+    local PageHeights = {
+        AutoFarm = 316,
+        FastAttack = 316,
+        AutoStat = 388,
+        Settings = 260,
+    }
 
-        FastAttackTabButton.BackgroundColor3 = IsFastAttack and Colors.PanelHover or Colors.Panel
-        FastAttackTabButton.TextColor3 = IsFastAttack and Colors.Text or Colors.Muted
-        AutoStatTabButton.BackgroundColor3 = IsAutoStat and Colors.PanelHover or Colors.Panel
-        AutoStatTabButton.TextColor3 = IsAutoStat and Colors.Text or Colors.Muted
+    local TabButtons = {
+        AutoFarm = FarmTabButton,
+        FastAttack = FastAttackTabButton,
+        AutoStat = AutoStatTabButton,
+        Settings = SettingsTabButton,
+    }
+
+    local Pages = {
+        AutoFarm = AutoFarmPage,
+        FastAttack = FastAttackPage,
+        AutoStat = AutoStatPage,
+        Settings = SettingsPage,
+    }
+
+    local function RefreshTabs()
+        for Name, Page in pairs(Pages) do
+            Page.Visible = ActiveTab == Name
+        end
+
+        for Name, Button in pairs(TabButtons) do
+            local IsActive = ActiveTab == Name
+            Button.BackgroundColor3 = IsActive and Colors.PanelHover or Colors.Panel
+            Button.TextColor3 = IsActive and Colors.Text or Colors.Muted
+        end
+
         if not Minimized then
-            Main.Size = IsFastAttack
-                and UDim2.fromOffset(340, 316)
-                or UDim2.fromOffset(340, 388)
+            Main.Size = UDim2.fromOffset(340, PageHeights[ActiveTab] or 316)
         end
     end
+
+    FarmTabButton.MouseButton1Click:Connect(function()
+        ActiveTab = "AutoFarm"
+        RefreshTabs()
+    end)
 
     FastAttackTabButton.MouseButton1Click:Connect(function()
         ActiveTab = "FastAttack"
@@ -211,21 +232,22 @@ return function(Context)
         RefreshTabs()
     end)
 
+    SettingsTabButton.MouseButton1Click:Connect(function()
+        ActiveTab = "Settings"
+        RefreshTabs()
+    end)
+
     MinimizeButton.MouseButton1Click:Connect(function()
         Minimized = not Minimized
         Body.Visible = not Minimized
         TabBar.Visible = not Minimized
-
-        -- Hide both separators so the collapsed window has a clean edge.
         TopbarDivider.Visible = not Minimized
         TabDivider.Visible = not Minimized
         MainStroke.Transparency = Minimized and 1 or 0.15
 
         Main.Size = Minimized
             and UDim2.fromOffset(340, 40)
-            or (ActiveTab == "FastAttack"
-                and UDim2.fromOffset(340, 316)
-                or UDim2.fromOffset(340, 388))
+            or UDim2.fromOffset(340, PageHeights[ActiveTab] or 316)
 
         MinimizeButton.Text = Minimized and "+" or "—"
     end)
@@ -282,8 +304,10 @@ return function(Context)
     return {
         ScreenGui = ScreenGui,
         Main = Main,
+        AutoFarmPage = AutoFarmPage,
         FastAttackPage = FastAttackPage,
         AutoStatPage = AutoStatPage,
+        SettingsPage = SettingsPage,
         Colors = Colors,
         Create = Create,
         AddCorner = AddCorner,
