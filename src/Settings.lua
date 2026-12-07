@@ -153,8 +153,8 @@ return function(Context)
         Size = UDim2.fromOffset(64, 30),
         BackgroundColor3 = Colors.Background,
         BorderSizePixel = 0,
-        Text = tostring(Config.FarmBringDistance or 300),
-        PlaceholderText = "300",
+        Text = tostring(Config.FarmBringDistance or 200),
+        PlaceholderText = "200",
         ClearTextOnFocus = false,
         TextColor3 = Colors.Text,
         PlaceholderColor3 = Colors.Muted,
@@ -167,7 +167,7 @@ return function(Context)
     DistanceInput.FocusLost:Connect(function()
         local Value = tonumber(DistanceInput.Text)
         if not Value then
-            DistanceInput.Text = tostring(Config.FarmBringDistance or 300)
+            DistanceInput.Text = tostring(Config.FarmBringDistance or 200)
             return
         end
 
