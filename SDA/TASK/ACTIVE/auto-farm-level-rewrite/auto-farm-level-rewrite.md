@@ -19,6 +19,8 @@ Implement the new Auto Farm Level feature as a modular runtime system integrated
 - Added `QuestData.lua`, `Movement.lua`, `Bring.lua`, `AutoFarm.lua`, and `Settings.lua`.
 - Extended `EnemyUtils.lua` with exact-name target filtering, living mob lookup, and dynamic spawn-marker enumeration.
 - Added version 2 config migration while preserving version 1 saved values.
+- Added `AutoHaki.lua`: check `Character:FindFirstChild("HasBuso")` before calling `CommF_:InvokeServer("Buso")`, with retry throttling.
+- Added a persistent Auto Haki toggle to Settings, default ON for new configurations.
 - Added Farm/Attack/Stats/Settings tabs and persistent weapon/Bring Distance controls.
 - Added Fast Attack APIs for independent manual and Auto Farm state, including farm-only target filtering and temporary LOCK.
 - Added Auto Farm quest selection, boss skipping, StartQuest flow, QuestUpdate tracking, selected category equip, hover movement, and optional Bring.
@@ -30,7 +32,8 @@ Implement the new Auto Farm Level feature as a modular runtime system integrated
 - Static delimiter/block-balance review: PASS across main.lua and all 10 active src Lua files.
 - Integration contract checks: PASS (config v1 migration, saved settings keys, page exports, target-name filtering, farm state API, temporary LOCK, and Bring Distance default).
 - Luau compiler: NOT RUN; a delimiter/block check is not a compiler.
-- Live Roblox executor/game test: NOT RUN. Quest acceptance, current QuestUpdate payloads, weapon category metadata/equip, movement/hover replication, grouped attack acceptance, Bring replication, and the actual snap-back threshold remain unverified.
+- Static Auto Haki contract review: PASS (HasBuso guard, Buso command, generation-bound loop, retry delay, saved preference, and Settings control).
+- Live Roblox executor/game test: NOT RUN. Quest acceptance, current QuestUpdate payloads, weapon category metadata/equip, movement/hover replication, grouped attack acceptance, Bring replication, actual snap-back threshold, and live HasBuso/Buso behavior remain unverified.
 
 ## Current state
 - Implementation and static review are complete on `main`.
