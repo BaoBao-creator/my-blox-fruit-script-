@@ -22,7 +22,7 @@
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
     "Movement.lua": "Provides cancellable full-3D travel at the 180-stud/s Auto Farm speed and reapplies persistent AlignPosition hover immediately after mob/spawn tweens.",
-    "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, nine non-anchor slots, paced steps, post-move checks, and per-target cooldowns.",
+    "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, ground-raycast slot validation, water/cross-floor rejection, capped horizontal/vertical steps, post-move checks, and per-target cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides persistent Farm weapon, 200-stud default Bring Distance, and Auto Haki controls.",
