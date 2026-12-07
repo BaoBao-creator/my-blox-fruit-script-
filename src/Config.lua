@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 2
+    local SETTINGS_VERSION = 3
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -25,9 +25,9 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Version 1 is migrated in memory; the next save writes version 2.
+        -- Versions 1 and 2 are migrated in memory; the next save writes version 3.
         if not DecodeSuccess or type(Data) ~= "table"
-            or (Data.Version ~= 1 and Data.Version ~= SETTINGS_VERSION) then
+            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -63,7 +63,12 @@ return function(Env)
             Config.FarmWeapon = SavedSettings.FarmWeapon
         end
         if SavedSettings.FarmBringDistance ~= nil then
-            Config.FarmBringDistance = SavedSettings.FarmBringDistance
+            local SavedDistance = tonumber(SavedSettings.FarmBringDistance)
+            -- 300 was the old default. Move that default to 200, but preserve custom values.
+            if SavedSettings.Version < SETTINGS_VERSION and SavedDistance == 300 then
+                SavedDistance = 200
+            end
+            Config.FarmBringDistance = SavedDistance
         end
         if type(SavedSettings.AutoHakiEnabled) == "boolean" then
             Config.AutoHakiEnabled = SavedSettings.AutoHakiEnabled
