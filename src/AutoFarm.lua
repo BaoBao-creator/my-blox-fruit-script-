@@ -196,6 +196,7 @@ return function(Context)
 
     local ActiveAnchor = nil
     local ActiveHoverY = nil
+    local ActiveFarmQuestKey = nil
     local PendingQuestKey = nil
     local PendingQuestAt = 0
     local NextQuestAttemptAt = 0
@@ -560,6 +561,13 @@ return function(Context)
         end
 
         SetQuestLabel(Target)
+
+        local TargetQuestKey = Target.Quest .. ":" .. tostring(Target.Slot)
+        if ActiveFarmQuestKey ~= TargetQuestKey then
+            ActiveFarmQuestKey = TargetQuestKey
+            ActiveAnchor = nil
+            ActiveHoverY = nil
+        end
 
         local ActiveQuest, HasActiveQuest = ReadActiveQuest()
         if HasActiveQuest then
