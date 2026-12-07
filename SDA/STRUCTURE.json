@@ -28,9 +28,6 @@
     "Settings.lua": "Provides persistent Farm weapon category and Bring Distance controls.",
     "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation."
   },
-  "archive": {
-    "auto-farm-level-v1": "Reference-only snapshot of the earlier Auto Farm implementation; not loaded by the active runtime."
-  },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
     "STRUCTURE.json": "Selective repository map and importance metadata.",
