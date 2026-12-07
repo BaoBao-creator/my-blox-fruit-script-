@@ -12,7 +12,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 
 - Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded.
 - Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
-- Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths and spawn waits.
+- Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
 - **Bring matching mobs** is a separate toggle and starts OFF. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
 - Bring Distance defaults to **300 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Each step is capped at 55 studs; NPC positions are checked after movement, but server acceptance is not guaranteed.
