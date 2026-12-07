@@ -4,8 +4,10 @@ Lightweight Roblox executor scripts with separate loadstrings. The main entry po
 
 ## Launch
 
+The build query parameter forces a fresh loader and versioned module URLs, avoiding stale executor HTTP caches after updates.
+
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261207-bring-vector3-fix-2"))()
 ```
 
 ## 1. Auto Farm Level
