@@ -267,7 +267,9 @@ return function(Context)
                 ActiveQuestSnapshot = nil
                 PendingQuestKey = nil
                 SetFarmAttack(false)
-                HoldCurrentHover()
+                if Config.AutoFarmEnabled then
+                    HoldCurrentHover()
+                end
             end
         end)
 
