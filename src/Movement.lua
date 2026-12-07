@@ -11,6 +11,7 @@ return function(Context)
     local HoverRoot = nil
     local HoverAttachment = nil
     local HoverAlignPosition = nil
+    local HoverTarget = nil
 
     local function GetRoot()
         local Character = LocalPlayer.Character
@@ -48,11 +49,16 @@ return function(Context)
 
     local function Stop()
         CancelTween()
+        HoverTarget = nil
         ReleaseHover()
     end
 
     local function EnsureHover(Root, Position)
-        if HoverRoot ~= Root or not HoverAlignPosition or not HoverAttachment then
+        if HoverRoot ~= Root
+            or not HoverAlignPosition
+            or not HoverAlignPosition.Parent
+            or not HoverAttachment
+            or not HoverAttachment.Parent then
             ReleaseHover()
 
             HoverAttachment = Instance.new("Attachment")
@@ -64,10 +70,10 @@ return function(Context)
             HoverAlignPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
             HoverAlignPosition.Attachment0 = HoverAttachment
             HoverAlignPosition.ApplyAtCenterOfMass = true
-            HoverAlignPosition.MaxForce = 10000000
-            HoverAlignPosition.MaxVelocity = 110
-            HoverAlignPosition.Responsiveness = 55
-            HoverAlignPosition.RigidityEnabled = false
+            HoverAlignPosition.MaxForce = 1000000000
+            HoverAlignPosition.MaxVelocity = 200
+            HoverAlignPosition.Responsiveness = 200
+            HoverAlignPosition.RigidityEnabled = true
             HoverAlignPosition.Position = Position
             HoverAlignPosition.Parent = Root
 
@@ -90,11 +96,12 @@ return function(Context)
             return false
         end
 
+        HoverTarget = Position
         EnsureHover(Root, Position)
 
-        -- Remove accumulated vertical fall speed while keeping horizontal movement.
+        -- Correct vertical drift immediately; Heartbeat repeats this while hover is active.
         local Velocity = Root.AssemblyLinearVelocity
-        if math.abs(Velocity.Y) > 0.5 then
+        if math.abs(Velocity.Y) > 1 then
             Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
         end
 
@@ -142,8 +149,9 @@ return function(Context)
             return true
         end
 
-        -- Release the constraint only during travel, then restore it before yielding
-        -- back to Auto Farm so gravity cannot pull the character down between loops.
+        -- Disable hover while the scripted travel tween controls the root.
+        -- The target is restored immediately when the tween completes.
+        HoverTarget = nil
         ReleaseHover()
 
         local Token = MovementToken
@@ -197,9 +205,37 @@ return function(Context)
         return Completed
     end
 
+    local RunService = Context.RunService or game:GetService("RunService")
+    local HoverConnection = RunService.Heartbeat:Connect(function()
+        if State.Generation ~= Generation or not HoverTarget then
+            return
+        end
+
+        local Root = GetRoot()
+        if not Root then
+            return
+        end
+
+        -- Recreate the constraint if the character root changed or the instance was removed.
+        EnsureHover(Root, HoverTarget)
+
+        -- Keep the target enforced continuously instead of relying on the 0.2s farm loop.
+        if HoverAlignPosition then
+            HoverAlignPosition.Position = HoverTarget
+        end
+
+        local Velocity = Root.AssemblyLinearVelocity
+        if math.abs(Velocity.Y) > 1 then
+            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
+        end
+    end)
+
     local CharacterConnection = LocalPlayer.CharacterAdded:Connect(Stop)
     if type(Context.KeepUIConnection) == "function" then
         Context.KeepUIConnection(CharacterConnection)
+        Context.KeepUIConnection(HoverConnection)
+    else
+        HoverConnection:Disconnect()
     end
 
     State.StopMovement = Stop
