@@ -439,9 +439,10 @@ return function(Context)
                 end
 
                 local Distance = Origin and (CandidateRoot.Position - Origin).Magnitude or 0
-                local Score = Distance / math.sqrt(math.max(1, math.min(NearbyCount, 12)))
+                local GroupSize = math.min(NearbyCount, 10)
+                local Score = (GroupSize * GroupSize) / (Distance + 100)
 
-                if not BestModel or Score < BestScore then
+                if not BestModel or Score > BestScore then
                     BestModel = Candidate
                     BestScore = Score
                 end
@@ -581,9 +582,18 @@ return function(Context)
         if ActiveQuest.Progress and ActiveQuest.Required
             and ActiveQuest.Progress >= ActiveQuest.Required then
             SetFarmAttack(false)
-            Movement.Stop()
+
+            local HoldRoot = Movement.GetRoot()
+            if HoldRoot then
+                ActiveHoverY = ActiveHoverY or HoldRoot.Position.Y
+                Movement.HoldPosition(Vector3.new(
+                    HoldRoot.Position.X,
+                    ActiveHoverY,
+                    HoldRoot.Position.Z
+                ))
+            end
+
             ActiveAnchor = nil
-            ActiveHoverY = nil
             SetStatus("QUEST COMPLETED")
             return
         end
@@ -605,7 +615,6 @@ return function(Context)
             or not AnchorRoot
             or ActiveAnchor.Name ~= Target.Mob then
             ActiveAnchor = FindBestAnchor(Target.Mob, Root.Position)
-            ActiveHoverY = nil
         end
 
         local Mob = ActiveAnchor
@@ -614,14 +623,32 @@ return function(Context)
         if not Mob or not MobRoot then
             SetFarmAttack(false)
             ActiveAnchor = nil
-            ActiveHoverY = nil
-            Movement.Stop()
 
             local SpawnCFrame = GetNearestSpawn(Target.Mob, Root.Position)
             if SpawnCFrame then
-                SetStatus("MOVING TO MOB SPAWN")
-                Movement.MoveTo(SpawnCFrame * CFrame.new(0, 20, 0), 225)
+                ActiveHoverY = ActiveHoverY or (SpawnCFrame.Position.Y + 22)
+
+                local SpawnTarget = Vector3.new(
+                    SpawnCFrame.Position.X,
+                    ActiveHoverY,
+                    SpawnCFrame.Position.Z
+                )
+                local HorizontalOffset = Vector3.new(
+                    Root.Position.X - SpawnTarget.X,
+                    0,
+                    Root.Position.Z - SpawnTarget.Z
+                )
+
+                if HorizontalOffset.Magnitude > 14 then
+                    SetStatus("MOVING TO MOB SPAWN")
+                    Movement.MoveTo(SpawnTarget, 225)
+                else
+                    SetStatus("WAITING FOR MOB SPAWN")
+                    Movement.HoldPosition(SpawnTarget)
+                end
             else
+                ActiveHoverY = ActiveHoverY or Root.Position.Y
+                Movement.HoldAltitude(ActiveHoverY)
                 SetStatus("WAITING FOR MOB SPAWN")
             end
             return
@@ -636,11 +663,14 @@ return function(Context)
             ActiveHoverY,
             MobRoot.Position.Z
         )
-        local HoverDistance = (Root.Position - HoverCFrame.Position).Magnitude
+        local HorizontalOffset = Vector3.new(
+            Root.Position.X - HoverCFrame.Position.X,
+            0,
+            Root.Position.Z - HoverCFrame.Position.Z
+        )
 
-        if HoverDistance > 12 then
+        if HorizontalOffset.Magnitude > 14 then
             SetFarmAttack(false)
-            Movement.ReleaseHover()
             SetStatus("MOVING ABOVE " .. string.upper(Target.Mob))
             Movement.MoveTo(HoverCFrame, 225)
             return
@@ -661,7 +691,7 @@ return function(Context)
                 Target.Mob,
                 Mob,
                 Config.FarmBringDistance or 300,
-                12
+                9
             )
         end
 
