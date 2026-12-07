@@ -131,12 +131,12 @@ return function(Context)
     local function CreateTabButton(Text, X)
         local Button = Create("TextButton", {
             Position = UDim2.fromOffset(X, 4),
-            Size = UDim2.fromOffset(76, 28),
+            Size = UDim2.fromOffset(60, 28),
             BackgroundColor3 = Colors.Panel,
             BorderSizePixel = 0,
             Text = Text,
             TextColor3 = Colors.Muted,
-            TextSize = 9,
+            TextSize = 8,
             Font = Enum.Font.GothamSemibold,
             AutoButtonColor = true,
         }, TabBar)
@@ -145,9 +145,10 @@ return function(Context)
     end
 
     local FarmTabButton = CreateTabButton("Farm", 8)
-    local FastAttackTabButton = CreateTabButton("Attack", 88)
-    local AutoStatTabButton = CreateTabButton("Stats", 168)
-    local SettingsTabButton = CreateTabButton("Settings", 248)
+    local FastAttackTabButton = CreateTabButton("Attack", 74)
+    local AutoStatTabButton = CreateTabButton("Stats", 140)
+    local ShopTabButton = CreateTabButton("Shop", 206)
+    local SettingsTabButton = CreateTabButton("Settings", 272)
 
     local TabDivider = Create("Frame", {
         Position = UDim2.fromOffset(12, 75),
@@ -174,6 +175,7 @@ return function(Context)
     local AutoFarmPage = CreatePage("AutoFarmPage", false)
     local FastAttackPage = CreatePage("FastAttackPage", true)
     local AutoStatPage = CreatePage("AutoStatPage", false)
+    local ShopPage = CreatePage("ShopPage", false)
     local SettingsPage = CreatePage("SettingsPage", false)
 
     local ActiveTab = "FastAttack"
@@ -184,6 +186,7 @@ return function(Context)
         AutoFarm = 346,
         FastAttack = 316,
         AutoStat = 388,
+        Shop = 316,
         Settings = 280,
     }
 
@@ -191,6 +194,7 @@ return function(Context)
         AutoFarm = FarmTabButton,
         FastAttack = FastAttackTabButton,
         AutoStat = AutoStatTabButton,
+        Shop = ShopTabButton,
         Settings = SettingsTabButton,
     }
 
@@ -198,6 +202,7 @@ return function(Context)
         AutoFarm = AutoFarmPage,
         FastAttack = FastAttackPage,
         AutoStat = AutoStatPage,
+        Shop = ShopPage,
         Settings = SettingsPage,
     }
 
@@ -229,6 +234,11 @@ return function(Context)
 
     AutoStatTabButton.MouseButton1Click:Connect(function()
         ActiveTab = "AutoStat"
+        RefreshTabs()
+    end)
+
+    ShopTabButton.MouseButton1Click:Connect(function()
+        ActiveTab = "Shop"
         RefreshTabs()
     end)
 
@@ -307,6 +317,7 @@ return function(Context)
         AutoFarmPage = AutoFarmPage,
         FastAttackPage = FastAttackPage,
         AutoStatPage = AutoStatPage,
+        ShopPage = ShopPage,
         SettingsPage = SettingsPage,
         Colors = Colors,
         Create = Create,
