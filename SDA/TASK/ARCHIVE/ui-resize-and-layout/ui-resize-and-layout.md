@@ -1,6 +1,6 @@
 # UI resize and layout redesign
 
-Status: ACTIVE
+Status: COMPLETED
 
 ## Goal
 Make the shared control window user-resizable, prevent tab contents from drawing outside the window, and replace the horizontal minimized strip with a compact rounded-square restore button.
@@ -30,3 +30,8 @@ Verify resize/drag/minimize behavior in the executor, including long Shop and Au
 - Updated the button to track its own press. While minimized, movement beyond 6 pixels drags the square and clamps it within screen bounds; a release without movement restores the full window. In expanded mode, a normal button press still minimizes the window.
 - Static source review: PASS for drag threshold, minimized-only movement, viewport clamping, click-to-restore, and removal of the old click callback to avoid double toggles.
 - Live Roblox mouse/touch input test: NOT RUN.
+
+
+## Completion — 2026-12-07
+- Resizable and scrollable shared UI implemented; the minimized restore button also supports click-to-restore and drag-to-move.
+- Static source checks passed. Live Roblox executor interaction remains unverified and is recorded as NOT RUN.

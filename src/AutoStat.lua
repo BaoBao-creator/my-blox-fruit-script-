@@ -13,7 +13,7 @@ return function(Context)
     local AddCorner = UI.AddCorner
     local AddStroke = UI.AddStroke
     local Colors = UI.Colors
-    local Page = UI.AutoStatPage
+    local Page = UI.MiscPage
 
     local AutoStatCard = Create("Frame", {
         Position = UDim2.fromOffset(12, 12),

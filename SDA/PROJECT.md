@@ -8,7 +8,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 ## Architecture
 - \`main.lua\` loads modules from \`src/\`, builds one shared context, initializes common services, then starts feature modules.
 - \`src/Config.lua\` initializes shared configuration/runtime state, migrates settings versions 1 and 2 to version 3, persists user settings, advances the generation counter, preserves NPC-freeze restoration data, and manages UI connection cleanup.
-- \`src/UI.lua\` creates the shared resizable window with Farm, Attack, Stats, Shop, and Settings tabs. Each page clips and vertically scrolls its content; the bottom-right grip resizes the window, and minimize becomes a 48×48 rounded BF restore button.
+- \`src/UI.lua\` creates the shared resizable window with Farm, Attack, Misc, Shop, and Settings tabs. Each page clips and vertically scrolls its content; the bottom-right grip resizes the window, and minimize becomes a 48×48 rounded BF restore button.
 - \`src/EnemyUtils.lua\` returns living NPC records, supports exact mob-name filters, and resolves all matching dynamic spawn markers.
 - \`src/QuestData.lua\` resolves quest tiers and quest givers from live \`ReplicatedStorage.Quests\`, \`GuideModule.Data.NPCList\`, and a DialoguesList fallback. It marks explicit boss tiers and uses the count-one single-objective rule as the researched fallback.
 - \`src/Movement.lua\` handles cancellable full-3D travel at the 180-stud/s Auto Farm speed and a persistent rigid AlignPosition hover; Heartbeat continuously reapplies the hover target and damps vertical fall velocity, and mob/spawn travel restores hover synchronously when its tween completes.
@@ -23,7 +23,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 ## Settings persistence
 - \`MyBloxFruitScript_Settings.json\` stores AttackSpeed, AttackRange, FreezeTargets, AutoStatAmount, AutoStatPriority, FarmWeapon, FarmBringDistance, AutoHakiEnabled, and AutoFarmBringEnabled.
-- Settings version 3 reads version 1 and 2 files. A legacy 300-stud default migrates to 200 while other custom distances remain unchanged; Bring defaults ON when no saved preference exists.
+- Settings version 4 reads versions 1, 2, and 3; Walk on Water defaults OFF when no saved preference exists. A legacy 300-stud default migrates to 200 while other custom distances remain unchanged; Bring defaults ON when no saved preference exists.
 - The executor must expose both \`readfile\` and \`writefile\`; without them, features continue with in-memory/default settings.
 - Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring ON/OFF and Auto Haki are saved preferences; both default ON when no preference exists.
 - The user's LOCK preference persists. Auto Farm's LOCK is a temporary override and must not mutate \`Config.FreezeTargets\`.

@@ -181,7 +181,7 @@ return function(Context)
 
     local FarmTabButton = CreateTabButton("Farm", 1)
     local FastAttackTabButton = CreateTabButton("Attack", 2)
-    local AutoStatTabButton = CreateTabButton("Stats", 3)
+    local MiscTabButton = CreateTabButton("Misc", 3)
     local ShopTabButton = CreateTabButton("Shop", 4)
     local SettingsTabButton = CreateTabButton("Settings", 5)
 
@@ -222,7 +222,7 @@ return function(Context)
 
     local AutoFarmPage = CreatePage("AutoFarmPage", false)
     local FastAttackPage = CreatePage("FastAttackPage", true)
-    local AutoStatPage = CreatePage("AutoStatPage", false)
+    local MiscPage = CreatePage("MiscPage", false)
     local ShopPage = CreatePage("ShopPage", false)
     local SettingsPage = CreatePage("SettingsPage", false)
 
@@ -265,7 +265,7 @@ return function(Context)
     local TabButtons = {
         AutoFarm = FarmTabButton,
         FastAttack = FastAttackTabButton,
-        AutoStat = AutoStatTabButton,
+        Misc = MiscTabButton,
         Shop = ShopTabButton,
         Settings = SettingsTabButton,
     }
@@ -273,7 +273,7 @@ return function(Context)
     local Pages = {
         AutoFarm = AutoFarmPage,
         FastAttack = FastAttackPage,
-        AutoStat = AutoStatPage,
+        Misc = MiscPage,
         Shop = ShopPage,
         Settings = SettingsPage,
     }
@@ -379,8 +379,8 @@ return function(Context)
         RefreshTabs()
     end)
 
-    AutoStatTabButton.MouseButton1Click:Connect(function()
-        ActiveTab = "AutoStat"
+    MiscTabButton.MouseButton1Click:Connect(function()
+        ActiveTab = "Misc"
         RefreshTabs()
     end)
 
@@ -555,7 +555,7 @@ return function(Context)
         Main = Main,
         AutoFarmPage = AutoFarmPage,
         FastAttackPage = FastAttackPage,
-        AutoStatPage = AutoStatPage,
+        MiscPage = MiscPage,
         ShopPage = ShopPage,
         SettingsPage = SettingsPage,
         Colors = Colors,

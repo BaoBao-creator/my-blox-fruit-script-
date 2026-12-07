@@ -180,61 +180,7 @@ return function(Context)
         end
     end)
 
-    local HakiCard = Create("Frame", {
-        Position = UDim2.fromOffset(12, 156),
-        Size = UDim2.new(1, -24, 0, 62),
-        BackgroundColor3 = Colors.Panel,
-        BorderSizePixel = 0,
-    }, Page)
-    AddCorner(HakiCard, 6)
 
-    Create("TextLabel", {
-        Position = UDim2.fromOffset(12, 7),
-        Size = UDim2.new(1, -100, 0, 20),
-        BackgroundTransparency = 1,
-        Text = "Auto Armament Haki",
-        TextColor3 = Colors.Text,
-        TextSize = 12,
-        Font = Enum.Font.GothamSemibold,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, HakiCard)
-
-    Create("TextLabel", {
-        Position = UDim2.fromOffset(12, 31),
-        Size = UDim2.new(1, -100, 0, 17),
-        BackgroundTransparency = 1,
-        Text = "Keep Buso active automatically",
-        TextColor3 = Colors.Muted,
-        TextSize = 9,
-        Font = Enum.Font.Gotham,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, HakiCard)
-
-    local HakiToggleButton = Create("TextButton", {
-        Position = UDim2.new(1, -72, 0.5, -14),
-        Size = UDim2.fromOffset(60, 28),
-        BackgroundColor3 = Colors.PanelHover,
-        BorderSizePixel = 0,
-        Text = "ON",
-        TextColor3 = Colors.Text,
-        TextSize = 11,
-        Font = Enum.Font.GothamSemibold,
-        AutoButtonColor = true,
-    }, HakiCard)
-    AddCorner(HakiToggleButton, 5)
-
-    local function RefreshHakiToggle()
-        local Enabled = Config.AutoHakiEnabled == true
-        HakiToggleButton.Text = Enabled and "ON" or "OFF"
-        HakiToggleButton.TextColor3 = Enabled and Colors.Text or Colors.Muted
-        HakiToggleButton.BackgroundColor3 = Enabled
-            and Color3.fromRGB(70, 73, 80)
-            or Colors.PanelHover
-    end
-
-    HakiToggleButton.MouseButton1Click:Connect(function()
-        Config.AutoHakiEnabled = not Config.AutoHakiEnabled
-        RefreshHakiToggle()
 
         if type(SaveSettings) == "function" then
             SaveSettings()

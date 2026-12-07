@@ -16,7 +16,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
-local MODULE_BUILD = "20261207-bring-vector3-fix-2"
+local MODULE_BUILD = "20261207-misc-walk-water-1"
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
@@ -48,6 +48,7 @@ local SettingsFactory = LoadModule("Settings")
 local ShopFactory = LoadModule("Shop")
 local AutoFarmFactory = LoadModule("AutoFarm")
 local AutoHakiFactory = LoadModule("AutoHaki")
+local MiscFactory = LoadModule("Misc")
 
 local Shared = ConfigFactory(Env)
 
@@ -80,9 +81,10 @@ Context.Bring = BringFactory(Context)
 
 FastAttackFactory(Context)
 AutoStatFactory(Context)
+MiscFactory(Context)
 SettingsFactory(Context)
 ShopFactory(Context)
 AutoFarmFactory(Context)
 AutoHakiFactory(Context)
 
-warn("[BF Control] Loaded build 20261207-bring-vector3-fix-2. Auto Farm, Fast Attack, Auto Stat, Shop, Auto Haki, and Settings are ready.")
+warn("[BF Control] Loaded build 20261207-misc-walk-water-1. Auto Farm, Fast Attack, Misc, Shop, and Settings are ready.")

@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 3
+    local SETTINGS_VERSION = 4
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -25,9 +25,9 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 and 2 are migrated in memory; the next save writes version 3.
+        -- Versions 1 through 3 are migrated in memory; the next save writes version 4.
         if not DecodeSuccess or type(Data) ~= "table"
-            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= SETTINGS_VERSION) then
+            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -73,6 +73,9 @@ return function(Env)
         if type(SavedSettings.AutoHakiEnabled) == "boolean" then
             Config.AutoHakiEnabled = SavedSettings.AutoHakiEnabled
         end
+        if type(SavedSettings.WalkOnWaterEnabled) == "boolean" then
+            Config.WalkOnWaterEnabled = SavedSettings.WalkOnWaterEnabled
+        end
     end
 
     local StatOptions = {
@@ -104,6 +107,7 @@ return function(Env)
         Config.AutoFarmBringEnabled = true
     end
     Config.AutoHakiEnabled = Config.AutoHakiEnabled ~= false
+    Config.WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
@@ -212,6 +216,7 @@ return function(Env)
                 FarmWeapon = Config.FarmWeapon,
                 FarmBringDistance = Config.FarmBringDistance,
                 AutoHakiEnabled = Config.AutoHakiEnabled == true,
+                WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true,
                 AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
             }
 

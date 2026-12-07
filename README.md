@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Auto Stat, Shop purchases, and the shared settings UI.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Shop purchases, and the shared UI. Auto Stat, Auto Haki, and Walk on Water are grouped in the Misc tab.
 
 ## Launch
 
@@ -33,18 +33,30 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - **LOCK** is independent of Fast Attack. It locally freezes eligible targets and restores saved movement values when disabled, when targets leave the active set, or when the script reloads.
 - The Auto Farm LOCK override is temporary and does not overwrite the saved LOCK preference.
 
-## 3. Auto Stat
+## 3. Misc
+
+### Auto Stat
 
 - Runs in its own tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit.
 - Choose **None** to skip a priority slot.
 - It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Auto Stat starts OFF.
 
+### Auto Haki
+
+- **Auto Armament Haki** checks the character's `HasBuso` marker and calls `CommF_:InvokeServer("Buso")` only when the marker is absent. It is ON by default and can be toggled in Misc.
+- Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
+
+### Walk on Water
+
+- Creates a local invisible anchored platform when the character enters the Swimming state, then follows the player horizontally while water remains below.
+- The platform is removed when the toggle is turned OFF, the player reaches a definite dry surface, the character respawns, or Auto Farm is enabled. It is intentionally disabled during Auto Farm so it cannot hold the player above underwater Sea 3 locations.
+- This is a client-side movement aid, not server-side damage immunity. Its behavior depends on the executor and the game's terrain/raycast behavior.
+
 ## 4. Settings
 
 - **Farm weapon** selects the tool category Auto Farm equips: Melee, Sword, Gun, or Blox Fruit. The default is Melee.
 - **Bring distance** controls the maximum distance from the selected anchor to same-name mobs that Bring will move. The default is 200 studs.
-- **Auto Armament Haki** checks for the character's `HasBuso` marker and calls `CommF_:InvokeServer("Buso")` only when the marker is absent. It is ON by default and can be disabled here.
-- Farm weapon, Bring Distance, Auto Haki, and the Bring ON/OFF preference are saved automatically. Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
+- Farm weapon, Bring Distance, Auto Haki, Walk on Water, and the Bring ON/OFF preference are saved automatically. Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
 
 ## 5. Shop
 
@@ -62,7 +74,7 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 - Auto Stat batch size and stat priorities.
 - Farm weapon category, Bring Distance, Auto Haki preference, and Bring enabled preference.
 
-Settings version 3 reads version 1 and version 2 files. An old default Bring Distance of 300 is migrated to 200; other custom distances and saved preferences are preserved.
+Settings version 4 reads version 1, 2, and 3 files. An old default Bring Distance of 300 is migrated to 200; other custom distances and saved preferences are preserved.
 
 The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is also a saved preference and defaults ON.
 
@@ -71,17 +83,18 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 `main.lua` loads the active modules from `src/`:
 
 - `Config.lua` — configuration, settings migration, and persistence.
-- `UI.lua` — shared window and Farm, Attack, Stats, Shop, and Settings tabs.
+- `UI.lua` — shared window and Farm, Attack, Misc, Shop, and Settings tabs.
 - `EnemyUtils.lua` — living enemy lookup, name-filtered targets, and dynamic spawn markers.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable travel, stable `AlignPosition` hover, and explicit altitude holding.
 - `Bring.lua` — dense-pack grouping, stable NPC slots, paced movement, and post-move checks.
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
-- `Settings.lua` — farm weapon, Bring Distance, and Auto Haki controls.
+- `Settings.lua` — farm weapon and Bring Distance controls.
+- `Misc.lua` — Auto Haki and Walk on Water controls and the local water platform.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
-- `AutoStat.lua` — stat allocation.
+- `AutoStat.lua` — stat allocation on the Misc page.
 
 Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading.
 
