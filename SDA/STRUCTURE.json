@@ -25,10 +25,9 @@
     "Bring.lua": "Attempts to group same-name NPC models around a chosen anchor using client-side movement.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, tracks QuestUpdate progress, equips the chosen weapon, moves to mobs, and coordinates filtered attack/LOCK/Bring.",
-    "Settings.lua": "Provides persistent Farm weapon category and Bring Distance controls.",
+    "Settings.lua": "Provides persistent Farm weapon, Bring Distance, and Auto Haki controls.",
     "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
-    "AutoHaki": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
-    "Settings": "Provides persistent Farm weapon, Bring Distance, and Auto Haki controls."
+    "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
