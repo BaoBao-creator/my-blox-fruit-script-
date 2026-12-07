@@ -1,8 +1,15 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 1
+    local SETTINGS_VERSION = 2
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
+
+    local ValidFarmWeapons = {
+        Melee = true,
+        Sword = true,
+        Gun = true,
+        ["Blox Fruit"] = true,
+    }
 
     local function ReadSavedSettings()
         if not HasFileStorage then
@@ -18,7 +25,9 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        if not DecodeSuccess or type(Data) ~= "table" or Data.Version ~= SETTINGS_VERSION then
+        -- Version 1 is migrated in memory; the next save writes version 2.
+        if not DecodeSuccess or type(Data) ~= "table"
+            or (Data.Version ~= 1 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -49,6 +58,13 @@ return function(Env)
         if type(SavedSettings.AutoStatPriority) == "table" then
             Config.AutoStatPriority = SavedSettings.AutoStatPriority
         end
+        if type(SavedSettings.FarmWeapon) == "string"
+            and ValidFarmWeapons[SavedSettings.FarmWeapon] then
+            Config.FarmWeapon = SavedSettings.FarmWeapon
+        end
+        if SavedSettings.FarmBringDistance ~= nil then
+            Config.FarmBringDistance = SavedSettings.FarmBringDistance
+        end
     end
 
     local StatOptions = {
@@ -69,13 +85,21 @@ return function(Env)
 
     local DefaultPriority = { "Melee", "Defense", "Sword" }
 
-    -- Attack and Auto Stat are session toggles; LOCK is a saved user preference.
+    -- Feature toggles are session-only; the LOCK preference remains persistent.
     Config.Enabled = false
     Config.FreezeTargets = Config.FreezeTargets == true
     Config.AutoStatEnabled = false
+    Config.AutoFarmEnabled = false
+    Config.AutoFarmBringEnabled = false
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
+    Config.FarmWeapon = ValidFarmWeapons[Config.FarmWeapon] and Config.FarmWeapon or "Melee"
+    Config.FarmBringDistance = math.clamp(
+        math.floor((tonumber(Config.FarmBringDistance) or 300) / 10 + 0.5) * 10,
+        30,
+        1000
+    )
 
     if type(Config.AutoStatPriority) ~= "table" then
         Config.AutoStatPriority = {}
@@ -113,12 +137,15 @@ return function(Env)
     end
 
     State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
-
     State.RegisterHit = nil
     State.HitId = nil
     State.HookInstalled = nil
     State.HookError = nil
     State.LastError = nil
+    State.ManualFastAttackEnabled = false
+    State.AutoFarmAttackEnabled = false
+    State.AutoFarmTargetName = nil
+    State.AutoFarmLockEnabled = false
 
     if type(State.UIConnections) == "table" then
         for _, Connection in ipairs(State.UIConnections) do
@@ -169,6 +196,8 @@ return function(Env)
                     Config.AutoStatPriority[2],
                     Config.AutoStatPriority[3],
                 },
+                FarmWeapon = Config.FarmWeapon,
+                FarmBringDistance = Config.FarmBringDistance,
             }
 
             local EncodeSuccess, Encoded = pcall(function()
