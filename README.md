@@ -10,8 +10,10 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 
 - Fast Attack starts OFF.
 - No manual M1 or HitId capture is required.
-- One attack registration is sent per cycle, followed by one hit request for each living NPC in range.
+- Each attack cycle sends one attack registration and one grouped hit request for up to 10 nearest living NPCs in range.
 - Adjust Attack interval (default 0.12 s) and Attack range (default 60 studs).
+- The separate **LOCK** toggle applies a best-effort local freeze to targeted NPCs by disabling movement/jumping and holding local velocity at zero. Saved movement values are restored when LOCK is disabled, Fast Attack is turned off, or targets leave range/die.
+- NPC freezing is client-side: server-owned NPC simulation may override local changes, so verify the result in a live session.
 - **Auto Stat** is in its own tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit. Choose **None** to skip a priority slot.
 - It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Each request uses `CommF_:InvokeServer("AddPoint", stat, amount)`.
 - Auto Stat starts OFF. When unspent points reach zero, it waits without turning the toggle OFF and resumes when points become available. Request errors are shown in the tab and retried.
@@ -22,7 +24,7 @@ Attack interval, attack range, Auto Stat batch size, and the three stat prioriti
 
 - Settings are stored in the executor file `MyBloxFruitScript_Settings.json`.
 - The executor must support both `readfile` and `writefile` for persistent settings. Without them, the script still runs but settings are not saved between executions.
-- Fast Attack and Auto Stat toggles are deliberately **not** saved; both start OFF every time for safety.
+- Fast Attack, LOCK, and Auto Stat toggles are deliberately **not** saved; all start OFF every time for safety.
 
 Source: [main.lua](main.lua)
 
