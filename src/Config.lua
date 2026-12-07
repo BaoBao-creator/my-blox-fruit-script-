@@ -65,6 +65,9 @@ return function(Env)
         if SavedSettings.FarmBringDistance ~= nil then
             Config.FarmBringDistance = SavedSettings.FarmBringDistance
         end
+        if type(SavedSettings.AutoHakiEnabled) == "boolean" then
+            Config.AutoHakiEnabled = SavedSettings.AutoHakiEnabled
+        end
     end
 
     local StatOptions = {
@@ -91,6 +94,7 @@ return function(Env)
     Config.AutoStatEnabled = false
     Config.AutoFarmEnabled = false
     Config.AutoFarmBringEnabled = false
+    Config.AutoHakiEnabled = Config.AutoHakiEnabled ~= false
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
@@ -198,6 +202,7 @@ return function(Env)
                 },
                 FarmWeapon = Config.FarmWeapon,
                 FarmBringDistance = Config.FarmBringDistance,
+                AutoHakiEnabled = Config.AutoHakiEnabled == true,
             }
 
             local EncodeSuccess, Encoded = pcall(function()
