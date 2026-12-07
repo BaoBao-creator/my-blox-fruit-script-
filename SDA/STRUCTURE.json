@@ -22,7 +22,7 @@
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
     "Movement.lua": "Provides cancellable character movement tweens and a reversible AlignPosition hover hold.",
-    "Bring.lua": "Attempts to group same-name NPC models around a chosen anchor using client-side movement.",
+    "Bring.lua": "Groups same-name NPCs with paced movement steps, spawn grace, post-move progress checks, and per-target retry cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, tracks QuestUpdate progress, equips the chosen weapon, moves to mobs, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides persistent Farm weapon, Bring Distance, and Auto Haki controls.",
