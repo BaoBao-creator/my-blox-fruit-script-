@@ -68,6 +68,9 @@ return function(Env)
         if type(SavedSettings.AutoHakiEnabled) == "boolean" then
             Config.AutoHakiEnabled = SavedSettings.AutoHakiEnabled
         end
+        if type(SavedSettings.AutoFarmBringEnabled) == "boolean" then
+            Config.AutoFarmBringEnabled = SavedSettings.AutoFarmBringEnabled
+        end
     end
 
     local StatOptions = {
@@ -93,14 +96,18 @@ return function(Env)
     Config.FreezeTargets = Config.FreezeTargets == true
     Config.AutoStatEnabled = false
     Config.AutoFarmEnabled = false
-    Config.AutoFarmBringEnabled = false
+    if SavedSettings and type(SavedSettings.AutoFarmBringEnabled) == "boolean" then
+        Config.AutoFarmBringEnabled = SavedSettings.AutoFarmBringEnabled
+    else
+        Config.AutoFarmBringEnabled = true
+    end
     Config.AutoHakiEnabled = Config.AutoHakiEnabled ~= false
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
     Config.FarmWeapon = ValidFarmWeapons[Config.FarmWeapon] and Config.FarmWeapon or "Melee"
     Config.FarmBringDistance = math.clamp(
-        math.floor((tonumber(Config.FarmBringDistance) or 300) / 10 + 0.5) * 10,
+        math.floor((tonumber(Config.FarmBringDistance) or 200) / 10 + 0.5) * 10,
         30,
         1000
     )
@@ -203,6 +210,7 @@ return function(Env)
                 FarmWeapon = Config.FarmWeapon,
                 FarmBringDistance = Config.FarmBringDistance,
                 AutoHakiEnabled = Config.AutoHakiEnabled == true,
+                AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
             }
 
             local EncodeSuccess, Encoded = pcall(function()
