@@ -27,9 +27,9 @@ Implement the new Auto Farm Level feature as a modular runtime system integrated
 - Updated `main.lua`, README, PROJECT.md, and STRUCTURE.json.
 
 ## Verification
-- Loader/module path audit: PASS (all 10 loaded modules exist on the current main branch).
+- Loader/module path audit: PASS (all 11 loaded modules exist on the current main branch).
 - SDA STRUCTURE.json parse and mapped path/type audit: PASS.
-- Static delimiter/block-balance review: PASS across main.lua and all 10 active src Lua files.
+- Static delimiter/block-balance review: PASS across main.lua and all 11 active src Lua files.
 - Integration contract checks: PASS (config v1 migration, saved settings keys, page exports, target-name filtering, farm state API, temporary LOCK, and Bring Distance default).
 - Luau compiler: NOT RUN; a delimiter/block check is not a compiler.
 - Static Auto Haki contract review: PASS (HasBuso guard, Buso command, generation-bound loop, retry delay, saved preference, and Settings control).
@@ -41,4 +41,4 @@ Implement the new Auto Farm Level feature as a modular runtime system integrated
 - This task remains ACTIVE until live gameplay verification is completed and any observed regressions are fixed.
 
 ## Next step
-Run the current loadstring in-game with Auto Farm OFF first, then test a regular non-boss quest, selected weapon equip, Fast Attack/LOCK interaction, and Bring ON at 300 studs. Reduce the radius if NPCs snap back; report exact status text or executor errors for any failure.
+Run the current loadstring in-game and confirm Auto Haki activates when HasBuso is absent, does not issue repeated Buso requests while active, and retries after respawn. Then test Auto Farm OFF first, a regular non-boss quest, selected weapon equip, Fast Attack/LOCK interaction, and Bring ON at 300 studs. Reduce the radius if NPCs snap back; report exact status text or executor errors for any failure.
