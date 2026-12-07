@@ -184,7 +184,11 @@ return function(Context)
     AddCorner(FreezeButton, 5)
 
     local function RefreshToggle()
-        if Config.Enabled then
+        if State.AutoFarmAttackEnabled and not State.ManualFastAttackEnabled then
+            ToggleButton.Text = "AUTO"
+            ToggleButton.TextColor3 = Colors.Text
+            ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
+        elseif Config.Enabled then
             ToggleButton.Text = "ON"
             ToggleButton.TextColor3 = Colors.Text
             ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
