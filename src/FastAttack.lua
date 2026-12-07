@@ -193,12 +193,7 @@ return function(Context)
     end
 
     local function RefreshFreezeToggle()
-        local Available = Config.Enabled == true
-
-        FreezeButton.Active = Available
-        FreezeButton.AutoButtonColor = Available
-
-        if Config.FreezeTargets and Available then
+        if Config.FreezeTargets then
             FreezeButton.Text = "LOCK ON"
             FreezeButton.TextColor3 = Colors.Text
             FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
@@ -213,24 +208,21 @@ return function(Context)
         Config.Enabled = not Config.Enabled
 
         if not Config.Enabled then
-            Config.FreezeTargets = false
             State.TargetCount = 0
-            RestoreAllFrozen()
-            RefreshFreezeToggle()
         end
 
         RefreshToggle()
     end)
 
     FreezeButton.MouseButton1Click:Connect(function()
-        if not Config.Enabled then
-            return
-        end
-
         Config.FreezeTargets = not Config.FreezeTargets
 
         if not Config.FreezeTargets then
             RestoreAllFrozen()
+        end
+
+        if type(SaveSettings) == "function" then
+            SaveSettings()
         end
 
         RefreshFreezeToggle()
@@ -371,13 +363,19 @@ return function(Context)
         )
     end
 
-    local function RunFastAttack()
+    local function RunAttackCycle()
         local Targets = GetTargets()
 
+        -- LOCK is independent: refresh frozen NPCs even when Fast Attack is OFF.
         if Config.FreezeTargets then
             ApplyFreeze(Targets)
         else
             RestoreAllFrozen()
+        end
+
+        if not Config.Enabled then
+            State.TargetCount = 0
+            return
         end
 
         local HitTargets = {}
@@ -402,28 +400,38 @@ return function(Context)
 
     task.spawn(function()
         while State.Generation == Generation do
-            if not Config.Enabled then
+            local AttackEnabled = Config.Enabled == true
+            local FreezeEnabled = Config.FreezeTargets == true
+
+            if not AttackEnabled and not FreezeEnabled then
                 State.TargetCount = 0
                 RestoreAllFrozen()
                 task.wait(0.15)
                 continue
             end
 
-            task.wait(math.max(Config.AttackSpeed, 0.08))
+            -- Fast Attack keeps its configured cadence; LOCK alone refreshes at 0.10 s.
+            local CycleDelay = AttackEnabled and Config.AttackSpeed or 0.10
+            task.wait(math.max(CycleDelay, 0.08))
 
-            if State.Generation ~= Generation or not Config.Enabled then
-                if not Config.Enabled then
-                    RestoreAllFrozen()
-                end
+            if State.Generation ~= Generation then
+                break
+            end
+
+            if not Config.Enabled and not Config.FreezeTargets then
+                State.TargetCount = 0
+                RestoreAllFrozen()
                 continue
             end
 
-            local Success, ErrorMessage = pcall(RunFastAttack)
+            local Success, ErrorMessage = pcall(RunAttackCycle)
             if Success then
                 State.LastError = nil
             else
                 State.LastError = tostring(ErrorMessage)
             end
         end
+
+        RestoreAllFrozen()
     end)
 end
