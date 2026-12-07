@@ -420,32 +420,41 @@ return function(Context)
 
         local Radius = math.clamp(tonumber(Config.FarmBringDistance) or 300, 30, 1000)
         local RadiusSquared = Radius * Radius
+        local Records = {}
+
+        -- Resolve each NPC root/position once instead of repeating instance lookups in O(n²).
+        for _, Model in ipairs(Candidates) do
+            local Root = EnemyUtils.GetRoot(Model)
+            if Root then
+                Records[#Records + 1] = {
+                    Model = Model,
+                    Position = Root.Position,
+                }
+            end
+        end
+
         local BestModel
         local BestScore = -math.huge
 
-        for _, Candidate in ipairs(Candidates) do
-            local CandidateRoot = EnemyUtils.GetRoot(Candidate)
-            if CandidateRoot then
-                local NearbyCount = 0
+        for _, Candidate in ipairs(Records) do
+            local NearbyCount = 0
 
-                for _, Other in ipairs(Candidates) do
-                    local OtherRoot = EnemyUtils.GetRoot(Other)
-                    if OtherRoot then
-                        local Offset = OtherRoot.Position - CandidateRoot.Position
-                        if Offset:Dot(Offset) <= RadiusSquared then
-                            NearbyCount = NearbyCount + 1
-                        end
+            for _, Other in ipairs(Records) do
+                local Offset = Other.Position - Candidate.Position
+                if Offset:Dot(Offset) <= RadiusSquared then
+                    NearbyCount = NearbyCount + 1
+                    if NearbyCount >= 10 then
+                        break
                     end
                 end
+            end
 
-                local Distance = Origin and (CandidateRoot.Position - Origin).Magnitude or 0
-                local GroupSize = math.min(NearbyCount, 10)
-                local Score = (GroupSize * GroupSize) / (Distance + 100)
+            local Distance = Origin and (Candidate.Position - Origin).Magnitude or 0
+            local Score = (NearbyCount * NearbyCount) / (Distance + 100)
 
-                if not BestModel or Score > BestScore then
-                    BestModel = Candidate
-                    BestScore = Score
-                end
+            if not BestModel or Score > BestScore then
+                BestModel = Candidate.Model
+                BestScore = Score
             end
         end
 
@@ -647,7 +656,7 @@ return function(Context)
                     Movement.HoldPosition(SpawnTarget)
                 end
             else
-                ActiveHoverY = ActiveHoverY or Root.Position.Y
+                ActiveHoverY = ActiveHoverY or (Root.Position.Y + 22)
                 Movement.HoldAltitude(ActiveHoverY)
                 SetStatus("WAITING FOR MOB SPAWN")
             end
