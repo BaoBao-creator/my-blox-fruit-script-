@@ -19,9 +19,10 @@ return function(Context)
     local EnemyUtils = Context.EnemyUtils
     local Bring = Context.Bring
     local QuestData = Context.QuestData
+    local SaveSettings = Context.SaveSettings
+    local FARM_MOVE_SPEED = 180
 
     Config.AutoFarmEnabled = false
-    Config.AutoFarmBringEnabled = false
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
     State.AutoFarmLockEnabled = false
@@ -252,6 +253,10 @@ return function(Context)
     BringToggleButton.MouseButton1Click:Connect(function()
         Config.AutoFarmBringEnabled = not Config.AutoFarmBringEnabled
         RefreshBringToggle()
+
+        if type(SaveSettings) == "function" then
+            SaveSettings()
+        end
     end)
 
     RefreshFarmToggle()
@@ -374,7 +379,7 @@ return function(Context)
 
         if (Root.Position - Destination.Position).Magnitude > 12 then
             SetStatus("MOVING TO QUEST GIVER")
-            local Moved = Movement.MoveTo(Destination, 225)
+            local Moved = Movement.MoveTo(Destination, FARM_MOVE_SPEED)
             if not Moved and Config.AutoFarmEnabled then
                 SetStatus("QUEST GIVER MOVEMENT FAILED", true)
                 return false
@@ -639,7 +644,18 @@ return function(Context)
             or AnchorHumanoid.Health <= 0
             or not AnchorRoot
             or ActiveAnchor.Name ~= Target.Mob then
+            local PreviousAnchor = ActiveAnchor
             ActiveAnchor = FindBestAnchor(Target.Mob, Root.Position)
+
+            if ActiveAnchor and ActiveAnchor ~= PreviousAnchor then
+                local NewAnchorRoot = EnemyUtils.GetRoot(ActiveAnchor)
+                if NewAnchorRoot then
+                    local SafeHoverY = NewAnchorRoot.Position.Y + 22
+                    ActiveHoverY = ActiveHoverY
+                        and math.max(ActiveHoverY, SafeHoverY)
+                        or SafeHoverY
+                end
+            end
         end
 
         local Mob = ActiveAnchor
@@ -666,7 +682,7 @@ return function(Context)
 
                 if HorizontalOffset.Magnitude > 14 then
                     SetStatus("MOVING TO MOB SPAWN")
-                    Movement.MoveTo(SpawnTarget, 225)
+                    Movement.MoveTo(SpawnTarget, FARM_MOVE_SPEED, true)
                 else
                     SetStatus("WAITING FOR MOB SPAWN")
                     Movement.HoldPosition(SpawnTarget)
@@ -697,7 +713,7 @@ return function(Context)
         if HorizontalOffset.Magnitude > 14 then
             SetFarmAttack(false)
             SetStatus("MOVING ABOVE " .. string.upper(Target.Mob))
-            Movement.MoveTo(HoverCFrame, 225)
+            Movement.MoveTo(HoverCFrame, FARM_MOVE_SPEED, true)
             return
         end
 
@@ -715,7 +731,7 @@ return function(Context)
             Bring.Bring(
                 Target.Mob,
                 Mob,
-                Config.FarmBringDistance or 300,
+                Config.FarmBringDistance or 200,
                 9
             )
         end
