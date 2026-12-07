@@ -45,7 +45,7 @@ The initial conservative patch treated 300 studs as an acquisition radius and mo
 - Loader/module path audit: PASS (all 11 loaded modules existed before this Bring-only change; loader was not modified).
 - SDA STRUCTURE.json parse and mapped path/type audit: PASS before this change; STRUCTURE description updated with this change.
 - Static delimiter/block-balance review: PASS (Bring.lua, Movement.lua, AutoFarm.lua, and FastAttack.lua; lexical balance only, not a Luau compile).
-- Static behavior invariants: PASS (10-target grouping cap, stable slots, four-model batch cap, 55-stud step cap, cluster-score cache, persistent hover during no-mob wait and quest completion, and horizontal-only repositioning).
+- Static behavior invariants: PASS (10-target grouping cap, stable slots, four-model batch cap, 55-stud step cap, cached cluster scoring, persistent hover during no-mob wait, progress completion and `QuestUpdate` completion while Auto Farm is enabled, and horizontal-only repositioning).
 - SDA STRUCTURE.json parse: PASS.
 - Luau compiler: NOT RUN; no compiler result is available.
 - Live Roblox executor/game test: NOT RUN. NPC grouping, server-side NPC movement acceptance/reward registration, and whether hover remains stable under combat physics still require in-game testing.
