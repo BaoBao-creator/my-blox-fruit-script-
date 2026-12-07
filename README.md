@@ -12,7 +12,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - No manual M1 or HitId capture is required.
 - Each attack cycle sends one attack registration and one grouped hit request for up to 10 nearest living NPCs in range.
 - Adjust Attack interval (default 0.12 s) and Attack range (default 60 studs).
-- The separate **LOCK** toggle applies a best-effort local freeze to targeted NPCs by disabling movement/jumping and holding local velocity at zero. Saved movement values are restored when LOCK is disabled, Fast Attack is turned off, or targets leave range/die.
+- The separate **LOCK** toggle applies a best-effort local freeze to targeted NPCs by disabling movement/jumping and holding local velocity at zero. LOCK works even when Fast Attack is OFF and remains enabled when Fast Attack is toggled.
+- Saved movement values are restored when LOCK is disabled, targets leave range/die, or the script is reloaded.
 - NPC freezing is client-side: server-owned NPC simulation may override local changes, so verify the result in a live session.
 - **Auto Stat** is in its own tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit. Choose **None** to skip a priority slot.
 - It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Each request uses `CommF_:InvokeServer("AddPoint", stat, amount)`.
@@ -20,11 +21,11 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 
 ### Saved settings
 
-Attack interval, attack range, Auto Stat batch size, and the three stat priorities are saved automatically after changes. They are restored the next time the main script runs.
+Attack interval, attack range, the LOCK preference, Auto Stat batch size, and the three stat priorities are saved automatically after changes. They are restored the next time the main script runs.
 
 - Settings are stored in the executor file `MyBloxFruitScript_Settings.json`.
 - The executor must support both `readfile` and `writefile` for persistent settings. Without them, the script still runs but settings are not saved between executions.
-- Fast Attack, LOCK, and Auto Stat toggles are deliberately **not** saved; all start OFF every time for safety.
+- Fast Attack and Auto Stat are session toggles and start OFF on each execution. LOCK is a saved preference and restores its previous ON/OFF state.
 
 Source: [main.lua](main.lua)
 
