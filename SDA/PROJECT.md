@@ -30,7 +30,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 ## Auto Farm behavior and constraints
 - Quest selection uses runtime game modules rather than a hardcoded level/coordinate table.
 - Boss quests are skipped. Explicit tier flags take precedence; the count-one single-objective rule is a fallback based on the inspected public quest data and must be rechecked if game data changes.
-- Bring Distance defaults to 300 studs. This is a configurable initial same-name grouping radius selected by the user, not a confirmed server-side NPC leash threshold.
+- Bring Distance defaults to 300 studs. It is the maximum distance from the selected anchor to same-name mobs that Bring will move; it is not a confirmed server-side NPC leash threshold.
 - The Bring implementation is client-side best effort. Server-owned NPC physics or server validation may override local model movement.
 - Movement uses a direct linear TweenService CFrame tween and AlignPosition hover. Smoothness, collision behavior, and replication require live testing.
 - QuestUpdate event data is received from the first event argument; the controller metadata argument is also captured for completion context.
