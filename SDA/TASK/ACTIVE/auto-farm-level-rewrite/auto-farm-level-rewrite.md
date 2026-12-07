@@ -46,15 +46,23 @@ The initial conservative patch treated 300 studs as an acquisition radius and mo
 - Bring ON/OFF is saved in `AutoFarmBringEnabled`; the default is ON when no saved preference exists. The toggle now calls `SaveSettings()`.
 - Bring Distance and Auto Haki were already being read from and written to the settings file; their existing persistence paths are retained and verified.
 
+## NPC disappearance / KillAura audit — 2026-12-07
+- Root-cause hypothesis: the previous Bring slots used the anchor's fixed Y for every NPC and then applied a 3D PivotTo delta. On slopes, cliffs, stacked terrain, island edges, or water, that could place an NPC at an unsupported or unsafe position. This is plausible from the source code, but has not yet been reproduced in a live game.
+- Added ground-aware slot placement: raycast each candidate slot, reject water and missing ground, and reject floors more than 12 studs above/below the anchor floor. Compute root clearance from the model bounding box where possible. Limit each movement step to 55 studs horizontally and 8 studs vertically; unsafe slots are skipped rather than forced.
+- Audited public KillAura implementations. One public script variant uses a tag-triggered handler that locally writes `Humanoid.Health = 0`, enlarges the root hitbox, disables collision, and forces SimulationRadius. Roblox documents `Humanoid.Health` as Not Replicated, so this can create a local visual death without proving a server-credited kill. A separate legacy variant simply teleports the player to each enemy and performs M1 clicks. These are different mechanisms; neither proves that this project's Bring caused the current disappearance.
+- Checked the active project code: `FastAttack.lua` sends `RE/RegisterAttack` and `RE/RegisterHit`; active `Bring.lua`, `AutoFarm.lua`, and `EnemyUtils.lua` do not assign enemy `Humanoid.Health = 0`. The active Farm/Bring/FastAttack files also do not use a hidden SimulationRadius override.
+- Diagnostic implication: temporarily disable any unrelated hub/KillAura while testing this loader. Otherwise a client-side fake-death routine could be confused with a Bring failure.
+
 ## Verification
 - Loader/module path audit: PASS (all 11 loaded modules existed before this Bring-only change; loader was not modified).
 - SDA STRUCTURE.json parse and mapped path/type audit: PASS before this change; STRUCTURE description updated with this change.
 - Static delimiter/block-balance review: PASS (Bring.lua, Movement.lua, AutoFarm.lua, and FastAttack.lua; lexical balance only, not a Luau compile).
-- Static behavior invariants: PASS (10-target grouping cap, stable slots, four-model batch cap, 55-stud step cap, cached cluster scoring, hover preservation across tween completion and quest completion, anchor altitude safeguards, 180-stud/s Auto Farm travel, and persistent Bring preference fields).
+- Static behavior invariants: PASS (ground raycast, water/no-ground/cross-floor rejection, 12-stud floor tolerance, 55-stud horizontal and 8-stud vertical caps, 10-target pack, post-move verification, and no local health-zero or SimulationRadius logic in active Farm/Bring/FastAttack).
+- Static lexical delimiter/block checks: PASS for Bring.lua, AutoFarm.lua, FastAttack.lua, EnemyUtils.lua, and Config.lua; this is not a Luau compile.
 - SDA STRUCTURE.json parse: PASS.
 - Settings persistence contract: PASS by static inspection (Bring Distance and Auto Haki are read/written; Bring ON/OFF is now read/written; v1/v2 migration to v3 accepts old files and converts legacy 300 default to 200).
 - Luau compiler: NOT RUN; no compiler result is available.
-- Live Roblox executor/game test: NOT RUN. NPC grouping, server-side NPC movement acceptance/reward registration, and whether hover remains stable under combat physics still require in-game testing.
+- Live Roblox executor/game test: NOT RUN. It remains unverified whether ground-aware positioning prevents the reported NPC disappearance or whether the server accepts each client-side Bring move.
 
 ## Current state
 - The quest-driven Auto Farm implementation remains active on `main`.
@@ -62,4 +70,4 @@ The initial conservative patch treated 300 studs as an acquisition radius and mo
 - This task remains ACTIVE until live gameplay verification is completed and any observed regressions are fixed.
 
 ## Next step
-Test the new build in-game: confirm Bring starts ON after reload and remembers OFF after toggling, Bring Distance displays 200 on a fresh/legacy-default config, and custom non-300 distances remain saved. Check that mob/spawn travel does not cause a brief drop at tween completion, then verify the 20% slower travel and stable hover during combat, target changes, quest completion, and respawn waits.
+Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, flat island area, then test near a slope/shore. Check whether NPCs remain in workspace and whether XP/Beli is credited. Unsafe water/no-ground/cross-floor slots should be skipped; do not interpret a skipped NPC as a kill. If the issue persists, capture whether the model leaves workspace, its Humanoid health, and whether reward/progress changes.
