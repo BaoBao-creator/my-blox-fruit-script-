@@ -34,6 +34,13 @@ return function(Context)
                 ArrivalTolerance = 500,
             },
             {
+                Name = "Skylands -> Upper Skylands",
+                -- The server only accepts this shortcut after the Sky cloud barrier is cleared.
+                Remote = Vector3.new(-6023.57666015625, 5469.7197265625, 2203.308349609375),
+                Arrival = Vector3.new(-6023.583, 5469.574, 2203.316),
+                ArrivalTolerance = 500,
+            },
+            {
                 Name = "Underwater City",
                 Remote = Vector3.new(61163.8515625, 11.6800079, 1819.7840576),
                 Arrival = Vector3.new(61163.883, 5.372, 1819.778),
