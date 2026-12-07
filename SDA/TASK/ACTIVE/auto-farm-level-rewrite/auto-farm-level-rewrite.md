@@ -88,3 +88,10 @@ Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, 
 - Updated `AutoFarm.lua` to normalize spatial values at quest-giver and spawn-marker boundaries, accepting `Vector3`, `CFrame`, `BasePart`, `Attachment`, and `Model` values before accessing coordinates. Hover target calculations now stay in `Vector3` form.
 - Changed farm-step error recovery to disable attack and reassert the current hover instead of releasing it. Error reporting now includes a traceback when the runtime exposes `debug.traceback`, to identify any remaining invalid access.
 - Verification: source-level checks only; live executor reproduction and Luau compiler remain NOT RUN.
+
+
+## Bring traceback root cause — 2026-12-07
+- New runtime traceback pinpointed `Bring()`: `Position is not a valid member of Vector3`.
+- Confirmed exact type mismatch: `GetGroundAt()` returns `RaycastResult.Position`, which is already a `Vector3`; the caller incorrectly read `AnchorGround.Position.Y`. Replaced it with `AnchorGround.Y`.
+- This error occurred during optional Bring processing after the player had reached the mob. The previous Auto Farm error recovery now preserves hover, so this exception should no longer release the player's hover while Bring fails.
+- Static source verification: PASS for the corrected access and no remaining `AnchorGround.Position` usage. Live executor reproduction and Luau compilation: NOT RUN.
