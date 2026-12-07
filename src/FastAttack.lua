@@ -106,11 +106,12 @@ return function(Context)
 
                 Force = Instance.new("BodyVelocity")
                 Force.Name = FREEZE_FORCE_NAME
-                Force.MaxForce = Vector3.new(100000, 100000, 100000)
-                Force.P = 1000
-                Force.Velocity = Vector3.zero
                 Force.Parent = RootPart
             end
+
+            Force.MaxForce = Vector3.new(100000, 100000, 100000)
+            Force.P = 1000
+            Force.Velocity = Vector3.zero
         end)
     end
 
