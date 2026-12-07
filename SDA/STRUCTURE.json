@@ -10,15 +10,16 @@
       "src/Movement.lua": "CORE",
       "src/EnemyUtils.lua": "CORE",
       "archive": "LOW_PRIORITY",
-      "SDA/TASK/ARCHIVE": "LOW_PRIORITY"
+      "SDA/TASK/ARCHIVE": "LOW_PRIORITY",
+      "src/Shop.lua": "CORE"
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Settings, and supporting services.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Settings, and supporting services.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads and validates settings v1-v3, migrates the old 300-stud Bring default to 200, persists Bring ON/OFF, Bring Distance, Auto Haki, and other preferences.",
-    "UI.lua": "Builds the shared control window with Farm, Attack, Stats, and Settings tabs.",
+    "UI.lua": "Builds the shared control window with Farm, Attack, Stats, Shop, and Settings tabs.",
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
     "Movement.lua": "Provides cancellable full-3D travel at the 180-stud/s Auto Farm speed and reapplies persistent AlignPosition hover immediately after mob/spawn tweens.",
@@ -27,15 +28,16 @@
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides persistent Farm weapon, 200-stud default Bring Distance, and Auto Haki controls.",
     "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
-    "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso."
+    "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
+    "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
     "STRUCTURE.json": "Selective repository map and importance metadata.",
     "TASK": {
-      "ACTIVE": {
-        "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active Auto Farm implementation task, decisions, progress, and verification handoff."
+      "ARCHIVE": {
+        "auto-farm-level-rewrite-paused-2026-12-07": {
+          "auto-farm-level-rewrite.md": "Paused Auto Farm implementation task with live-game verification still pending."
         }
       }
     }
