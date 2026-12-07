@@ -1,4 +1,4 @@
--- Blox Fruits | Character Movement and Hover
+-- Blox Fruits | Character Movement and Stable Hover
 
 return function(Context)
     local TweenService = Context.TweenService
@@ -34,7 +34,7 @@ return function(Context)
         HoverAlignPosition = nil
     end
 
-    local function Stop()
+    local function CancelTween()
         MovementToken = MovementToken + 1
 
         if ActiveTween then
@@ -44,7 +44,37 @@ return function(Context)
         end
 
         ActiveTween = nil
+    end
+
+    local function Stop()
+        CancelTween()
         ReleaseHover()
+    end
+
+    local function EnsureHover(Root, Position)
+        if HoverRoot ~= Root or not HoverAlignPosition or not HoverAttachment then
+            ReleaseHover()
+
+            HoverAttachment = Instance.new("Attachment")
+            HoverAttachment.Name = "BFAutoFarmHoverAttachment"
+            HoverAttachment.Parent = Root
+
+            HoverAlignPosition = Instance.new("AlignPosition")
+            HoverAlignPosition.Name = "BFAutoFarmHover"
+            HoverAlignPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
+            HoverAlignPosition.Attachment0 = HoverAttachment
+            HoverAlignPosition.ApplyAtCenterOfMass = true
+            HoverAlignPosition.MaxForce = 10000000
+            HoverAlignPosition.MaxVelocity = 110
+            HoverAlignPosition.Responsiveness = 55
+            HoverAlignPosition.RigidityEnabled = false
+            HoverAlignPosition.Position = Position
+            HoverAlignPosition.Parent = Root
+
+            HoverRoot = Root
+        else
+            HoverAlignPosition.Position = Position
+        end
     end
 
     local function HoldPosition(Target)
@@ -60,32 +90,24 @@ return function(Context)
             return false
         end
 
-        if HoverRoot ~= Root or not HoverAlignPosition or not HoverAttachment then
-            ReleaseHover()
+        EnsureHover(Root, Position)
 
-            HoverAttachment = Instance.new("Attachment")
-            HoverAttachment.Name = "BFAutoFarmHoverAttachment"
-            HoverAttachment.Parent = Root
-
-            HoverAlignPosition = Instance.new("AlignPosition")
-            HoverAlignPosition.Name = "BFAutoFarmHover"
-            HoverAlignPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
-            HoverAlignPosition.Attachment0 = HoverAttachment
-            HoverAlignPosition.ApplyAtCenterOfMass = true
-            HoverAlignPosition.MaxForce = 1000000
-            HoverAlignPosition.MaxVelocity = 150
-            HoverAlignPosition.Responsiveness = 35
-            HoverAlignPosition.RigidityEnabled = false
-            HoverAlignPosition.Position = Position
-            HoverAlignPosition.Parent = Root
-
-            HoverRoot = Root
-            Root.AssemblyLinearVelocity = Vector3.zero
-        else
-            HoverAlignPosition.Position = Position
+        -- Remove accumulated vertical fall speed while keeping horizontal movement.
+        local Velocity = Root.AssemblyLinearVelocity
+        if math.abs(Velocity.Y) > 0.5 then
+            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
         end
 
         return true
+    end
+
+    local function HoldAltitude(Height)
+        local Root = GetRoot()
+        if not Root or type(Height) ~= "number" then
+            return false
+        end
+
+        return HoldPosition(Vector3.new(Root.Position.X, Height, Root.Position.Z))
     end
 
     local function IsMoving()
@@ -110,13 +132,17 @@ return function(Context)
             return false, "Character unavailable"
         end
 
-        Stop()
-        local Token = MovementToken
+        CancelTween()
+
         local Distance = (Root.Position - Target.Position).Magnitude
         if Distance <= 4 then
             return true
         end
 
+        -- The tween controls the full 3D route; resume hover as soon as it finishes.
+        ReleaseHover()
+
+        local Token = MovementToken
         local MoveSpeed = math.clamp(tonumber(Speed) or 225, 40, 350)
         local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
         local Tween = TweenService:Create(
@@ -173,6 +199,7 @@ return function(Context)
         MoveTo = MoveTo,
         Stop = Stop,
         HoldPosition = HoldPosition,
+        HoldAltitude = HoldAltitude,
         ReleaseHover = ReleaseHover,
         GetRoot = GetRoot,
         IsMoving = IsMoving,
