@@ -57,7 +57,7 @@ The initial conservative patch treated 300 studs as an acquisition radius and mo
 - Loader/module path audit: PASS (all 11 loaded modules existed before this Bring-only change; loader was not modified).
 - SDA STRUCTURE.json parse and mapped path/type audit: PASS before this change; STRUCTURE description updated with this change.
 - Static delimiter/block-balance review: PASS (Bring.lua, Movement.lua, AutoFarm.lua, and FastAttack.lua; lexical balance only, not a Luau compile).
-- Static behavior invariants: PASS (ground raycast, water/no-ground/cross-floor rejection, 12-stud floor tolerance, 55-stud horizontal and 8-stud vertical caps, 10-target pack, post-move verification, and no local health-zero or SimulationRadius logic in active Farm/Bring/FastAttack).
+- Static behavior invariants: PASS (source/destination ground raycasts, water/no-ground/below-surface/cross-floor rejection, 12-stud floor tolerance, 55-stud horizontal and 8-stud vertical caps, 10-target pack, post-move verification, and no local health-zero or SimulationRadius logic in active Farm/Bring/FastAttack).
 - Static lexical delimiter/block checks: PASS for Bring.lua, AutoFarm.lua, FastAttack.lua, EnemyUtils.lua, and Config.lua; this is not a Luau compile.
 - SDA STRUCTURE.json parse: PASS.
 - Settings persistence contract: PASS by static inspection (Bring Distance and Auto Haki are read/written; Bring ON/OFF is now read/written; v1/v2 migration to v3 accepts old files and converts legacy 300 default to 200).
