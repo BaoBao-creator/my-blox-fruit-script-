@@ -120,6 +120,14 @@ return function(Context)
     end
 
     local function GetSafeDestination(AnchorPosition, AnchorGroundY, Offset, Model, Root, Humanoid)
+        -- Validate the NPC's current floor as well as its destination floor.
+        local SourceGround = GetGroundAt(Root.Position, Root.Position.Y)
+        if not SourceGround
+            or Root.Position.Y < SourceGround.Y + 0.5
+            or math.abs(SourceGround.Y - AnchorGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
+            return nil
+        end
+
         local SlotXZ = AnchorPosition + Vector3.new(Offset.X, 0, Offset.Z)
         local Ground = GetGroundAt(SlotXZ, AnchorPosition.Y)
 
@@ -127,7 +135,7 @@ return function(Context)
             return nil
         end
 
-        -- Do not pull an NPC onto a different floor, cliff level, or water surface.
+        -- Do not pull an NPC across floors, cliffs, or a water surface.
         if math.abs(Ground.Y - AnchorGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
             return nil
         end
