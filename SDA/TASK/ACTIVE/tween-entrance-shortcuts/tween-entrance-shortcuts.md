@@ -1,31 +1,31 @@
-# Sea-aware requestEntrance tween shortcuts
+# Sea-aware shortest entrance route selection
 
 Status: ACTIVE
 
 ## Goal
-Shorten long Auto Farm travel by using a known Blox Fruits entrance RemoteFunction for the matching destination region and current Sea, then Tween only the remaining distance.
+Choose the shortest movement option for each MoveTo destination by comparing direct Tween with every configured requestEntrance arrival point in the current Sea.
 
 ## Decisions
-- Integrate route selection into the shared `Movement.MoveTo` path so quest-giver, spawn, and target movement use the same logic.
-- Classify the current Sea from recognized `game.PlaceId` values. Unknown places never receive entrance requests.
-- Sea 1 user-verified routes: Underwater City and Whirlpool, with measured post-call root positions from the user's Remote Inspector output.
-- Sea 1 community-referenced candidates: Skylands 2 and Skylands 3.
-- Sea 2 community-referenced candidate: Cursed Ship.
-- Sea 3 community-referenced candidates: Castle on the Sea, Hydra Island, and Mansion.
-- Do not reuse a route's coordinates in another Sea. Public scripts provide evidence that these are separate Sea-specific entrances, not proof that current servers still accept every route.
-- A shortcut is eligible only when the target is near its intended region and the player is at least 5,000 studs away. The Whirlpool route is a special exit used only from the Underwater City region toward the mainland.
-- After every call, verify both proximity to the expected landing and meaningful displacement. Sea 1 uses measured arrival locations; other routes use their request coordinate provisionally. If the check fails, continue with direct Tween from the current root.
-- Preserve movement cancellation/generation checks, existing hover behavior, and a global entrance cooldown.
+- Use the existing `Movement.MoveTo` integration so quest-giver, spawn, and target movement share the route selector.
+- Classify the current Sea through recognized `game.PlaceId` values used by Blox Fruits scripts. Unknown places never issue entrance calls.
+- For direct movement, calculate `distance(currentPosition, target)`.
+- For each entrance, calculate `distance(expectedArrivalPosition, target)`; choose the smallest option across direct Tween and all entrances. Since requestEntrance relocates the character, do not add a physical distance-to-portal term.
+- Do not apply a minimum player distance, minimum target distance, or target-region radius cutoff. A route is chosen strictly by shortest remaining Euclidean distance.
+- Use separate `Remote` and `Arrival` values. Underwater City and Whirlpool have user-measured arrival values; other routes use provisional public-script coordinates until verified in game.
+- Current candidate list: Sea 1 Whirlpool, Sky 1, Sky 2, Underwater City; Sea 2 Dock, Cafe, Ice Castle approach, Cursed Ship; Sea 3 Mansion, Castle on the Sea, Hydra Island.
+- After a selected remote, wait for the character root to reach its expected landing. If validation fails or the remote errors, use direct Tween from the current root.
+- Preserve cancellation/generation checks and existing hover behavior.
 
 ## Implemented
-- Added recognized Sea PlaceId mapping and individual route tables for Sea 1, Sea 2, and Sea 3.
-- Added target-region matching, per-route expected-arrival validation, Whirlpool exit routing, and direct-Tween fallback.
-- Bumped the module build identifier and updated README, PROJECT, and STRUCTURE.
+- Replaced route-radius and minimum-source-distance filtering with a shortest-distance selector over direct Tween and every entrance for the active Sea.
+- Added all candidate routes from the researched public route table and retained measured user arrivals for Underwater City and Whirlpool.
+- Included every entrance in the same selection process, including Whirlpool; removed the special source-position threshold.
+- Updated build identifier, README, PROJECT, and STRUCTURE.
 
 ## Verification
-- Static source/integration checks: PASS (Sea gates, route definitions, one RemoteFunction call site, target-region selection, landing/displacement validation, fallback, cancellation checks, build identifier, and one ACTIVE SDA task).
+- Static source/integration checks: pending.
 - Luau compiler: NOT RUN.
 - Live Roblox executor/game test: NOT RUN.
 
 ## Next step
-Test each route from a different far-away region in the corresponding Sea. Confirm the character reaches the expected destination before the remaining Tween, verify a rejected/ineffective route falls back without hanging, and ensure no route from another Sea is ever called.
+Verify shortest-route selection with targets near several entrance locations and with a direct route shorter than all candidates. Live-test each candidate to refine provisional arrival positions and remove endpoints that are rejected by the current server.

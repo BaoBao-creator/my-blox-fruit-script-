@@ -21,75 +21,83 @@ return function(Context)
     }
     local SeaId = SeaByPlaceId[game.PlaceId]
 
-    -- User-verified Sea 1 routes use measured arrival positions.
-    -- Other entries are community-referenced candidates and are accepted only
-    -- when the character visibly arrives near the expected region.
+    -- Entrance argument and expected landing are separate so measured arrivals
+    -- can replace provisional community coordinates without changing route selection.
+    -- Underwater City and Whirlpool landings are measured from the user's logger.
     local EntranceRoutes = {
         [1] = {
             {
+                Name = "Whirlpool",
+                Remote = Vector3.new(3864.6879882812, 6.7369995117188, -1926.2139892578),
+                Arrival = Vector3.new(3864.688, 8.319, -1926.212),
+                ArrivalTolerance = 500,
+            },
+            {
+                Name = "Sky 1",
+                Remote = Vector3.new(-4700.8232421875, 874.39099121094, -1700.5570068359),
+                Arrival = Vector3.new(-4700.8232421875, 874.39099121094, -1700.5570068359),
+                ArrivalTolerance = 1800,
+            },
+            {
+                Name = "Sky 2",
+                Remote = Vector3.new(-7894.6181640625, 5547.1420898438, -380.29098510742),
+                Arrival = Vector3.new(-7894.6181640625, 5547.1420898438, -380.29098510742),
+                ArrivalTolerance = 1800,
+            },
+            {
                 Name = "Underwater City",
                 Remote = Vector3.new(61163.8515625, 11.6800079, 1819.7840576),
-                Expected = Vector3.new(61163.883, 5.372, 1819.778),
-                TargetRadius = 2600,
-                ArrivalRadius = 500,
-            },
-            {
-                Name = "Skylands 2",
-                Remote = Vector3.new(-4607.82275, 872.54248, -1667.55688),
-                Expected = Vector3.new(-4607.82275, 872.54248, -1667.55688),
-                TargetRadius = 2400,
-                ArrivalRadius = 1800,
-            },
-            {
-                Name = "Skylands 3",
-                Remote = Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047),
-                Expected = Vector3.new(-7894.6176757813, 5547.1416015625, -380.29119873047),
-                TargetRadius = 2400,
-                ArrivalRadius = 1800,
+                Arrival = Vector3.new(61163.883, 5.372, 1819.778),
+                ArrivalTolerance = 500,
             },
         },
         [2] = {
             {
+                Name = "Dock",
+                Remote = Vector3.new(2284.9091796875, 15.537796020508, 905.46417236328),
+                Arrival = Vector3.new(2284.9091796875, 15.537796020508, 905.46417236328),
+                ArrivalTolerance = 1800,
+            },
+            {
+                Name = "Cafe",
+                Remote = Vector3.new(-286.98596191406, 306.13739013672, 597.89910888672),
+                Arrival = Vector3.new(-286.98596191406, 306.13739013672, 597.89910888672),
+                ArrivalTolerance = 1800,
+            },
+            {
+                Name = "Ice Castle approach",
+                Remote = Vector3.new(-6508.5581054688, 89.035003662109, -132.83999633789),
+                Arrival = Vector3.new(-6508.5581054688, 89.035003662109, -132.83999633789),
+                ArrivalTolerance = 1800,
+            },
+            {
                 Name = "Cursed Ship",
-                Remote = Vector3.new(923.40197753906, 125.05712890625, 32885.875),
-                Expected = Vector3.new(923.40197753906, 125.05712890625, 32885.875),
-                TargetRadius = 3000,
-                ArrivalRadius = 1800,
+                Remote = Vector3.new(923.21301269531, 126.9759979248, 32852.83203125),
+                Arrival = Vector3.new(923.21301269531, 126.9759979248, 32852.83203125),
+                ArrivalTolerance = 1800,
             },
         },
         [3] = {
             {
+                Name = "Mansion",
+                Remote = Vector3.new(-12463.602539062, 378.32705688477, -7533.0830078125),
+                Arrival = Vector3.new(-12463.602539062, 378.32705688477, -7533.0830078125),
+                ArrivalTolerance = 1800,
+            },
+            {
                 Name = "Castle on the Sea",
-                Remote = Vector3.new(-5075.50927734375, 314.5155029296875, -3150.0224609375),
-                Expected = Vector3.new(-5075.50927734375, 314.5155029296875, -3150.0224609375),
-                TargetRadius = 3500,
-                ArrivalRadius = 1800,
+                Remote = Vector3.new(-5060.4116210938, 318.50201416016, -3160.2248535156),
+                Arrival = Vector3.new(-5060.4116210938, 318.50201416016, -3160.2248535156),
+                ArrivalTolerance = 1800,
             },
             {
                 Name = "Hydra Island",
-                Remote = Vector3.new(5753.5478515625, 610.7880859375, -282.33172607421875),
-                Expected = Vector3.new(5753.5478515625, 610.7880859375, -282.33172607421875),
-                TargetRadius = 3500,
-                ArrivalRadius = 1800,
-            },
-            {
-                Name = "Mansion",
-                Remote = Vector3.new(-12468.5380859375, 375.0094299316406, -7554.62548828125),
-                Expected = Vector3.new(-12468.5380859375, 375.0094299316406, -7554.62548828125),
-                TargetRadius = 3000,
-                ArrivalRadius = 1800,
+                Remote = Vector3.new(5650.9477539062, 1017.2747802734, -300.3791809082),
+                Arrival = Vector3.new(5650.9477539062, 1017.2747802734, -300.3791809082),
+                ArrivalTolerance = 1800,
             },
         },
     }
-
-    local WhirlpoolRemote = Vector3.new(3864.6879883, 6.7369995, -1926.2139893)
-    local WhirlpoolLanding = Vector3.new(3864.688, 8.319, -1926.212)
-    local UnderwaterCityLanding = Vector3.new(61163.883, 5.372, 1819.778)
-
-    local UnderwaterRegionRadius = 2600
-    local MainlandReachRadius = 20000
-    local EntranceCooldown = 3
-    local LastEntranceAt = -math.huge
 
     local ActiveTween = nil
     local MovementToken = 0
@@ -206,68 +214,61 @@ return function(Context)
         return ActiveTween ~= nil
     end
 
+    local function SelectEntranceRoute(SourcePosition, TargetPosition)
+        local DirectDistance = (SourcePosition - TargetPosition).Magnitude
+        local BestDistance = DirectDistance
+        local BestRoute = nil
+
+        -- A remote is a zero-travel shortcut: compare the remaining distance
+        -- from each expected landing to the destination against direct Tween.
+        -- There are deliberately no "near enough" or minimum-distance gates.
+        for _, Route in ipairs(EntranceRoutes[SeaId] or {}) do
+            local RemainingDistance = (Route.Arrival - TargetPosition).Magnitude
+            if RemainingDistance < BestDistance then
+                BestDistance = RemainingDistance
+                BestRoute = Route
+            end
+        end
+
+        return BestRoute, DirectDistance, BestDistance
+    end
+
     local function TryEntranceShortcut(Root, TargetPosition, Token)
         if not SeaId or not CommF or not CommF:IsA("RemoteFunction") then
             return Root, false, false
         end
 
         local SourcePosition = Root.Position
-        local RouteName
-        local RemotePosition
-        local ExpectedLanding
-        local ArrivalRadius = 1800
-
-        -- Special reverse route: leave the Sea 1 Underwater City through Whirlpool.
-        if SeaId == 1
-            and (SourcePosition - UnderwaterCityLanding).Magnitude <= UnderwaterRegionRadius
-            and (TargetPosition - UnderwaterCityLanding).Magnitude > UnderwaterRegionRadius
-            and (TargetPosition - WhirlpoolLanding).Magnitude <= MainlandReachRadius then
-            RouteName = "Whirlpool"
-            RemotePosition = WhirlpoolRemote
-            ExpectedLanding = WhirlpoolLanding
-            ArrivalRadius = 500
-        else
-            -- A route is considered only when the requested destination is inside
-            -- its known area and the character is still far enough away to benefit.
-            local BestDistance = math.huge
-            for _, Route in ipairs(EntranceRoutes[SeaId] or {}) do
-                local TargetDistance = (TargetPosition - Route.Expected).Magnitude
-                local SourceDistance = (SourcePosition - Route.Expected).Magnitude
-                if TargetDistance <= Route.TargetRadius
-                    and SourceDistance >= 5000
-                    and TargetDistance < BestDistance then
-                    RouteName = Route.Name
-                    RemotePosition = Route.Remote
-                    ExpectedLanding = Route.Expected
-                    ArrivalRadius = Route.ArrivalRadius or ArrivalRadius
-                    BestDistance = TargetDistance
-                end
-            end
-        end
-
-        if not RouteName or os.clock() - LastEntranceAt < EntranceCooldown then
+        local Route, DirectDistance, RemainingDistance = SelectEntranceRoute(SourcePosition, TargetPosition)
+        if not Route then
             return Root, false, false
         end
 
-        LastEntranceAt = os.clock()
         local Success, Result = pcall(function()
-            return CommF:InvokeServer("requestEntrance", RemotePosition)
+            return CommF:InvokeServer("requestEntrance", Route.Remote)
         end)
 
         if not Success then
-            warn("[BF Control] requestEntrance " .. RouteName .. " failed: " .. tostring(Result))
+            warn("[BF Control] requestEntrance " .. Route.Name .. " failed: " .. tostring(Result))
             return GetRoot() or Root, false, false
         end
 
-        -- The InvokeServer return is not proof of a successful teleport.
-        -- Verify the root position before trusting the shortcut.
+        -- InvokeServer returning does not prove that the character moved.
+        -- Validate the actual root against the expected landing before continuing.
+        local ExpectedLanding = Route.Arrival
+        local ArrivalTolerance = Route.ArrivalTolerance or 1800
+        local MinimumDisplacement = math.min(
+            150,
+            math.max(5, (SourcePosition - ExpectedLanding).Magnitude * 0.1)
+        )
         local Deadline = os.clock() + 2.5
+
         repeat
             local CurrentRoot = GetRoot()
             if CurrentRoot and CurrentRoot.Parent then
                 local LandingDistance = (CurrentRoot.Position - ExpectedLanding).Magnitude
                 local TravelledDistance = (CurrentRoot.Position - SourcePosition).Magnitude
-                if LandingDistance <= ArrivalRadius and TravelledDistance >= 2500 then
+                if LandingDistance <= ArrivalTolerance and TravelledDistance >= MinimumDisplacement then
                     return CurrentRoot, true, false
                 end
             end
@@ -282,7 +283,12 @@ return function(Context)
             task.wait(0.1)
         until false
 
-        warn("[BF Control] requestEntrance " .. RouteName .. " did not reach its expected landing; using direct Tween")
+        warn(string.format(
+            "[BF Control] requestEntrance %s failed landing validation (direct %.1f, portal %.1f); using direct Tween",
+            Route.Name,
+            DirectDistance,
+            RemainingDistance
+        ))
         return GetRoot() or Root, false, false
     end
 
@@ -308,15 +314,8 @@ return function(Context)
 
         local Token = MovementToken
         local Distance = (Root.Position - Target.Position).Magnitude
-        if Distance <= 4 then
-            if HoldAfter == true then
-                HoldPosition(Target)
-            end
-            return true
-        end
 
-        -- Use a verified Sea 1 entrance only when it clearly shortens this route.
-        -- If the remote does not move the player to the expected area, continue normally.
+        -- Compare direct travel with every entrance in this Sea, even when nearby.
         local RoutedRoot, _, WasCancelled = TryEntranceShortcut(Root, Target.Position, Token)
         if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
             return false, "Cancelled"
@@ -328,7 +327,7 @@ return function(Context)
         end
 
         Distance = (Root.Position - Target.Position).Magnitude
-        if Distance <= 4 then
+        if Distance <= 0.05 then
             if HoldAfter == true then
                 HoldPosition(Target)
             end
