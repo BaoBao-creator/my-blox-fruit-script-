@@ -14,8 +14,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
 - Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
-- **Bring matching mobs** is a separate toggle and starts OFF. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
-- Bring Distance defaults to **300 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Each step is capped at 55 studs; NPC positions are checked after movement, but server acceptance is not guaranteed.
+- **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
+- Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Each step is capped at 55 studs; NPC positions are checked after movement, but server acceptance is not guaranteed.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
 - Hover uses a persistent `AlignPosition` hold and keeps its altitude when the current target dies or the farm waits for a respawn. Bring and movement remain client-side best effort; server-owned NPC physics or validation may override NPC movement.
 
@@ -36,9 +36,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 ## 4. Settings
 
 - **Farm weapon** selects the tool category Auto Farm equips: Melee, Sword, Gun, or Blox Fruit. The default is Melee.
-- **Bring distance** controls the maximum distance from the selected anchor to same-name mobs that Bring will move. The default is 300 studs.
+- **Bring distance** controls the maximum distance from the selected anchor to same-name mobs that Bring will move. The default is 200 studs.
 - **Auto Armament Haki** checks for the character's `HasBuso` marker and calls `CommF_:InvokeServer("Buso")` only when the marker is absent. It is ON by default and can be disabled here.
-- All three values are saved automatically. Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
+- Farm weapon, Bring Distance, Auto Haki, and the Bring ON/OFF preference are saved automatically. Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
 
 ## Saved settings
 
@@ -47,11 +47,11 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 - Attack interval and range.
 - LOCK preference.
 - Auto Stat batch size and stat priorities.
-- Farm weapon category, Bring Distance, and Auto Haki preference.
+- Farm weapon category, Bring Distance, Auto Haki preference, and Bring enabled preference.
 
-Settings version 2 remains backward-compatible with version 1 files: existing attack, LOCK, and Auto Stat values are retained and version 2 fields use their defaults until saved.
+Settings version 3 reads version 1 and version 2 files. An old default Bring Distance of 300 is migrated to 200; other custom distances and saved preferences are preserved.
 
-The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Bring toggles are session-only and start OFF. Auto Haki is a saved preference and defaults ON for a new settings file.
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is also a saved preference and defaults ON.
 
 ## Runtime modules
 
