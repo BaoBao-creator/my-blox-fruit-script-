@@ -5,18 +5,19 @@
       "main.lua": "CORE",
       "src": "CORE",
       "logger.lua": "NORMAL",
-      "src/EnemyUtils.lua": "CORE"
+      "src/EnemyUtils.lua": "CORE",
+      "src/FastAttack.lua": "CORE"
     }
   },
   "README.md": "Usage instructions, runtime requirements, setting persistence, module loading, and logger scope.",
   "main.lua": "Active modular entry point; loads only Config, UI, Fast Attack, Auto Stat, and the minimal enemy-target helper.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Loads, validates, and debounces saving of persistent user settings; initializes shared runtime state and connection cleanup.",
+    "Config.lua": "Loads and validates settings, preserves runtime NPC-freeze restoration state, and debounces persistence.",
     "UI.lua": "Builds the shared control window, tabs, drag/minimize behavior, and reusable UI helpers.",
-    "FastAttack.lua": "Independent Fast Attack toggle, target lookup, interval/range controls, and attack loop.",
+    "FastAttack.lua": "Batches up to 10 nearest living NPCs into one grouped hit request per cycle; includes interval/range controls and optional reversible local NPC freezing.",
     "AutoStat.lua": "Implements stat batch/priority controls, persists changes, and runs automatic stat allocation.",
-    "EnemyUtils.lua": "Minimal living-enemy target lookup used by Fast Attack."
+    "EnemyUtils.lua": "Collects distance-sorted living NPC model, humanoid, root-part, and hit-part records; retains a root-part lookup helper."
   },
   "archive": {
     "auto-farm-level-v1": "Complete reference-only snapshot of the previous Auto Farm implementation and its integration/documentation state; not loaded at runtime."
