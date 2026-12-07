@@ -15,15 +15,16 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - `src/Bring.lua` groups same-name NPC models around an anchor using client-side PivotTo/RootPart movement where the executor/game permits it.
 - `src/FastAttack.lua` sends one grouped hit request for up to 10 targets, preserves an independent manual toggle, exposes Auto Farm control APIs, and provides reversible local LOCK.
 - `src/AutoFarm.lua` selects the highest eligible regular quest, accepts/tracks it, equips the configured weapon category, approaches the target, and restricts farm-controlled attack/LOCK to the exact quest mob.
-- `src/Settings.lua` exposes the farm weapon category and Bring Distance.
+- `src/Settings.lua` exposes the farm weapon category, Bring Distance, and Auto Haki toggle.
+- `src/AutoHaki.lua` checks the active character's `HasBuso` marker and rate-limits `CommF_:InvokeServer("Buso")` activation requests.
 - `src/AutoStat.lua` handles stat batch sizing, priority selection, and allocation.
 - `logger.lua` remains standalone. It observes client-visible Remote API calls; it is not a raw packet capture.
 
 ## Settings persistence
-- `MyBloxFruitScript_Settings.json` stores AttackSpeed, AttackRange, FreezeTargets, AutoStatAmount, AutoStatPriority, FarmWeapon, and FarmBringDistance.
-- Settings version 2 reads version 1 files and preserves their existing values; new fields default to Melee and 300 studs.
+- `MyBloxFruitScript_Settings.json` stores AttackSpeed, AttackRange, FreezeTargets, AutoStatAmount, AutoStatPriority, FarmWeapon, FarmBringDistance, and AutoHakiEnabled.
+- Settings version 2 reads version 1 files and preserves their existing values; new fields default to Melee, 300 studs, and Auto Haki ON.
 - The executor must expose both `readfile` and `writefile`; without them, features continue with in-memory/default settings.
-- Fast Attack, Auto Stat, Auto Farm, and Bring toggles are session-only and start OFF.
+- Fast Attack, Auto Stat, Auto Farm, and Bring toggles are session-only and start OFF. Auto Haki is a saved preference and defaults ON.
 - The user's LOCK preference persists. Auto Farm's LOCK is a temporary override and must not mutate `Config.FreezeTargets`.
 - Manual Fast Attack state and Auto Farm's temporary attack state are independent. Auto Farm filters hits to the active quest mob only.
 
