@@ -40,6 +40,9 @@ return function(Env)
         if SavedSettings.AttackRange ~= nil then
             Config.AttackRange = SavedSettings.AttackRange
         end
+        if type(SavedSettings.FreezeTargets) == "boolean" then
+            Config.FreezeTargets = SavedSettings.FreezeTargets
+        end
         if SavedSettings.AutoStatAmount ~= nil then
             Config.AutoStatAmount = SavedSettings.AutoStatAmount
         end
@@ -66,9 +69,9 @@ return function(Env)
 
     local DefaultPriority = { "Melee", "Defense", "Sword" }
 
-    -- Runtime toggles intentionally reset on every execution.
+    -- Attack and Auto Stat are session toggles; LOCK is a saved user preference.
     Config.Enabled = false
-    Config.FreezeTargets = false
+    Config.FreezeTargets = Config.FreezeTargets == true
     Config.AutoStatEnabled = false
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.08, 0.50)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 10, 150)
@@ -159,6 +162,7 @@ return function(Env)
                 Version = SETTINGS_VERSION,
                 AttackSpeed = Config.AttackSpeed,
                 AttackRange = Config.AttackRange,
+                FreezeTargets = Config.FreezeTargets == true,
                 AutoStatAmount = Config.AutoStatAmount,
                 AutoStatPriority = {
                     Config.AutoStatPriority[1],
