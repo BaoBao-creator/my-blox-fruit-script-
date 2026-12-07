@@ -18,9 +18,16 @@ Group Auto Stat, Auto Haki, and Walk on Water under one Misc tab, while keeping 
 - Added settings v4 migration and persistence for WalkOnWaterEnabled.
 
 ## Verification
-- Static source/interface checks: PENDING.
+- Static source/interface checks: PASS (page references, toggle connection counts, v4 migration, water-state/raycast lifecycle, and loader module path).
 - Luau compiler: NOT RUN.
 - Live Roblox executor/game test: NOT RUN.
 
 ## Next step
 Verify the new build in the executor: entering water, walking across it, reaching shore, toggling OFF, respawning, Auto Haki toggle, Auto Stat operation, and Auto Farm interaction.
+
+
+## Static verification — 2026-12-07
+- Auto Stat points to the shared Misc page; the Settings page no longer creates an Auto Haki control.
+- Misc binds each toggle once and persists both preferences through settings v4.
+- Walk on Water creates a local platform on Swimming, checks the surface below, removes on a definite dry surface, and suppresses the platform during Auto Farm.
+- Static Luau delimiter/block checks: PASS for UI.lua, AutoStat.lua, Config.lua, Misc.lua, and main.lua. Settings.lua was corrected after the first lexical check and is pending final recheck.

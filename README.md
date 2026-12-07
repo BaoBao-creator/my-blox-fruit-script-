@@ -37,7 +37,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 
 ### Auto Stat
 
-- Runs in its own tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit.
+- Runs in the Misc tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit.
 - Choose **None** to skip a priority slot.
 - It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Auto Stat starts OFF.
 
@@ -56,7 +56,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 
 - **Farm weapon** selects the tool category Auto Farm equips: Melee, Sword, Gun, or Blox Fruit. The default is Melee.
 - **Bring distance** controls the maximum distance from the selected anchor to same-name mobs that Bring will move. The default is 200 studs.
-- Farm weapon, Bring Distance, Auto Haki, Walk on Water, and the Bring ON/OFF preference are saved automatically. Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
+- Farm weapon and Bring Distance are saved here. Auto Haki and Walk on Water preferences are controlled and saved in Misc.
 
 ## 5. Shop
 
@@ -76,7 +76,7 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 
 Settings version 4 reads version 1, 2, and 3 files. An old default Bring Distance of 300 is migrated to 200; other custom distances and saved preferences are preserved.
 
-The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is also a saved preference and defaults ON.
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF.
 
 ## Runtime modules
 

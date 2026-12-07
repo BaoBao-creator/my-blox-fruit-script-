@@ -180,13 +180,4 @@ return function(Context)
         end
     end)
 
-
-
-        if type(SaveSettings) == "function" then
-            SaveSettings()
-        end
-    end)
-
-    RefreshHakiToggle()
-
 end
