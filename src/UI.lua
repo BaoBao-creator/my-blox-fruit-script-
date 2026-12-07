@@ -4,6 +4,12 @@ return function(Context)
     local UserInputService = Context.UserInputService
     local KeepUIConnection = Context.KeepUIConnection
 
+    local MIN_WIDTH = 360
+    local MIN_HEIGHT = 260
+    local MAX_WIDTH = 1100
+    local MAX_HEIGHT = 900
+    local MINIMIZED_SIZE = 48
+
     local function Create(ClassName, Properties, Parent)
         local Object = Instance.new(ClassName)
         for Property, Value in pairs(Properties) do
@@ -14,7 +20,7 @@ return function(Context)
     end
 
     local function AddCorner(Object, Radius)
-        Create("UICorner", {
+        return Create("UICorner", {
             CornerRadius = UDim.new(0, Radius),
         }, Object)
     end
@@ -74,36 +80,49 @@ return function(Context)
 
     local Main = Create("Frame", {
         Name = "Main",
-        AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 90),
-        Size = UDim2.fromOffset(340, 316),
+        AnchorPoint = Vector2.new(0, 0),
+        Position = UDim2.new(0.5, -230, 0, 90),
+        Size = UDim2.fromOffset(460, 430),
         BackgroundColor3 = Colors.Background,
         BorderSizePixel = 0,
+        ClipsDescendants = true,
     }, ScreenGui)
-    AddCorner(Main, 8)
-    local MainStroke = AddStroke(Main, Colors.Border, 0.15)
+    local MainCorner = AddCorner(Main, 9)
+    AddStroke(Main, Colors.Border, 0.15)
 
     local Topbar = Create("Frame", {
         Name = "Topbar",
-        Size = UDim2.new(1, 0, 0, 40),
+        Size = UDim2.new(1, 0, 0, 42),
         BackgroundColor3 = Colors.Background,
         BorderSizePixel = 0,
-        Active = true,
     }, Main)
 
-    Create("TextLabel", {
+    local DragArea = Create("TextButton", {
+        Name = "DragArea",
+        Position = UDim2.fromOffset(0, 0),
+        Size = UDim2.new(1, -48, 1, 0),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
+        Active = true,
+    }, Topbar)
+
+    local TitleLabel = Create("TextLabel", {
         Position = UDim2.fromOffset(14, 0),
         Size = UDim2.new(1, -70, 1, 0),
         BackgroundTransparency = 1,
-        Text = "BF",
+        Text = "BF Control",
         TextColor3 = Colors.Text,
         TextSize = 13,
         Font = Enum.Font.GothamSemibold,
         TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 2,
     }, Topbar)
 
     local MinimizeButton = Create("TextButton", {
-        Position = UDim2.new(1, -38, 0, 5),
+        Name = "MinimizeButton",
+        Position = UDim2.new(1, -38, 0, 7),
         Size = UDim2.fromOffset(28, 28),
         BackgroundColor3 = Colors.Panel,
         BorderSizePixel = 0,
@@ -112,31 +131,47 @@ return function(Context)
         TextSize = 14,
         Font = Enum.Font.GothamMedium,
         AutoButtonColor = true,
+        ZIndex = 3,
     }, Topbar)
-    AddCorner(MinimizeButton, 5)
+    local MinimizeCorner = AddCorner(MinimizeButton, 6)
 
     local TopbarDivider = Create("Frame", {
-        Position = UDim2.new(0, 12, 0, 39),
+        Position = UDim2.new(0, 12, 0, 41),
         Size = UDim2.new(1, -24, 0, 1),
         BackgroundColor3 = Colors.Border,
         BorderSizePixel = 0,
     }, Main)
 
     local TabBar = Create("Frame", {
-        Position = UDim2.fromOffset(0, 40),
-        Size = UDim2.new(1, 0, 0, 36),
+        Name = "TabBar",
+        Position = UDim2.fromOffset(0, 42),
+        Size = UDim2.new(1, 0, 0, 38),
         BackgroundTransparency = 1,
+        ClipsDescendants = true,
     }, Main)
 
-    local function CreateTabButton(Text, X)
+    Create("UIPadding", {
+        PaddingLeft = UDim.new(0, 8),
+        PaddingRight = UDim.new(0, 8),
+    }, TabBar)
+
+    Create("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 6),
+    }, TabBar)
+
+    local function CreateTabButton(Text, Order)
         local Button = Create("TextButton", {
-            Position = UDim2.fromOffset(X, 4),
-            Size = UDim2.fromOffset(60, 28),
+            LayoutOrder = Order,
+            Size = UDim2.new(0.2, -12, 0, 30),
             BackgroundColor3 = Colors.Panel,
             BorderSizePixel = 0,
             Text = Text,
             TextColor3 = Colors.Muted,
-            TextSize = 8,
+            TextSize = 10,
             Font = Enum.Font.GothamSemibold,
             AutoButtonColor = true,
         }, TabBar)
@@ -144,31 +179,44 @@ return function(Context)
         return Button
     end
 
-    local FarmTabButton = CreateTabButton("Farm", 8)
-    local FastAttackTabButton = CreateTabButton("Attack", 74)
-    local AutoStatTabButton = CreateTabButton("Stats", 140)
-    local ShopTabButton = CreateTabButton("Shop", 206)
-    local SettingsTabButton = CreateTabButton("Settings", 272)
+    local FarmTabButton = CreateTabButton("Farm", 1)
+    local FastAttackTabButton = CreateTabButton("Attack", 2)
+    local AutoStatTabButton = CreateTabButton("Stats", 3)
+    local ShopTabButton = CreateTabButton("Shop", 4)
+    local SettingsTabButton = CreateTabButton("Settings", 5)
 
     local TabDivider = Create("Frame", {
-        Position = UDim2.fromOffset(12, 75),
+        Position = UDim2.fromOffset(12, 80),
         Size = UDim2.new(1, -24, 0, 1),
         BackgroundColor3 = Colors.Border,
         BorderSizePixel = 0,
     }, Main)
 
     local Body = Create("Frame", {
-        Position = UDim2.fromOffset(0, 76),
-        Size = UDim2.new(1, 0, 1, -76),
+        Name = "Body",
+        Position = UDim2.fromOffset(0, 82),
+        Size = UDim2.new(1, 0, 1, -82),
         BackgroundTransparency = 1,
+        ClipsDescendants = true,
     }, Main)
 
     local function CreatePage(Name, Visible)
-        return Create("Frame", {
+        return Create("ScrollingFrame", {
             Name = Name,
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
+            BorderSizePixel = 0,
             Visible = Visible == true,
+            Active = true,
+            ClipsDescendants = true,
+            CanvasPosition = Vector2.zero,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ScrollBarThickness = 4,
+            ScrollBarImageColor3 = Colors.Muted,
+            ScrollBarImageTransparency = 0.35,
+            ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
         }, Body)
     end
 
@@ -178,17 +226,41 @@ return function(Context)
     local ShopPage = CreatePage("ShopPage", false)
     local SettingsPage = CreatePage("SettingsPage", false)
 
+    local ResizeHandle = Create("TextButton", {
+        Name = "ResizeHandle",
+        AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, -3, 1, -3),
+        Size = UDim2.fromOffset(22, 22),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        Text = "",
+        AutoButtonColor = false,
+        Active = true,
+        ZIndex = 10,
+    }, Main)
+
+    for Index = 1, 3 do
+        Create("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.new(0.5, 2 + Index * 2, 0.5, 2 + Index * 2),
+            Size = UDim2.fromOffset(9, 1),
+            Rotation = -45,
+            BackgroundColor3 = Colors.Muted,
+            BorderSizePixel = 0,
+            ZIndex = 11,
+        }, ResizeHandle)
+    end
+
     local ActiveTab = "FastAttack"
     local Minimized = false
     local ActiveSlider = nil
-
-    local PageHeights = {
-        AutoFarm = 346,
-        FastAttack = 316,
-        AutoStat = 388,
-        Shop = 316,
-        Settings = 280,
-    }
+    local Dragging = false
+    local Resizing = false
+    local DragStart = nil
+    local DragStartPosition = nil
+    local ResizeStart = nil
+    local ResizeStartSize = nil
+    local ExpandedSize = Vector2.new(460, 430)
 
     local TabButtons = {
         AutoFarm = FarmTabButton,
@@ -216,9 +288,84 @@ return function(Context)
             Button.BackgroundColor3 = IsActive and Colors.PanelHover or Colors.Panel
             Button.TextColor3 = IsActive and Colors.Text or Colors.Muted
         end
+    end
 
-        if not Minimized then
-            Main.Size = UDim2.fromOffset(340, PageHeights[ActiveTab] or 316)
+    local function GetViewportSize()
+        local Viewport = ScreenGui.AbsoluteSize
+        if Viewport.X <= 0 or Viewport.Y <= 0 then
+            local Camera = workspace.CurrentCamera
+            if Camera then
+                Viewport = Camera.ViewportSize
+            end
+        end
+        return Viewport
+    end
+
+    local function SetMinimized(Value)
+        local ShouldMinimize = Value == true
+        if Minimized == ShouldMinimize then
+            return
+        end
+
+        if ShouldMinimize then
+            local CurrentSize = Main.AbsoluteSize
+            if CurrentSize.X >= MIN_WIDTH and CurrentSize.Y >= MIN_HEIGHT then
+                ExpandedSize = CurrentSize
+            end
+
+            Minimized = true
+            Body.Visible = false
+            TabBar.Visible = false
+            TopbarDivider.Visible = false
+            TabDivider.Visible = false
+            ResizeHandle.Visible = false
+            DragArea.Visible = false
+            TitleLabel.Visible = false
+
+            Topbar.Size = UDim2.fromOffset(MINIMIZED_SIZE, MINIMIZED_SIZE)
+            Main.Size = UDim2.fromOffset(MINIMIZED_SIZE, MINIMIZED_SIZE)
+            MainCorner.CornerRadius = UDim.new(0, 15)
+            MinimizeButton.Position = UDim2.fromOffset(0, 0)
+            MinimizeButton.Size = UDim2.fromOffset(MINIMIZED_SIZE, MINIMIZED_SIZE)
+            MinimizeButton.BackgroundColor3 = Colors.Panel
+            MinimizeButton.Text = "BF"
+            MinimizeButton.TextColor3 = Colors.Text
+            MinimizeButton.TextSize = 13
+            MinimizeCorner.CornerRadius = UDim.new(0, 15)
+        else
+            Minimized = false
+            Main.Size = UDim2.fromOffset(ExpandedSize.X, ExpandedSize.Y)
+            Topbar.Size = UDim2.new(1, 0, 0, 42)
+            MainCorner.CornerRadius = UDim.new(0, 9)
+            MinimizeButton.Position = UDim2.new(1, -38, 0, 7)
+            MinimizeButton.Size = UDim2.fromOffset(28, 28)
+            MinimizeButton.BackgroundColor3 = Colors.Panel
+            MinimizeButton.Text = "—"
+            MinimizeButton.TextColor3 = Colors.Muted
+            MinimizeButton.TextSize = 14
+            MinimizeCorner.CornerRadius = UDim.new(0, 6)
+
+            Body.Visible = true
+            TabBar.Visible = true
+            TopbarDivider.Visible = true
+            TabDivider.Visible = true
+            ResizeHandle.Visible = true
+            DragArea.Visible = true
+            TitleLabel.Visible = true
+
+            local Viewport = GetViewportSize()
+            local CurrentPosition = Main.AbsolutePosition
+            local NewX = math.clamp(
+                CurrentPosition.X,
+                8,
+                math.max(8, Viewport.X - ExpandedSize.X - 8)
+            )
+            local NewY = math.clamp(
+                CurrentPosition.Y,
+                8,
+                math.max(8, Viewport.Y - ExpandedSize.Y - 8)
+            )
+            Main.Position = UDim2.fromOffset(NewX, NewY)
         end
     end
 
@@ -248,68 +395,102 @@ return function(Context)
     end)
 
     MinimizeButton.MouseButton1Click:Connect(function()
-        Minimized = not Minimized
-        Body.Visible = not Minimized
-        TabBar.Visible = not Minimized
-        TopbarDivider.Visible = not Minimized
-        TabDivider.Visible = not Minimized
-        MainStroke.Transparency = Minimized and 1 or 0.15
-
-        Main.Size = Minimized
-            and UDim2.fromOffset(340, 40)
-            or UDim2.fromOffset(340, PageHeights[ActiveTab] or 316)
-
-        MinimizeButton.Text = Minimized and "+" or "—"
+        SetMinimized(not Minimized)
     end)
 
-    local Dragging = false
-    local DragStart = nil
-    local StartPosition = nil
+    local function IsPrimaryInput(Input)
+        return Input.UserInputType == Enum.UserInputType.MouseButton1
+            or Input.UserInputType == Enum.UserInputType.Touch
+    end
 
-    Topbar.InputBegan:Connect(function(Input)
-        if Input.UserInputType == Enum.UserInputType.MouseButton1
-            or Input.UserInputType == Enum.UserInputType.Touch then
+    local function IsPointerMove(Input)
+        return Input.UserInputType == Enum.UserInputType.MouseMovement
+            or Input.UserInputType == Enum.UserInputType.Touch
+    end
+
+    local function GetPointer(Input)
+        return Vector2.new(Input.Position.X, Input.Position.Y)
+    end
+
+    DragArea.InputBegan:Connect(function(Input)
+        if IsPrimaryInput(Input) and not Minimized then
             Dragging = true
-            DragStart = Input.Position
-            StartPosition = Main.Position
+            DragStart = GetPointer(Input)
+            DragStartPosition = Main.AbsolutePosition
+        end
+    end)
 
-            if Input.UserInputType == Enum.UserInputType.Touch then
-                Input.Changed:Connect(function()
-                    if Input.UserInputState == Enum.UserInputState.End then
-                        Dragging = false
-                    end
-                end)
-            end
+    ResizeHandle.InputBegan:Connect(function(Input)
+        if IsPrimaryInput(Input) and not Minimized then
+            Resizing = true
+            ResizeStart = GetPointer(Input)
+            ResizeStartSize = Main.AbsoluteSize
         end
     end)
 
     KeepUIConnection(UserInputService.InputChanged:Connect(function(Input)
-        if ActiveSlider
-            and (Input.UserInputType == Enum.UserInputType.MouseMovement
-                or Input.UserInputType == Enum.UserInputType.Touch) then
+        if ActiveSlider and IsPointerMove(Input) then
             ActiveSlider.SetFromX(Input.Position.X)
         end
 
-        if Dragging
-            and (Input.UserInputType == Enum.UserInputType.MouseMovement
-                or Input.UserInputType == Enum.UserInputType.Touch) then
-            local Delta = Input.Position - DragStart
-            Main.Position = UDim2.new(
-                StartPosition.X.Scale,
-                StartPosition.X.Offset + Delta.X,
-                StartPosition.Y.Scale,
-                StartPosition.Y.Offset + Delta.Y
+        if Dragging and DragStart and IsPointerMove(Input) then
+            local Delta = GetPointer(Input) - DragStart
+            local Viewport = GetViewportSize()
+            local NewX = math.clamp(
+                DragStartPosition.X + Delta.X,
+                8,
+                math.max(8, Viewport.X - Main.AbsoluteSize.X - 8)
             )
+            local NewY = math.clamp(
+                DragStartPosition.Y + Delta.Y,
+                8,
+                math.max(8, Viewport.Y - Main.AbsoluteSize.Y - 8)
+            )
+            Main.Position = UDim2.fromOffset(NewX, NewY)
+        end
+
+        if Resizing and ResizeStart and ResizeStartSize and IsPointerMove(Input) then
+            local Delta = GetPointer(Input) - ResizeStart
+            local Viewport = GetViewportSize()
+            local AvailableWidth = math.max(
+                MIN_WIDTH,
+                Viewport.X - Main.AbsolutePosition.X - 8
+            )
+            local AvailableHeight = math.max(
+                MIN_HEIGHT,
+                Viewport.Y - Main.AbsolutePosition.Y - 8
+            )
+            local MaximumWidth = math.min(MAX_WIDTH, AvailableWidth)
+            local MaximumHeight = math.min(MAX_HEIGHT, AvailableHeight)
+
+            local NewWidth = math.clamp(
+                ResizeStartSize.X + Delta.X,
+                MIN_WIDTH,
+                MaximumWidth
+            )
+            local NewHeight = math.clamp(
+                ResizeStartSize.Y + Delta.Y,
+                MIN_HEIGHT,
+                MaximumHeight
+            )
+
+            ExpandedSize = Vector2.new(NewWidth, NewHeight)
+            Main.Size = UDim2.fromOffset(NewWidth, NewHeight)
         end
     end))
 
     KeepUIConnection(UserInputService.InputEnded:Connect(function(Input)
-        if Input.UserInputType == Enum.UserInputType.MouseButton1
-            or Input.UserInputType == Enum.UserInputType.Touch then
+        if IsPrimaryInput(Input) then
             ActiveSlider = nil
             Dragging = false
+            Resizing = false
+            DragStart = nil
+            ResizeStart = nil
+            ResizeStartSize = nil
         end
     end))
+
+    RefreshTabs()
 
     return {
         ScreenGui = ScreenGui,

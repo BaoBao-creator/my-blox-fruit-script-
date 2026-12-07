@@ -1,6 +1,6 @@
 # Auto Farm Level — rewrite from scratch
 
-Status: ACTIVE
+Status: PAUSED
 
 ## Goal
 Implement and stabilize the quest-driven Auto Farm Level feature as a modular runtime system integrated with current Fast Attack, LOCK, UI, and settings architecture.
@@ -103,3 +103,9 @@ Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, 
 - Strong diagnosis: the executor is likely executing a cached copy of the old module. Before this change, `main.lua` requested every module from a stable raw.githubusercontent.com URL without a build query parameter; README's launcher URL was also stable.
 - Added a versioned query parameter to module fetches and to the documented main.lua launch URL. Startup log now prints build ID `20261207-bring-vector3-fix-2` so runtime version can be confirmed.
 - Verification: re-fetched source and checked version/build strings and launch command. Runtime cache-bypass behavior still requires the user's executor test; Luau compiler NOT RUN.
+
+
+## Handoff — 2026-12-07
+- Paused while switching to the independent UI resize/layout redesign.
+- All Auto Farm implementation changes remain on \`main\`; do not roll back the Bring, hover, or module cache fixes when resuming.
+- Resume with live executor testing of the current build, especially the reported Bring/hover behavior and cache-bypass confirmation.

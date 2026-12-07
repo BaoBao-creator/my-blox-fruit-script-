@@ -4,6 +4,7 @@
     "importance": {
       "main.lua": "CORE",
       "src": "CORE",
+      "src/UI.lua": "CORE",
       "src/AutoFarm.lua": "CORE",
       "src/QuestData.lua": "CORE",
       "src/FastAttack.lua": "CORE",
@@ -19,7 +20,7 @@
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads and validates settings v1-v3, migrates the old 300-stud Bring default to 200, persists Bring ON/OFF, Bring Distance, Auto Haki, and other preferences.",
-    "UI.lua": "Builds the shared control window with Farm, Attack, Stats, Shop, and Settings tabs.",
+    "UI.lua": "Builds the shared resizable control window with five equal-width tabs, vertically scrollable clipped pages, a bottom-right resize grip, and a 48x48 rounded BF minimize/restore button.",
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
     "Movement.lua": "Provides cancellable full-3D travel and persistent rigid AlignPosition hover; Heartbeat continuously reapplies the target and damps vertical fall velocity.",
@@ -35,10 +36,14 @@
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
     "STRUCTURE.json": "Selective repository map and importance metadata.",
     "TASK": {
-      "ARCHIVE": {},
-      "ACTIVE": {
+      "ARCHIVE": {
         "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active Auto Farm implementation and live verification task, including the player hover regression investigation."
+          "auto-farm-level-rewrite.md": "Paused Auto Farm Level implementation and live verification task; resumes with the pending runtime checks described in its handoff."
+        }
+      },
+      "ACTIVE": {
+        "ui-resize-and-layout": {
+          "ui-resize-and-layout.md": "Resizable window, clipped/scrollable tab content, and square minimize/restore redesign."
         }
       }
     }
