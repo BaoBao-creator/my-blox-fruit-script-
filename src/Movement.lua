@@ -23,13 +23,16 @@ return function(Context)
     }
     local SeaId = SeaByPlaceId[game.PlaceId]
 
-    -- Entrance argument and expected landing are separate so measured arrivals
-    -- can replace provisional community coordinates without changing route selection.
+    -- Route modes are explicit:
+    -- Remote: direct requestEntrance teleport, cost is Arrival -> target.
+    -- Touch: physical portal, cost is current -> Source + Arrival -> target.
+    -- MeleePortal: action gate, same source-aware cost, clear with normal Melee M1.
     -- Underwater City and Whirlpool landings are measured from the user's logger.
     local EntranceRoutes = {
         [1] = {
             {
                 Name = "Whirlpool",
+                Mode = "Remote",
                 Remote = Vector3.new(3864.6879882812, 6.7369995117188, -1926.2139892578),
                 Arrival = Vector3.new(3864.688, 8.319, -1926.212),
                 ArrivalTolerance = 500,
@@ -39,6 +42,12 @@ return function(Context)
                 Mode = "MeleePortal",
                 -- Measured lower Skylands portal/cloud clearing point.
                 Source = Vector3.new(-4207.001, 1092.881, -372.310),
+                SourceCFrame = CFrame.new(
+                    -4207.001, 1092.881, -372.310,
+                    0.747, 0, -0.665,
+                    0, 1, 0,
+                    0.665, 0, 0.747
+                ),
                 SourceTolerance = 25,
                 -- Measured position after the cloud barrier is cleared and the game transitions.
                 Arrival = Vector3.new(-6023.577, 5469.574, 2203.308),
@@ -52,6 +61,12 @@ return function(Context)
                 Mode = "Touch",
                 -- Captured immediately before the game teleported the character.
                 Source = Vector3.new(-6023.423, 5469.574, 2214.820),
+                SourceCFrame = CFrame.new(
+                    -6023.423, 5469.574, 2214.820,
+                    -0.990, 0, 0.141,
+                    0, 1, 0,
+                    -0.141, 0, -0.990
+                ),
                 SourceTolerance = 20,
                 -- Captured stable position after the portal transition.
                 Arrival = Vector3.new(-4166.610, 1092.881, -347.162),
@@ -61,6 +76,7 @@ return function(Context)
             },
             {
                 Name = "Underwater City",
+                Mode = "Remote",
                 Remote = Vector3.new(61163.8515625, 11.6800079, 1819.7840576),
                 Arrival = Vector3.new(61163.883, 5.372, 1819.778),
                 ArrivalTolerance = 500,
@@ -69,24 +85,28 @@ return function(Context)
         [2] = {
             {
                 Name = "Dock",
+                Mode = "Remote",
                 Remote = Vector3.new(2284.9091796875, 15.537796020508, 905.46417236328),
                 Arrival = Vector3.new(2284.9091796875, 15.537796020508, 905.46417236328),
                 ArrivalTolerance = 1800,
             },
             {
                 Name = "Cafe",
+                Mode = "Remote",
                 Remote = Vector3.new(-286.98596191406, 306.13739013672, 597.89910888672),
                 Arrival = Vector3.new(-286.98596191406, 306.13739013672, 597.89910888672),
                 ArrivalTolerance = 1800,
             },
             {
                 Name = "Ice Castle approach",
+                Mode = "Remote",
                 Remote = Vector3.new(-6508.5581054688, 89.035003662109, -132.83999633789),
                 Arrival = Vector3.new(-6508.5581054688, 89.035003662109, -132.83999633789),
                 ArrivalTolerance = 1800,
             },
             {
                 Name = "Cursed Ship",
+                Mode = "Remote",
                 Remote = Vector3.new(923.21301269531, 126.9759979248, 32852.83203125),
                 Arrival = Vector3.new(923.21301269531, 126.9759979248, 32852.83203125),
                 ArrivalTolerance = 1800,
@@ -95,18 +115,21 @@ return function(Context)
         [3] = {
             {
                 Name = "Mansion",
+                Mode = "Remote",
                 Remote = Vector3.new(-12463.602539062, 378.32705688477, -7533.0830078125),
                 Arrival = Vector3.new(-12463.602539062, 378.32705688477, -7533.0830078125),
                 ArrivalTolerance = 1800,
             },
             {
                 Name = "Castle on the Sea",
+                Mode = "Remote",
                 Remote = Vector3.new(-5060.4116210938, 318.50201416016, -3160.2248535156),
                 Arrival = Vector3.new(-5060.4116210938, 318.50201416016, -3160.2248535156),
                 ArrivalTolerance = 1800,
             },
             {
                 Name = "Hydra Island",
+                Mode = "Remote",
                 Remote = Vector3.new(5650.9477539062, 1017.2747802734, -300.3791809082),
                 Arrival = Vector3.new(5650.9477539062, 1017.2747802734, -300.3791809082),
                 ArrivalTolerance = 1800,
@@ -264,6 +287,8 @@ return function(Context)
 
         local Distance = (Root.Position - Target.Position).Magnitude
         if Distance <= 0.05 then
+            -- Preserve a measured portal-facing direction when already at the source.
+            Root.CFrame = Target
             return true, Root, false
         end
 
@@ -401,7 +426,7 @@ return function(Context)
                 end
 
                 local ReachedSource, NewRoot, ArrivedDuringApproach =
-                    TweenTo(Root, CFrame.new(Route.Source), Speed, Token, ArrivalCheck)
+                    TweenTo(Root, Route.SourceCFrame or CFrame.new(Route.Source), Speed, Token, ArrivalCheck)
 
                 Root = NewRoot or GetRoot() or Root
 
@@ -528,7 +553,12 @@ return function(Context)
             return ArrivedRoot, false, WasCancelled
         end
 
-        -- Remote routes are invoked only after reaching their measured source (when set).
+        -- Direct Remote shortcuts have no physical Source; their route cost is Arrival -> target.
+        if Route.Mode ~= "Remote" then
+            warn("[BF Control] Unsupported entrance route mode: " .. tostring(Route.Mode))
+            return Root, false, false
+        end
+
         if not CommF or not CommF:IsA("RemoteFunction") then
             return Root, false, false
         end
