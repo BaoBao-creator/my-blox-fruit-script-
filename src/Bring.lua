@@ -24,8 +24,8 @@ return function(Context)
 
     local function BuildFormationOffsets(AttackRange)
         local Offsets = {}
-        local OuterRadius = AttackRange * 0.62
-        local InnerRadius = AttackRange * 0.34
+        local OuterRadius = AttackRange * 0.78
+        local InnerRadius = AttackRange * 0.45
 
         -- Six outer slots and three inner slots spread targets across the player's
         -- attack area instead of stacking them around one anchor point.
