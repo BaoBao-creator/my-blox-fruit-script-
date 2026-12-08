@@ -310,6 +310,7 @@ return function(Context)
         SpawnSphereRadius
     )
         local RootClearance = GetRootClearance(Model, Root, Humanoid)
+        local GroundProbesUsed = 0
 
         local Existing = SlotsByModel[Model]
         if Existing and SlotOwners[Existing] == Model then
@@ -324,16 +325,20 @@ return function(Context)
                 MAX_GROUP_TARGETS
             )
 
-            local Destination = ProposedPosition and GetSafeDestination(
-                AttackOrigin,
-                AttackRange,
-                AttackGroundY,
-                ProposedPosition,
-                SpawnOrigin,
-                SpawnSphereRadius,
-                SourceGround,
-                RootClearance
-            ) or nil
+            local Destination = nil
+            if ProposedPosition then
+                GroundProbesUsed = GroundProbesUsed + 1
+                Destination = GetSafeDestination(
+                    AttackOrigin,
+                    AttackRange,
+                    AttackGroundY,
+                    ProposedPosition,
+                    SpawnOrigin,
+                    SpawnSphereRadius,
+                    SourceGround,
+                    RootClearance
+                )
+            end
 
             if Destination then
                 return Existing, Destination
@@ -375,7 +380,7 @@ return function(Context)
             return A.Index < B.Index
         end)
 
-        local ProbeCount = math.min(MAX_SLOT_GROUND_PROBES, #Options)
+        local ProbeCount = math.min(MAX_SLOT_GROUND_PROBES - GroundProbesUsed, #Options)
         for OptionIndex = 1, ProbeCount do
             local Option = Options[OptionIndex]
             local Destination = GetSafeDestination(
@@ -554,9 +559,10 @@ return function(Context)
 
         local MoveLimit = math.min(TargetLimit, MAX_MOVES_PER_PASS)
         local Moved = 0
+        local Processed = 0
 
         for _, Candidate in ipairs(Candidates) do
-            if Moved >= MoveLimit then
+            if Processed >= MoveLimit then
                 break
             end
 
@@ -565,6 +571,7 @@ return function(Context)
             local Humanoid = GetHumanoid(Model)
 
             if Model.Parent == Enemies and Root and Humanoid and Humanoid.Health > 0 then
+                Processed = Processed + 1
                 local SpawnOrigin = Candidate.SpawnOrigin
                 local SourceGround = GetCachedSpawnGround(Model, SpawnOrigin, Now)
 
