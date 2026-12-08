@@ -9,7 +9,7 @@ Implement and stabilize the quest-driven Auto Farm Level feature as a modular ru
 - Use live `ReplicatedStorage.Quests` and `GuideModule.Data.NPCList`; do not hardcode quest/NPC coordinates.
 - Capture both arguments from `QuestUpdate.OnClientEvent`; use visible quest UI as a fallback for active quest/progress.
 - Skip boss quests. Explicit tier flags take precedence; count-one single-objective quests are the fallback classifier. Exclude Bartilo/Citizen special chains.
-- Bring Distance defaults to **200 studs**. It is the radius of each candidate NPC's own spawn-centered 3D sphere; the assigned destination must be inside that sphere. The same value is also used for initial same-name cluster scoring.
+- Bring Distance defaults to **200 studs**. It is only the radius of each candidate NPC's own spawn-centered 3D sphere; the assigned destination must be inside that sphere. Auto Farm uses a separate fixed 200-stud radius for initial same-name cluster scoring.
 - Farm-controlled hits must filter to the exact active quest mob.
 - Auto Farm uses temporary attack/LOCK overrides and must not alter the manual Fast Attack toggle or persisted LOCK preference.
 - Settings dropdown selects Melee, Sword, Gun, or Blox Fruit and persists the choice.
@@ -155,7 +155,7 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - `Bring.lua` uses the anchor's `SpawnOrigin` as the fixed formation center. A candidate is eligible only when its proposed destination lies within the 3D sphere centered on that candidate's own `SpawnOrigin`; current NPC position is used only for the movement delta and result verification.
 - Historical intermediate rule: 40-stud leash / 32-stud destination budget, later raised to 200 / 180 based on user observation. Both margin-based rules are superseded by the per-NPC sphere semantics recorded below. Server correction near the captured origin still triggers an 8-second cooldown rather than repeated push attempts.
 - Kept existing ground/water/cross-floor checks, 10-target group cap, four-move pass cap, and 0.4-second verification interval.
-- Bumped build ID to `20261208-per-npc-spawn-sphere-200-10`; README launch URL uses the matching query.
+- Bumped build ID to `20261208-per-npc-spawn-sphere-200-11`; README launch URL uses the matching query.
 - Static verification: source and loader references re-fetched after edits; the shared spawn-origin registry is exported and consumed by Bring; Bring no longer uses the anchor's current position as its formation center; target slot validation is measured from each NPC's immutable origin. Luau compiler and live Roblox tests: NOT RUN.
 - First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. The current rule is destination distance <= the full configured per-NPC sphere radius (200 by default), with no margin. Confirm whether destinations near the sphere boundary persist or are corrected by the server.
 
@@ -165,7 +165,7 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - The configured `FarmBringDistance` is the sphere radius (200 studs by default). No 20-stud margin is subtracted.
 - The anchor's immutable spawn origin remains the fixed center for formation slots. Candidate NPCs are not filtered merely because their spawn origins are more than `FarmBringDistance` from the anchor. The actual destination-to-candidate-origin 3D distance is the eligibility test.
 - `GetSlot` uses a horizontal pre-check only to avoid obviously unreachable slots; `GetSafeDestination` performs the authoritative full 3D radius check. The step guard uses the same configured radius.
-- The same setting is also used by Auto Farm as its initial same-name cluster-search radius.
+- Auto Farm's initial same-name cluster search uses a separate fixed 200-stud radius; changing Bring Distance affects only each candidate's spawn sphere.
 - Build ID updated to `20261208-per-npc-spawn-sphere-200-10`.
 - Static checks must verify no 180-stud margin remains, no candidate-to-anchor spawn-distance rejection remains, and the destination check uses the configured radius. Live boundary behavior remains unverified.
 
