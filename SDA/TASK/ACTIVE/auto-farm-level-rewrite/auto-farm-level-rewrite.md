@@ -153,14 +153,21 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - User reported that NPCs no longer disappear but can remain visually/staticly stuck when Bring repeatedly repositions them against a server spawn/leash correction. The requested change was to use a stable spawn center and radius rather than treating each NPC's current position as the center.
 - `EnemyUtils.lua` now captures each model's first available HumanoidRootPart/PrimaryPart position as `SpawnOrigin`. The map is weak-keyed and stored in shared `State.EnemySpawnOrigins`, so a loader reload does not replace the original point with a later roaming/corrected position. A model ChildAdded listener handles streamed models whose root arrives after the model is parented.
 - `Bring.lua` now uses the anchor's `SpawnOrigin` as the fixed formation center. Candidate range and slot cleanup use candidate spawn origins; source-floor validation raycasts from each candidate's spawn origin; formation destinations are checked against that candidate's own spawn origin. Current NPC position is used only to calculate the actual movement delta and verify the result.
-- Added an initial conservative leash estimate of 40 studs with an 8-stud safety margin (32-stud destination budget). This is explicitly a heuristic because the actual server leash radius has not been measured from a live session. A server correction back near the captured spawn origin triggers an 8-second cooldown rather than repeated push attempts.
+- The first implementation used an unverified 40-stud leash estimate with an 8-stud margin (32-stud destination budget). This was later superseded: the user observed in-game that NPCs are pulled back only when moved roughly 200 studs or farther from spawn. Current working settings are a 200-stud estimated leash and 20-stud margin (180-stud destination budget); the exact server threshold is still unconfirmed. Server correction near the captured origin triggers an 8-second cooldown rather than repeated push attempts.
 - Kept existing ground/water/cross-floor checks, 10-target group cap, four-move pass cap, and 0.4-second verification interval.
-- Bumped build ID to `20261208-spawn-origin-bring-8`; README launch URL uses the matching query.
+- Bumped build ID to `20261208-spawn-origin-leash-200-9`; README launch URL uses the matching query.
 - Static verification: source and loader references re-fetched after edits; the shared spawn-origin registry is exported and consumed by Bring; Bring no longer uses the anchor's current position as its formation center; target slot validation is measured from each NPC's immutable origin. Luau compiler and live Roblox tests: NOT RUN.
-- First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. If 40 studs is too restrictive or still too permissive, tune `SPAWN_LEASH_RADIUS` based on whether target positions persist or snap back; do not treat the estimate as confirmed game behavior.
+- First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. The earlier 40-stud setting was too restrictive per the user's observation; the replacement uses a 180-stud destination budget under a 200-stud estimated leash. Confirm whether moved NPCs stay in place or snap back, then adjust from measured distances.
+
+## Leash estimate correction — 2026-12-08
+
+- User clarified from live observation that NPCs appear to return to their own spawn only after being moved roughly 200 studs or farther away; therefore, the previous 40-stud cap was much too restrictive.
+- Updated `Bring.lua` to `SPAWN_LEASH_RADIUS = 200`, `SPAWN_LEASH_MARGIN = 20`, giving a 180-stud destination budget. The step guard now also uses the 200-stud estimate.
+- This is an observation-based estimate, not a confirmed server constant. Keep the server-correction verification and cooldown; calibrate further from accepted/rejected positions if needed.
+- Updated loader build ID to `20261208-spawn-origin-leash-200-9`.
 
 ## Current next step
 
 - Rejoin a fresh server before the first test so new NPC models are registered at their actual spawn positions; the first build with spawn-origin tracking cannot recover an origin for models already moved before it loaded.
-- Start the new build with Bring enabled on a broad, flat spawn area. Verify the formation stays around the anchor's original spawn point, NPCs are not repeatedly pushed after a server correction, and combat still registers XP/progress.
-- If NPCs snap back despite the 32-stud destination budget, capture the root position before the move and 0.4 seconds afterward. Tune `SPAWN_LEASH_RADIUS` only from observed accepted/rejected distances; 40 studs is a conservative starting estimate, not a confirmed game constant.
+- Start the new build with Bring enabled on a broad, flat spawn area. Verify NPCs can be grouped at distances previously blocked by the 32-stud budget, but do not snap back to spawn; check that combat still registers XP/progress.
+- If any NPC is pulled back, record its spawn origin, destination distance, and root position before/0.4 seconds after the move. Tune the 200/180 values from those observations rather than guessing.
