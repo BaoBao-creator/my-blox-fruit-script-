@@ -16,9 +16,13 @@ return function(Context)
     local MAX_VERTICAL_STEP = 8
     local MAX_MOVES_PER_PASS = 4
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
-    local GROUP_RADIUS = 20
     local DESTINATION_TOLERANCE = 7
-    local VERIFY_TOLERANCE = 16
+    local VERIFY_TOLERANCE = 10
+    local SPAWN_LEASH_RADIUS = 40
+    local SPAWN_LEASH_MARGIN = 8
+    local SPAWN_ORIGIN_TOLERANCE = 8
+    local MAX_ALLOWED_LEASH_RADIUS = SPAWN_LEASH_RADIUS - SPAWN_LEASH_MARGIN
+    local REJECTED_MOVE_COOLDOWN = 8
     local MAX_GROUP_TARGETS = 9
 
     local Offsets = {
@@ -120,33 +124,43 @@ return function(Context)
         )
     end
 
-    local function GetSafeDestination(AnchorPosition, AnchorGroundY, Offset, Model, Root, Humanoid)
-        -- Validate the NPC's current floor as well as its destination floor.
-        local SourceGround = GetGroundAt(Root.Position, Root.Position.Y)
+    local function GetSafeDestination(AnchorOrigin, AnchorGroundY, Offset, Model, Root, Humanoid, SpawnOrigin)
+        if typeof(SpawnOrigin) ~= "Vector3" then
+            return nil
+        end
+
+        -- The origin floor is stable even if the server has corrected the NPC's
+        -- current transform. Do not infer the leash center from its roaming position.
+        local SourceGround = GetGroundAt(SpawnOrigin, SpawnOrigin.Y)
         if not SourceGround
-            or Root.Position.Y < SourceGround.Y + 0.5
+            or SpawnOrigin.Y < SourceGround.Y + 0.5
             or math.abs(SourceGround.Y - AnchorGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
             return nil
         end
 
-        local SlotXZ = AnchorPosition + Vector3.new(Offset.X, 0, Offset.Z)
-        local Ground = GetGroundAt(SlotXZ, AnchorPosition.Y)
-
+        local SlotXZ = AnchorOrigin + Vector3.new(Offset.X, 0, Offset.Z)
+        local Ground = GetGroundAt(SlotXZ, AnchorOrigin.Y)
         if not Ground then
             return nil
         end
 
-        -- Do not pull an NPC across floors, cliffs, or a water surface.
         if math.abs(Ground.Y - AnchorGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
             return nil
         end
 
         local RootClearance = GetRootClearance(Model, Root, Humanoid)
-        return Vector3.new(
+        local Destination = Vector3.new(
             SlotXZ.X,
             Ground.Y + RootClearance + 0.5,
             SlotXZ.Z
         )
+
+        -- Never request a destination outside the conservative spawn-leash budget.
+        if (Destination - SpawnOrigin).Magnitude > MAX_ALLOWED_LEASH_RADIUS then
+            return nil
+        end
+
+        return Destination
     end
 
     local function ReleaseSlot(Model)
@@ -159,21 +173,41 @@ return function(Context)
         end
     end
 
-    local function GetSlot(Model)
+    local function GetSlot(Model, SpawnOrigin, AnchorOrigin)
         local Existing = SlotsByModel[Model]
         if Existing then
             return Existing
         end
 
+        if typeof(SpawnOrigin) ~= "Vector3" then
+            return nil
+        end
+
+        -- Choose the free formation slot nearest this NPC's immutable spawn point.
+        local BestSlot = nil
+        local BestDistance = math.huge
+
         for Index = 1, MAX_GROUP_TARGETS do
             if not SlotOwners[Index] then
-                SlotsByModel[Model] = Index
-                SlotOwners[Index] = Model
-                return Index
+                local Offset = Offsets[Index]
+                local SlotPosition = AnchorOrigin + Vector3.new(Offset.X, 0, Offset.Z)
+                local Delta = SlotPosition - SpawnOrigin
+                local HorizontalDistance = Vector3.new(Delta.X, 0, Delta.Z).Magnitude
+
+                if HorizontalDistance <= MAX_ALLOWED_LEASH_RADIUS
+                    and HorizontalDistance < BestDistance then
+                    BestSlot = Index
+                    BestDistance = HorizontalDistance
+                end
             end
         end
 
-        return nil
+        if BestSlot then
+            SlotsByModel[Model] = BestSlot
+            SlotOwners[BestSlot] = Model
+        end
+
+        return BestSlot
     end
 
     local function VerifyPreviousMove(Model, Root, Now)
@@ -188,14 +222,20 @@ return function(Context)
 
         PendingMoves[Model] = nil
 
-        local ReachedStep = (Root.Position - Pending.Destination).Magnitude <= VERIFY_TOLERANCE
-        local CurrentDistance = (Root.Position - Pending.AnchorPosition).Magnitude
-        local Progress = Pending.StartDistance - CurrentDistance
-        local MinimumProgress = math.min(18, Pending.StepDistance * 0.25)
+        local RemainingDistance = (Root.Position - Pending.Destination).Magnitude
+        local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
+        local CurrentTargetDistance = RemainingDistance
+        local Progress = Pending.StartTargetDistance - CurrentTargetDistance
+        local MinimumProgress = math.min(8, Pending.StepDistance * 0.25)
+        local ReturnedToSpawn = (Root.Position - Pending.SpawnOrigin).Magnitude
+            <= SPAWN_ORIGIN_TOLERANCE
 
-        -- Client PivotTo success does not prove that the server kept the transform.
-        if not ReachedStep and Progress < MinimumProgress then
-            FailedUntil[Model] = Now + RETRY_COOLDOWN
+        -- If the server pulled the NPC back to its spawn point, stop pushing it
+        -- repeatedly. Cool down longer than an ordinary failed client move.
+        if not ReachedStep and (ReturnedToSpawn or Progress < MinimumProgress) then
+            FailedUntil[Model] = Now + (ReturnedToSpawn
+                and REJECTED_MOVE_COOLDOWN
+                or RETRY_COOLDOWN)
             ReleaseSlot(Model)
             return false
         end
@@ -203,24 +243,21 @@ return function(Context)
         return false
     end
 
-    local function CleanupSlots(Name, AnchorPosition, DistanceLimit)
+    local function CleanupSlots(Name, AnchorOrigin, DistanceLimit)
         for Model in pairs(SlotsByModel) do
             local Humanoid = GetHumanoid(Model)
             local Root = GetRoot(Model)
+            local SpawnOrigin = EnemyUtils.GetSpawnOrigin(Model)
 
             if Model.Parent ~= Enemies
                 or Model.Name ~= Name
                 or not Humanoid
                 or Humanoid.Health <= 0
-                or not Root then
+                or not Root
+                or not SpawnOrigin
+                or (SpawnOrigin - AnchorOrigin).Magnitude > DistanceLimit then
                 PendingMoves[Model] = nil
                 ReleaseSlot(Model)
-            else
-                local Distance = (Root.Position - AnchorPosition).Magnitude
-                if Distance > DistanceLimit then
-                    PendingMoves[Model] = nil
-                    ReleaseSlot(Model)
-                end
             end
         end
     end
@@ -248,19 +285,23 @@ return function(Context)
             1,
             MAX_GROUP_TARGETS
         )
-        local AnchorPosition = AnchorRoot.Position
-
-        UpdateGroundFilter()
-        local AnchorGround = GetGroundAt(AnchorPosition, AnchorPosition.Y)
-        if not AnchorGround then
-            -- Never use an anchor over water or without a confirmed supporting surface.
+        local AnchorOrigin = EnemyUtils.GetSpawnOrigin(Anchor)
+        if typeof(AnchorOrigin) ~= "Vector3" then
             return 0
         end
 
-        -- The selected anchor is already part of the hit batch; it must not occupy a Bring slot.
+        UpdateGroundFilter()
+        local AnchorGround = GetGroundAt(AnchorOrigin, AnchorOrigin.Y)
+        if not AnchorGround then
+            -- Do not move NPCs from an origin over water or without a confirmed floor.
+            return 0
+        end
+
+        -- The anchor's spawn point, not its current roaming/corrected transform,
+        -- is the fixed center of the formation.
         PendingMoves[Anchor] = nil
         ReleaseSlot(Anchor)
-        CleanupSlots(Name, AnchorPosition, DistanceLimit)
+        CleanupSlots(Name, AnchorOrigin, DistanceLimit)
 
         local Candidates = {}
 
@@ -268,8 +309,9 @@ return function(Context)
             if Model ~= Anchor then
                 local Humanoid = GetHumanoid(Model)
                 local Root = GetRoot(Model)
+                local SpawnOrigin = EnemyUtils.GetSpawnOrigin(Model)
 
-                if Humanoid and Root then
+                if Humanoid and Root and typeof(SpawnOrigin) == "Vector3" then
                     local FirstSeen = FirstSeenAt[Model]
                     if not FirstSeen then
                         FirstSeenAt[Model] = Now
@@ -278,12 +320,15 @@ return function(Context)
 
                         if not WaitingForVerification
                             and (FailedUntil[Model] or 0) <= Now then
-                            local Distance = (Root.Position - AnchorPosition).Magnitude
+                            -- Candidate selection is based on fixed spawn origins.
+                            -- Current position is used only later to calculate the move delta.
+                            local OriginDistance = (SpawnOrigin - AnchorOrigin).Magnitude
 
-                            if Distance > GROUP_RADIUS and Distance <= DistanceLimit then
+                            if OriginDistance <= DistanceLimit then
                                 Candidates[#Candidates + 1] = {
                                     Model = Model,
-                                    Distance = Distance,
+                                    SpawnOrigin = SpawnOrigin,
+                                    OriginDistance = OriginDistance,
                                     Slot = SlotsByModel[Model],
                                     LastMoved = LastMovedAt[Model] or -math.huge,
                                 }
@@ -294,14 +339,14 @@ return function(Context)
             end
         end
 
-        -- Fill the compact attack group with the closest unassigned NPCs first.
+        -- Preserve existing slots first, then prefer NPCs with nearby spawn origins.
         table.sort(Candidates, function(A, B)
-            if (A.Slot == nil) ~= (B.Slot == nil) then
-                return A.Slot == nil
+            if (A.Slot ~= nil) ~= (B.Slot ~= nil) then
+                return A.Slot ~= nil
             end
 
-            if A.Distance ~= B.Distance then
-                return A.Distance < B.Distance
+            if A.OriginDistance ~= B.OriginDistance then
+                return A.OriginDistance < B.OriginDistance
             end
 
             return A.LastMoved < B.LastMoved
@@ -320,16 +365,18 @@ return function(Context)
             local Humanoid = GetHumanoid(Model)
 
             if Model.Parent == Enemies and Root and Humanoid and Humanoid.Health > 0 then
-                local Slot = GetSlot(Model)
+                local SpawnOrigin = Candidate.SpawnOrigin
+                local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin)
 
                 if Slot then
                     local Destination = GetSafeDestination(
-                        AnchorPosition,
+                        AnchorOrigin,
                         AnchorGround.Y,
                         Offsets[Slot],
                         Model,
                         Root,
-                        Humanoid
+                        Humanoid,
+                        SpawnOrigin
                     )
 
                     if not Destination then
@@ -369,11 +416,12 @@ return function(Context)
                             end
 
                             if Success then
+                                local StepDestination = StartPosition + MoveDelta
                                 PendingMoves[Model] = {
                                     At = Now,
-                                    AnchorPosition = AnchorPosition,
-                                    StartDistance = (StartPosition - AnchorPosition).Magnitude,
-                                    Destination = StartPosition + MoveDelta,
+                                    SpawnOrigin = SpawnOrigin,
+                                    StartTargetDistance = (StartPosition - Destination).Magnitude,
+                                    Destination = StepDestination,
                                     StepDistance = StepDistance,
                                 }
                                 LastMovedAt[Model] = Now
