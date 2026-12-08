@@ -166,7 +166,7 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - The anchor's immutable spawn origin remains the fixed center for formation slots. Candidate NPCs are not filtered merely because their spawn origins are more than `FarmBringDistance` from the anchor. The actual destination-to-candidate-origin 3D distance is the eligibility test.
 - `GetSlot` uses a horizontal pre-check only to avoid obviously unreachable slots; `GetSafeDestination` performs the authoritative full 3D radius check. The step guard uses the same configured radius.
 - Auto Farm's initial same-name cluster search uses a separate fixed 200-stud radius; changing Bring Distance affects only each candidate's spawn sphere.
-- Build ID updated to `20261208-per-npc-spawn-sphere-200-10`.
+- Build ID updated to `20261208-per-npc-spawn-sphere-200-11`.
 - Static checks must verify no 180-stud margin remains, no candidate-to-anchor spawn-distance rejection remains, and the destination check uses the configured radius. Live boundary behavior remains unverified.
 
 ## Current next step
