@@ -418,6 +418,15 @@ return function(Context)
                 return Root, false, false
             end
 
+            -- The portal can fire just after the approach tween completes.
+            -- Check for that race before requiring the root to remain at Source.
+            if Route.Mode == "Touch" then
+                local AlreadyArrived = IsAtRouteArrival(Route, RouteOrigin)
+                if AlreadyArrived then
+                    return AlreadyArrived, true, false
+                end
+            end
+
             local RemainingToSource = (Root.Position - Route.Source).Magnitude
             if RemainingToSource > (Route.SourceTolerance or 20) then
                 warn(string.format(
