@@ -189,8 +189,19 @@ return function(Context)
         local List = QuestGivers[QuestName]
 
         for _, Existing in ipairs(List) do
-            if Existing.Instance == Giver.Instance
-                or (Existing.Name and Existing.Name == Giver.Name) then
+            -- Instance identity is the reliable key when GuideModule supplies one.
+            -- Different quest givers can share the same NPCName (for example, both are "Mole").
+            local SameInstance = Existing.Instance ~= nil
+                and Giver.Instance ~= nil
+                and Existing.Instance == Giver.Instance
+
+            -- Name-based de-duplication is only safe for fallback records that have no Instance.
+            local SameFallbackName = Existing.Instance == nil
+                and Giver.Instance == nil
+                and Existing.Name ~= nil
+                and Existing.Name == Giver.Name
+
+            if SameInstance or SameFallbackName then
                 return
             end
         end
