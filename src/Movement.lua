@@ -6,6 +6,7 @@ return function(Context)
     local State = Context.State
     local Generation = Context.Generation
     local CommF = Context.CommF
+    local WeaponUtils = Context.WeaponUtils
 
     -- Entrance shortcuts are enabled only for recognized Sea places.
     -- Sea 1 includes measured Sky 1/Sky 2 portal routes, Whirlpool, and Underwater City.
@@ -35,15 +36,16 @@ return function(Context)
             },
             {
                 Name = "Skylands -> Upper Skylands",
-                Mode = "Remote",
-                -- Measured Sky 1 launch point. Approach it before invoking requestEntrance.
+                Mode = "MeleePortal",
+                -- Measured lower Skylands portal/cloud clearing point.
                 Source = Vector3.new(-4207.001, 1092.881, -372.310),
-                SourceTolerance = 20,
-                -- The server only accepts this shortcut after the Sky cloud barrier is cleared.
-                Remote = Vector3.new(-6023.57666015625, 5469.7197265625, 2203.308349609375),
-                Arrival = Vector3.new(-6023.583, 5469.574, 2203.316),
-                ArrivalTolerance = 80,
+                SourceTolerance = 25,
+                -- Measured position after the cloud barrier is cleared and the game transitions.
+                Arrival = Vector3.new(-6023.577, 5469.574, 2203.308),
+                ArrivalTolerance = 120,
                 MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                AttackInterval = 0.18,
             },
             {
                 Name = "Upper Skylands -> Skylands",
@@ -392,7 +394,7 @@ return function(Context)
 
             if SourceDistance > 0.05 then
                 local ArrivalCheck
-                if Route.Mode == "Touch" then
+                if Route.Mode == "Touch" or Route.Mode == "MeleePortal" then
                     ArrivalCheck = function()
                         return IsAtRouteArrival(Route, RouteOrigin) ~= nil
                     end
@@ -420,7 +422,7 @@ return function(Context)
 
             -- The portal can fire just after the approach tween completes.
             -- Check for that race before requiring the root to remain at Source.
-            if Route.Mode == "Touch" then
+            if Route.Mode == "Touch" or Route.Mode == "MeleePortal" then
                 local AlreadyArrived = IsAtRouteArrival(Route, RouteOrigin)
                 if AlreadyArrived then
                     return AlreadyArrived, true, false
@@ -436,6 +438,68 @@ return function(Context)
                 ))
                 return Root, false, false
             end
+        end
+
+        -- Sky 1 -> Sky 2 is a cloud-clear gate: use the equipped Melee Tool's
+        -- native activation path (the same tool action as a normal mouse click).
+        -- Do not use FastAttack's NPC-only RegisterAttack/RegisterHit batch here.
+        if Route.Mode == "MeleePortal" then
+            if not WeaponUtils then
+                warn("[BF Control] Melee portal unavailable: WeaponUtils not initialized")
+                return Root, false, false
+            end
+
+            local Tool = WeaponUtils.Equip("Melee")
+            if not Tool then
+                warn("[BF Control] Melee portal unavailable: no Melee tool could be equipped")
+                return Root, false, false
+            end
+
+            local Deadline = os.clock() + (Route.ActivationTimeout or 25)
+            local AttackInterval = math.clamp(tonumber(Route.AttackInterval) or 0.18, 0.12, 0.5)
+            local NextAttack = 0
+            local NextEquipAttempt = 0
+
+            warn("[BF Control] Sky portal: clearing clouds with normal Melee attacks")
+
+            repeat
+                local ArrivedRoot = IsAtRouteArrival(Route, RouteOrigin)
+                if ArrivedRoot then
+                    return ArrivedRoot, true, false
+                end
+
+                if Token ~= MovementToken or State.Generation ~= Generation then
+                    return GetRoot() or Root, false, true
+                end
+
+                local Character = LocalPlayer.Character
+                if (not Tool or Tool.Parent ~= Character) and os.clock() >= NextEquipAttempt then
+                    Tool = WeaponUtils.Equip("Melee")
+                    NextEquipAttempt = os.clock() + 0.5
+                end
+
+                if Tool and Tool.Parent == Character and os.clock() >= NextAttack then
+                    local Activated, ActivateError = WeaponUtils.Activate(Tool)
+                    if not Activated then
+                        warn("[BF Control] Melee portal attack failed: " .. tostring(ActivateError))
+                        Tool = nil
+                    end
+                    NextAttack = os.clock() + AttackInterval
+                end
+
+                task.wait(0.04)
+            until os.clock() >= Deadline
+
+            local ArrivedRoot = IsAtRouteArrival(Route, RouteOrigin)
+            if ArrivedRoot then
+                return ArrivedRoot, true, false
+            end
+
+            warn(string.format(
+                "[BF Control] Sky 1 -> Sky 2 cloud gate did not teleport within %.1fs; using direct Tween",
+                Route.ActivationTimeout or 25
+            ))
+            return GetRoot() or Root, false, false
         end
 
         -- Sky 2 -> Sky 1 is a physical portal: entering the measured trigger point
