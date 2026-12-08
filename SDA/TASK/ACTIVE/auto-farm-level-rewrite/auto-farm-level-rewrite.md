@@ -173,7 +173,7 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 ## Player attack-zone Bring and Fast Attack tuning — 2026-12-08
 
 - User clarified that NPCs do not need to stack near one anchor point; each only needs a destination inside the active player's attack range.
-- `Bring.lua` now uses the player's current `HumanoidRootPart.Position` as the attack center, matching `FastAttack.GetTargets`. The nine optional NPC slots are spread across six outer positions (78% of Attack Range) and three inner positions (45%).
+- `Bring.lua` now uses the player's current `HumanoidRootPart.Position` as the attack center, matching `FastAttack.GetTargets`. The optional NPC targets choose among sixteen outer samples (90% of Attack Range) and eight inner samples (50%), allowing more spawn-sphere intersections without stacking targets.
 - A candidate destination is valid only when its actual 3D position is inside both the candidate's own configured spawn sphere and the player's configured Attack Range sphere. NPCs already inside attack range are left where they are. A broad-phase check rejects only when the two spheres cannot intersect: spawn-origin-to-player distance greater than Bring Distance + Attack Range.
 - AutoFarm passes the current `Config.AttackRange` into Bring. The anchor remains an attack target; the other targets spread around the player instead of stacking around its spawn.
 - Fast Attack slider limits are now Attack interval 0.11–0.14 s (default 0.12 s) and Attack range 55–65 studs (default 60). `Config.lua` applies the same clamps, including to previously saved values outside these bounds.
