@@ -3,6 +3,7 @@
 return function(Context)
     local Enemies = Context.Enemies
     local Workspace = Context.Workspace or workspace
+    local State = Context.State or {}
 
     local function KeepConnection(Connection)
         if type(Context.KeepUIConnection) == "function" then
@@ -30,7 +31,10 @@ return function(Context)
 
     -- Capture each NPC's first stable root position as its spawn/leash origin.
     -- Keep it for the model's lifetime; never replace it with a later roaming position.
-    local SpawnOrigins = setmetatable({}, { __mode = "k" })
+    local SpawnOrigins = type(State.EnemySpawnOrigins) == "table"
+        and State.EnemySpawnOrigins
+        or setmetatable({}, { __mode = "k" })
+    State.EnemySpawnOrigins = SpawnOrigins
     local ModelConnections = setmetatable({}, { __mode = "k" })
 
     local function CaptureSpawnOrigin(Model)
