@@ -26,7 +26,7 @@
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Provides cancellable Tween travel, source-aware route costs, Sky 1->Sky 2 cloud clearing by simulated left mouse clicks, Sky 2->Sky 1 physical portal, direct Remote shortcuts, landing validation, and persistent hover.",
-    "Bring.lua": "Uses the anchor spawn origin as a fixed formation center, validates each NPC slot against its own spawn-leash budget, and cools down server-corrected moves.",
+    "Bring.lua": "Uses the anchor spawn origin as formation center and validates each destination inside the candidate NPC's own configured spawn-centered 3D sphere.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides the farm weapon category and Bring Distance controls.",
