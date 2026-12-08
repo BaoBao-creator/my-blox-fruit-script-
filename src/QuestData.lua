@@ -315,7 +315,7 @@ return function(Context)
     local function SelectGiver(QuestName, Origin)
         local Givers = QuestGivers[QuestName]
         if not Givers then
-            return nil
+            return nil, math.huge
         end
 
         local BestGiver
@@ -335,7 +335,7 @@ return function(Context)
             end
         end
 
-        return BestGiver
+        return BestGiver, BestDistance
     end
 
     local function GetQuestDestination(Target)
@@ -364,18 +364,35 @@ return function(Context)
     local function GetBestQuest(Level, Origin)
         Level = tonumber(Level) or 1
 
+        local BestEntry
+        local BestMin = -math.huge
+        local BestDistance = math.huge
+
+        -- Prefer the highest eligible quest level. When different quests share
+        -- that level (for example, Pirate and Marine starter quests), choose the
+        -- giver nearest to the player's actual spawn/current position.
         for Index = #Entries, 1, -1 do
             local Entry = Entries[Index]
             if Level >= Entry.Min and not Entry.IsBoss then
-                local Result = table.clone(Entry)
-                Result.QuestGiver = SelectGiver(Entry.Quest, Origin)
-                if Result.QuestGiver and GetQuestDestination(Result) then
-                    return Result
+                local Giver, Distance = SelectGiver(Entry.Quest, Origin)
+                if Giver then
+                    local Result = table.clone(Entry)
+                    Result.QuestGiver = Giver
+
+                    if GetQuestDestination(Result)
+                        and (
+                            Entry.Min > BestMin
+                            or (Entry.Min == BestMin and Distance < BestDistance)
+                        ) then
+                        BestEntry = Result
+                        BestMin = Entry.Min
+                        BestDistance = Distance
+                    end
                 end
             end
         end
 
-        return nil
+        return BestEntry
     end
 
     local function FindEntry(QuestName, MobName)
