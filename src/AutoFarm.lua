@@ -713,7 +713,8 @@ return function(Context)
                 Target.Mob,
                 Mob,
                 Config.FarmBringDistance or 200,
-                9
+                9,
+                Config.AttackRange or 60
             )
         end
 
