@@ -101,7 +101,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 ## Runtime verification
 
-Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Spawn-origin Bring may intentionally leave NPCs ungrouped when the fixed destination exceeds its conservative leash budget, or when origin/destination ground is missing, water, or at a different elevation.
+Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Spawn-origin Bring may intentionally leave NPCs ungrouped when the fixed destination falls outside that candidate's own configured spawn sphere, or when origin/destination ground is missing, water, or at a different elevation.
 
 ## 6. Remote Inspector / Logger
 
