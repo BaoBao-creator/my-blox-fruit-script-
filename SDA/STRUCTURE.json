@@ -41,19 +41,19 @@
     "STRUCTURE.json": "Selective repository map and importance metadata.",
     "TASK": {
       "ARCHIVE": {
-        "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Paused Auto Farm Level implementation and live verification task; resumes with the pending runtime checks described in its handoff."
-        },
         "ui-resize-and-layout": {
           "ui-resize-and-layout.md": "Completed resizable, scrollable control-window redesign and draggable square minimize/restore button; live Roblox input test remains unverified."
         },
         "misc-tab-walk-on-water": {
           "misc-tab-walk-on-water.md": "Paused Misc tab and Walk on Water feature; static checks passed, live runtime verification remains pending."
+        },
+        "tween-entrance-shortcuts": {
+          "tween-entrance-shortcuts.md": "Paused source-aware Sky 1/2 and Sea 1/2/3 entrance routing; M1 click input and fallback recorded, live portal verification remains pending."
         }
       },
       "ACTIVE": {
-        "tween-entrance-shortcuts": {
-          "tween-entrance-shortcuts.md": "Active source-aware entrance routing for Sky 1/2 and legacy Sea 1/2/3 shortcuts; includes measured Sky portal endpoints, cancellation, landing validation, and pending live executor verification."
+        "auto-farm-level-rewrite": {
+          "auto-farm-level-rewrite.md": "Active quest-driven Auto Farm implementation and verification; latest fix preserves all same-name quest giver Instances and selects the nearest using player position."
         }
       }
     }
