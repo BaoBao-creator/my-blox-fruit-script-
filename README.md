@@ -7,7 +7,7 @@ Lightweight Roblox executor scripts with separate loadstrings. The main entry po
 The build query parameter forces a fresh loader and versioned module URLs, avoiding stale executor HTTP caches after updates.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261208-event-driven-enemy-index-7"))()
 ```
 
 ## 1. Auto Farm Level
@@ -15,7 +15,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded. Distinct quest-giver Instances are preserved even when they share the same NPC name, and the nearest giver is selected from the player's current position.
 - Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
 - Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
-- Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
+- Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled. `EnemyUtils.lua` maintains a per-name NPC index from `Enemies.ChildAdded` / `ChildRemoved`; Fast Attack and Bring reuse that index instead of independently enumerating every enemy for name-filtered work.
 - **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
 - Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Bring raycasts both the NPC's current floor and its destination slot, rejects water/missing ground, NPCs below the ground surface, and floors more than 12 studs above or below the anchor floor, moves at most 55 studs horizontally and 8 studs vertically per step, then checks whether movement persists.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
@@ -84,7 +84,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 
 - `Config.lua` — configuration, settings migration, and persistence.
 - `UI.lua` — shared window and Farm, Attack, Misc, Shop, and Settings tabs.
-- `EnemyUtils.lua` — living enemy lookup, name-filtered targets, and dynamic spawn markers.
+- `EnemyUtils.lua` — event-maintained per-name enemy index, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`; spawn positions are read live when queried.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable travel, shortest-route selection across direct Tween and all configured Sea-specific `requestEntrance` candidates, post-remote landing validation and direct-Tween fallback, stable `AlignPosition` hover, and explicit altitude holding.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
