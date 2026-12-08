@@ -420,7 +420,7 @@ return function(Context)
                                 PendingMoves[Model] = {
                                     At = Now,
                                     SpawnOrigin = SpawnOrigin,
-                                    StartTargetDistance = (StartPosition - Destination).Magnitude,
+                                    StartTargetDistance = (StartPosition - StepDestination).Magnitude,
                                     Destination = StepDestination,
                                     StepDistance = StepDistance,
                                 }
