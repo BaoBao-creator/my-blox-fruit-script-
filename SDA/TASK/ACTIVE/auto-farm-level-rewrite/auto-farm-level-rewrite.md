@@ -119,5 +119,16 @@ Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, 
 - Static source checks: PASS — duplicate-name de-duplication now requires identical non-nil Instance references; both distinct Mole Instances are retained. AutoFarm still passes the current PlayerRoot.Position into GetBestQuest, and SelectGiver compares each retained giver's distance to that origin.
 - Live executor verification: pending. Verify in Upper Skylands and Sky 1 that the nearest same-quest giver is selected and StartQuest succeeds. Verify from Upper Skylands and Sky 1 that the nearest same-quest giver is chosen and quest acceptance still succeeds.
 
-## Current next step
+## Previous next step — duplicate Sky quest giver verification
 Verify the nearest-giver selection in a live session. If any same-named NPC pair is still selected incorrectly, capture the chosen giver's path and distance rather than adding name-specific coordinate exceptions.
+
+## Pirate vs Marine starter quest selection — 2026-12-08
+- Confirmed the two level-0 starter quests are different quest entries: Pirate uses `BanditQuest1` / Bandit Quest Giver and targets Bandits; Marine uses `MarineQuest` / Marine Leader and targets Trainees.
+- Root cause: `GetBestQuest` previously returned the first eligible entry in reverse-sorted order. Since both quests have the same minimum level, the choice depended on quest-name ordering rather than the player's spawn position. The existing nearest-giver resolver only compared duplicate giver Instances within the already-selected quest, so it could still choose the opposite faction's island.
+- Updated `SelectGiver` to return the closest giver's distance as well as its Instance. Updated `GetBestQuest` to retain the highest eligible level tier, then compare giver distances across all different quests tied at that level. This also preserves the existing same-quest duplicate-Instance behavior for locations such as the two Mole givers.
+- No NPC display-name or island coordinate is hardcoded; selection uses live quest/giver data and the player's current root position.
+- Bumped the module cache key and made the startup log report the same build ID.
+- Static verification: pending post-write review. Live Pirate/Marine spawn test: NOT RUN.
+
+## Current next step
+Test twice in a fresh/appropriate First Sea session: choose Pirates and verify the Auto Farm status/route selects `BanditQuest1` at Bandit Quest Giver; choose Marines and verify it selects `MarineQuest` at Marine Leader. Confirm neither run crosses to the opposite starter island. Then recheck the duplicate Mole giver behavior in Sky 1 and Upper Skylands.
