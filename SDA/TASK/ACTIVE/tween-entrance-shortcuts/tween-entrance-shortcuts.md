@@ -30,7 +30,8 @@ Select the shortest route to each destination while handling physical gates, dir
 - Preserve MovementToken/Generation cancellation, landing displacement/tolerance checks, direct-Tween fallback, and hover restoration.
 
 ## Verification
-- GitHub source updates: committed to the default branch, including `WeaponUtils.lua`, loader cache bump, and SDA docs.
+- GitHub source updates: committed to the default branch, including `WeaponUtils.lua`, loader cache bump, README, and SDA docs.
+- Static integration checks: PASS — measured route coordinates, three route modes, source/arrival cost formulas, Melee activation wiring, Auto Farm shared equipment, loader initialization order, and SDA index were checked from fetched source.
 - Luau compiler: NOT RUN; no repository-local compiler/test command is defined.
 - Live Roblox executor/game test: NOT RUN.
 - Must verify both Sky directions, cloud destruction via ordinary Melee activation, no premature completion after M1, route cost selection against direct Tween, and fallback on timeout.
