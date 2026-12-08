@@ -22,6 +22,7 @@ return function(Context)
     local QuestData = Context.QuestData
     local SaveSettings = Context.SaveSettings
     local FARM_MOVE_SPEED = 180
+    local FARM_ANCHOR_CLUSTER_RADIUS = 200
 
     local function GetWorldPosition(Value)
         local ValueType = typeof(Value)
@@ -465,7 +466,7 @@ return function(Context)
             return nil
         end
 
-        local Radius = math.clamp(tonumber(Config.FarmBringDistance) or 300, 30, 1000)
+        local Radius = FARM_ANCHOR_CLUSTER_RADIUS
         local RadiusSquared = Radius * Radius
         local Records = {}
 
