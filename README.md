@@ -55,7 +55,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 ## 4. Settings
 
 - **Farm weapon** selects the tool category Auto Farm equips: Melee, Sword, Gun, or Blox Fruit. The default is Melee.
-- **Bring distance** controls the maximum distance from the selected anchor to same-name mobs that Bring will move. The default is 200 studs.
+- **Bring distance** controls the maximum distance between the selected anchor's saved spawn origin and same-name candidates' saved spawn origins. The default is 200 studs.
 - Farm weapon and Bring Distance are saved here. Auto Haki and Walk on Water preferences are controlled and saved in Misc.
 
 ## 5. Shop
@@ -101,7 +101,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 ## Runtime verification
 
-Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Ground-aware Bring may intentionally leave NPCs ungrouped on water, missing ground, or a different elevation.
+Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Spawn-origin Bring may intentionally leave NPCs ungrouped when the fixed destination exceeds its conservative leash budget, or when origin/destination ground is missing, water, or at a different elevation.
 
 ## 6. Remote Inspector / Logger
 
