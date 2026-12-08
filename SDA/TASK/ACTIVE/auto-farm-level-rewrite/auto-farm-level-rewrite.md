@@ -128,7 +128,7 @@ Verify the nearest-giver selection in a live session. If any same-named NPC pair
 - Updated `SelectGiver` to return the closest giver's distance as well as its Instance. Updated `GetBestQuest` to retain the highest eligible level tier, then compare giver distances across all different quests tied at that level. This also preserves the existing same-quest duplicate-Instance behavior for locations such as the two Mole givers.
 - No NPC display-name or island coordinate is hardcoded; selection uses live quest/giver data and the player's current root position.
 - Bumped the module cache key and made the startup log report the same build ID.
-- Static verification: pending post-write review. Live Pirate/Marine spawn test: NOT RUN.
+- Static verification: PASS — source confirms highest-level priority, nearest-giver distance comparison across equal-level quest names, current player-root position passed by AutoFarm, updated module cache key, and valid STRUCTURE.json. Luau compiler: NOT RUN. Live Pirate/Marine spawn test: NOT RUN.
 
 ## Current next step
 Test twice in a fresh/appropriate First Sea session: choose Pirates and verify the Auto Farm status/route selects `BanditQuest1` at Bandit Quest Giver; choose Marines and verify it selects `MarineQuest` at Marine Leader. Confirm neither run crosses to the opposite starter island. Then recheck the duplicate Mole giver behavior in Sky 1 and Upper Skylands.
