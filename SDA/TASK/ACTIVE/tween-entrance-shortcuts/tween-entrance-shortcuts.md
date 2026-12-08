@@ -33,8 +33,9 @@ Select the shortest route to each destination while handling physical gates, dir
 - GitHub source updates: committed to the default branch, including `WeaponUtils.lua`, loader cache bump, README, and SDA docs. Current M1 backend uses simulated left mouse clicks; the previous `Tool:Activate()` method was removed.
 - Static integration checks: PASS — measured route coordinates, three route modes, source/arrival cost formulas, simulated M1 click wiring, Auto Farm shared equipment, loader initialization order, and SDA index were checked from fetched source.
 - Luau compiler: NOT RUN; no repository-local compiler/test command is defined.
-- Live Roblox executor/game test: NOT RUN.
-- Must verify both Sky directions, cloud destruction via simulated left mouse clicks, no premature completion after M1, route cost selection against direct Tween, and fallback on timeout.
+- Live Roblox executor/game test: user confirmed the simulated left mouse click now works; cloud-clear animation/input behavior is confirmed. Full Sky transition and both-direction route verification are still pending.
+- Fallback behavior: MeleePortal waits up to 25 seconds; the Sky 2 physical portal waits up to 8 seconds; Remote landing validation waits up to 2.5 seconds. On timeout/rejection, `MoveTo` continues with a direct Tween to the requested destination. This fallback is client-side movement and is not guaranteed to be accepted or completed by the server.
+- Still verify actual teleport completion in both Sky directions, route cost selection against direct Tween, and fallback behavior under live server correction.
 
 ## Next step
 Live-test Sky 1 -> Sky 2 and Sky 2 -> Sky 1. Confirm M1 visibly hits the cloud barrier and the game teleports after the barrier is cleared; inspect logs and tune activation interval/timeout only from observed results.
