@@ -3,29 +3,31 @@
 Status: ACTIVE
 
 ## Goal
-Choose the shortest movement option for each MoveTo destination by comparing direct Tween with every configured requestEntrance arrival point in the current Sea.
+Choose the best movement route for each MoveTo destination by comparing direct Tween with source-aware portal/entrance routes and configured Sea shortcuts.
 
-## Decisions
-- Use the existing `Movement.MoveTo` integration so quest-giver, spawn, and target movement share the route selector.
-- Classify the current Sea through recognized `game.PlaceId` values used by Blox Fruits scripts. Unknown places never issue entrance calls.
-- For direct movement, calculate `distance(currentPosition, target)`.
-- For each entrance, calculate `distance(expectedArrivalPosition, target)`; choose the smallest option across direct Tween and all entrances. Since requestEntrance relocates the character, do not add a physical distance-to-portal term.
-- Do not apply a minimum player distance, minimum target distance, or target-region radius cutoff. A route is chosen strictly by shortest remaining Euclidean distance.
-- Use separate `Remote` and `Arrival` values. Underwater City and Whirlpool have user-measured arrival values; other routes use provisional public-script coordinates until verified in game.
-- Current candidate list: Sea 1 Whirlpool, Skylands -> Upper Skylands, and Underwater City; Sea 2 Dock, Cafe, Ice Castle approach, Cursed Ship; Sea 3 Mansion, Castle on the Sea, Hydra Island. The Skylands -> Upper Skylands requestEntrance coordinate was captured from AnimateEntrance and then tested successfully only after clearing the cloud barrier; it does not bypass that server-side prerequisite. The reverse Sky 2 route remains removed pending separate verification.
-- After a selected remote, wait for the character root to reach its expected landing. If validation fails or the remote errors, use direct Tween from the current root.
-- Preserve cancellation/generation checks and existing hover behavior.
+## Verified Sky coordinates
+- Sky 1 -> Sky 2 source: (-4207.001, 1092.881, -372.310), ground `Workspace.Map.Sky.cloud`.
+- Sky 1 -> Sky 2 requestEntrance argument: (-6023.5767, 5469.7197, 2203.3083); expected landing: (-6023.583, 5469.574, 2203.316). The user previously tested this route successfully only after clearing the cloud barrier. The current code now approaches the measured Sky 1 source before invoking it.
+- Sky 2 -> Sky 1 physical portal source: (-6023.423, 5469.574, 2214.820), ground `Workspace.Map.SkyArea2.Meshes/Bloxfruits_SkyPathing1`.
+- Sky 2 -> Sky 1 first arrival: (-4166.610, 1093.647, -347.162); stable arrival: (-4166.610, 1092.881, -347.162), ground `Workspace.Map.Sky.ExitPoint`.
+- Teleport recorder observed 5,400.022 studs of displacement. All 20 pre-teleport samples were stable at the Source coordinate; they confirm the pre-transition position but do not reveal the approach direction.
+- The reverse route is treated as a physical portal: Tween to the captured Source and wait for the game-triggered transition. No reverse requestEntrance argument is inferred or called.
 
-## Implemented
-- Replaced route-radius and minimum-source-distance filtering with a shortest-distance selector over direct Tween and every entrance for the active Sea.
-- Added all candidate routes from the researched public route table and retained measured user arrivals for Underwater City and Whirlpool.
-- Included every entrance in the same selection process, including Whirlpool; removed the special source-position threshold.
-- Updated build identifier, README, PROJECT, and STRUCTURE.
+## Implementation
+- Keep the existing `Movement.MoveTo` integration so quest-giver, spawn, and target movement share route selection.
+- Sea classification remains gated by recognized `game.PlaceId`; unknown places never call entrance remotes.
+- Source-aware route cost is `distance(current, Source) + distance(Arrival, target)`. It is compared against direct Euclidean Tween distance.
+- Sky 1 -> Sky 2 approaches the measured Sky 1 source before invoking the known requestEntrance argument. The cloud-barrier prerequisite remains unchanged.
+- Sky 2 -> Sky 1 approaches the measured physical portal point, detects an early teleport during the approach tween, waits up to 8 seconds for the expected landing, and continues toward the requested target only after validation.
+- Remote and physical portal arrivals validate both landing tolerance and minimum displacement. Failure or timeout falls back to direct Tween from the current root.
+- The Tween primitive is shared by portal approach and final travel, preserving MovementToken/Generation cancellation. Hover is released before travel and restored after a successful HoldAfter move.
+- Existing Whirlpool, Underwater City, Sea 2, and Sea 3 routes remain otherwise unchanged.
 
 ## Verification
-- Static source/integration checks: pending.
-- Luau compiler: NOT RUN.
-- Live Roblox executor/game test: NOT RUN.
+- GitHub source update: committed.
+- Static review of the updated Movement.lua structure and route data: performed.
+- Luau compiler: NOT RUN (no repository-local compiler/test command is defined).
+- Live Roblox executor/game test: NOT RUN. Must test both Sky directions, cloud-barrier prerequisite, source approach, portal activation timeout/fallback, and a normal direct route.
 
 ## Next step
-Verify shortest-route selection with targets near several entrance locations and with a direct route shorter than all candidates. Live-test each candidate to refine provisional arrival positions and remove endpoints that are rejected by the current server.
+Live-test Sky 1 -> Sky 2 from outside the measured source and Sky 2 -> Sky 1 from Upper Skylands. Confirm the character reaches each Source, game accepts the transition, stable Arrival matches the configured tolerance, and movement continues to the target without breaking hover or cancellation.
