@@ -366,11 +366,11 @@ return function(Context)
         Refresh()
     end
 
-    MakeSlider(82, "Attack interval", "AttackSpeed", 0.11, 0.14, 0.01, function(Value)
+    MakeSlider(82, "Attack interval", "AttackSpeed", 0.12, 0.14, 0.01, function(Value)
         return string.format("%.2f s", Value)
     end)
 
-    MakeSlider(158, "Attack range", "AttackRange", 55, 65, 1, function(Value)
+    MakeSlider(158, "Attack range", "AttackRange", 55, 60, 1, function(Value)
         return string.format("%d studs", Value)
     end)
 
