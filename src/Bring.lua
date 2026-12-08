@@ -258,7 +258,7 @@ return function(Context)
         end
     end
 
-    local function Bring(Name, Anchor, MaxDistance, MaxTargets)
+    local function Bring(Name, Anchor, ConfiguredSphereRadius, MaxTargets)
         local Now = os.clock()
         if Now - LastBringAt < BRING_INTERVAL then
             return 0
@@ -275,7 +275,7 @@ return function(Context)
 
         LastBringAt = Now
 
-        local SpawnSphereRadius = math.clamp(tonumber(MaxDistance) or 200, 30, 1000)
+        local SpawnSphereRadius = math.clamp(tonumber(ConfiguredSphereRadius) or 200, 30, 1000)
         local TargetLimit = math.clamp(
             math.floor(tonumber(MaxTargets) or MAX_GROUP_TARGETS),
             1,
