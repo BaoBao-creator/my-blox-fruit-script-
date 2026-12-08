@@ -466,7 +466,7 @@ return function(Context)
         end
 
         -- Sky 1 -> Sky 2 is a cloud-clear gate: use the equipped Melee Tool's
-        -- native activation path (the same tool action as a normal mouse click).
+        -- simulated left mouse input so the game receives its normal M1 input path.
         -- Do not use FastAttack's NPC-only RegisterAttack/RegisterHit batch here.
         if Route.Mode == "MeleePortal" then
             if not WeaponUtils then
@@ -504,9 +504,9 @@ return function(Context)
                 end
 
                 if Tool and Tool.Parent == Character and os.clock() >= NextAttack then
-                    local Activated, ActivateError = WeaponUtils.Activate(Tool)
-                    if not Activated then
-                        warn("[BF Control] Melee portal attack failed: " .. tostring(ActivateError))
+                    local Clicked, ClickError = WeaponUtils.ClickMouse1(Tool)
+                    if not Clicked then
+                        warn("[BF Control] Melee portal click failed: " .. tostring(ClickError))
                         Tool = nil
                     end
                     NextAttack = os.clock() + AttackInterval
