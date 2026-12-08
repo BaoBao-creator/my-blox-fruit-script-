@@ -1,6 +1,5 @@
--- Blox Fruits | Shared Tool Equipment and Native Activation
--- Tool:Activate() raises the normal Tool.Activated signal, equivalent to using
--- the equipped tool's normal activation path rather than FastAttack remotes.
+-- Blox Fruits | Shared Tool Equipment and Mouse Input
+-- Provides actual simulated left-click input for action-gated movement.
 
 return function(Context)
     local LocalPlayer = Context.LocalPlayer
