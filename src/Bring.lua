@@ -21,34 +21,9 @@ return function(Context)
     local SPAWN_ORIGIN_TOLERANCE = 8
     local REJECTED_MOVE_COOLDOWN = 8
     local MAX_GROUP_TARGETS = 9
-
-    local function BuildFormationOffsets(AttackRange)
-        local Offsets = {}
-        local OuterRadius = AttackRange * 0.90
-        local InnerRadius = AttackRange * 0.50
-
-        -- Sixteen outer samples maximize useful pull distance while eight inner
-        -- samples provide alternatives when terrain/height rejects an outer slot.
-        for Index = 1, 16 do
-            local Angle = (Index - 1) * (2 * math.pi / 16)
-            Offsets[#Offsets + 1] = Vector3.new(
-                math.cos(Angle) * OuterRadius,
-                0,
-                math.sin(Angle) * OuterRadius
-            )
-        end
-
-        for Index = 1, 8 do
-            local Angle = math.pi / 16 + (Index - 1) * (2 * math.pi / 8)
-            Offsets[#Offsets + 1] = Vector3.new(
-                math.cos(Angle) * InnerRadius,
-                0,
-                math.sin(Angle) * InnerRadius
-            )
-        end
-
-        return Offsets
-    end
+    local MAX_SLOT_GROUND_PROBES = 3
+    local ATTACK_RANGE_MARGIN = 2
+    local SPAWN_GROUND_RETRY_INTERVAL = 3
 
     local GroundParams = RaycastParams.new()
     GroundParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -66,6 +41,7 @@ return function(Context)
     local FailedUntil = setmetatable({}, { __mode = "k" })
     local SlotsByModel = setmetatable({}, { __mode = "k" })
     local SlotOwners = {}
+    local SpawnGroundCache = setmetatable({}, { __mode = "k" })
 
     local function GetHumanoid(Model)
         return Model and Model:FindFirstChildOfClass("Humanoid") or nil
@@ -137,19 +113,149 @@ return function(Context)
         )
     end
 
+    local function GetCachedSpawnGround(Model, SpawnOrigin, Now)
+        local Cached = SpawnGroundCache[Model]
+        if Cached and Cached.Origin == SpawnOrigin then
+            if Cached.Ground then
+                return Cached.Ground
+            end
+
+            -- A failed raycast may mean the spawn terrain is not streamed yet.
+            if Now - Cached.CheckedAt < SPAWN_GROUND_RETRY_INTERVAL then
+                return nil
+            end
+        end
+
+        local Ground = GetGroundAt(SpawnOrigin, SpawnOrigin.Y)
+        SpawnGroundCache[Model] = {
+            Origin = SpawnOrigin,
+            Ground = Ground,
+            CheckedAt = Now,
+        }
+        return Ground
+    end
+
+    -- Solve the horizontal cross-section of the two 3D spheres at the NPC's
+    -- expected grounded root height. Radial distance is solved continuously.
+    local function GetIntersectionSlot(
+        AttackOrigin,
+        AttackRange,
+        AttackGroundY,
+        SpawnOrigin,
+        SpawnSphereRadius,
+        RootClearance,
+        SlotIndex,
+        SlotCount
+    )
+        local TargetY = AttackGroundY + RootClearance + 0.5
+        local SafeAttackRadius = math.max(0, AttackRange - ATTACK_RANGE_MARGIN)
+        local AttackHeight = TargetY - AttackOrigin.Y
+        local SpawnHeight = TargetY - SpawnOrigin.Y
+
+        local AttackRadiusSquared = SafeAttackRadius * SafeAttackRadius - AttackHeight * AttackHeight
+        local SpawnRadiusSquared = SpawnSphereRadius * SpawnSphereRadius - SpawnHeight * SpawnHeight
+        if AttackRadiusSquared <= 0 or SpawnRadiusSquared <= 0 then
+            return nil
+        end
+
+        local AttackHorizontalRadius = math.sqrt(AttackRadiusSquared)
+        local SpawnHorizontalRadius = math.sqrt(SpawnRadiusSquared)
+        local MinimumRadius = math.min(
+            AttackHorizontalRadius * 0.5,
+            SpawnHorizontalRadius * 0.5
+        )
+        if MinimumRadius <= 1 then
+            return nil
+        end
+
+        local OffsetX = SpawnOrigin.X - AttackOrigin.X
+        local OffsetZ = SpawnOrigin.Z - AttackOrigin.Z
+        local CenterDistance = math.sqrt(OffsetX * OffsetX + OffsetZ * OffsetZ)
+        local BaseAngle = CenterDistance > 0.001 and math.atan2(OffsetZ, OffsetX) or 0
+
+        local FullCircle = false
+        local HalfAngle = math.pi
+
+        if CenterDistance <= 0.001
+            or CenterDistance + MinimumRadius <= SpawnHorizontalRadius then
+            FullCircle = true
+        else
+            -- If the player is inside the spawn cross-section, directions
+            -- must fit the minimum-spacing ring. Otherwise, rays must enter
+            -- the spawn sphere before reaching the safe attack boundary.
+            local BoundaryRadius = CenterDistance <= SpawnHorizontalRadius
+                and MinimumRadius
+                or AttackHorizontalRadius
+
+            local CosLimit = (
+                CenterDistance * CenterDistance
+                + BoundaryRadius * BoundaryRadius
+                - SpawnHorizontalRadius * SpawnHorizontalRadius
+            ) / (2 * CenterDistance * BoundaryRadius)
+
+            if CosLimit > 1.0001 then
+                return nil
+            end
+
+            if CosLimit <= -1 then
+                FullCircle = true
+            else
+                HalfAngle = math.acos(math.clamp(CosLimit, -1, 1))
+            end
+        end
+
+        local RelativeAngle
+        if FullCircle then
+            RelativeAngle = (SlotIndex - 1) * (2 * math.pi / SlotCount)
+        else
+            local SlotFraction = SlotCount <= 1
+                and 0.5
+                or (SlotIndex - 1) / (SlotCount - 1)
+            RelativeAngle = (SlotFraction * 2 - 1) * HalfAngle
+        end
+
+        local Projection = CenterDistance * math.cos(RelativeAngle)
+        local PerpendicularSquared = math.max(
+            0,
+            CenterDistance * CenterDistance - Projection * Projection
+        )
+        local Discriminant = SpawnHorizontalRadius * SpawnHorizontalRadius
+            - PerpendicularSquared
+        if Discriminant < -0.01 then
+            return nil
+        end
+
+        local RootDiscriminant = math.sqrt(math.max(0, Discriminant))
+        local EntryDistance = Projection - RootDiscriminant
+        local ExitDistance = Projection + RootDiscriminant
+        local Radius = math.max(MinimumRadius, EntryDistance, 0)
+
+        if Radius > ExitDistance + 0.05
+            or Radius > AttackHorizontalRadius + 0.05 then
+            return nil
+        end
+
+        local Angle = BaseAngle + RelativeAngle
+        return Vector3.new(
+            AttackOrigin.X + math.cos(Angle) * Radius,
+            TargetY,
+            AttackOrigin.Z + math.sin(Angle) * Radius
+        )
+    end
+
     local function GetSafeDestination(
         AttackOrigin,
         AttackRange,
         AttackGroundY,
-        SlotInfo,
-        Model,
-        Root,
-        Humanoid,
+        ProposedPosition,
         SpawnOrigin,
         SpawnSphereRadius,
-        SourceGround
+        SourceGround,
+        RootClearance
     )
-        if typeof(SpawnOrigin) ~= "Vector3" or not SourceGround or not SlotInfo then
+        if typeof(SpawnOrigin) ~= "Vector3"
+            or typeof(ProposedPosition) ~= "Vector3"
+            or not SourceGround then
             return nil
         end
 
@@ -158,22 +264,19 @@ return function(Context)
             return nil
         end
 
-        local Ground = SlotInfo.Ground
-        local SlotXZ = SlotInfo.Position
-        if not Ground or not SlotXZ
+        local Ground = GetGroundAt(ProposedPosition, AttackOrigin.Y)
+        if not Ground
             or math.abs(Ground.Y - AttackGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
             return nil
         end
 
-        local RootClearance = GetRootClearance(Model, Root, Humanoid)
         local Destination = Vector3.new(
-            SlotXZ.X,
+            ProposedPosition.X,
             Ground.Y + RootClearance + 0.5,
-            SlotXZ.Z
+            ProposedPosition.Z
         )
 
-        -- A valid destination must be inside both spheres:
-        -- the NPC's own spawn leash and the player's actual Fast Attack range.
+        -- Final 3D checks remain authoritative after snapping to real terrain.
         if (Destination - SpawnOrigin).Magnitude > SpawnSphereRadius then
             return nil
         end
@@ -204,27 +307,34 @@ return function(Context)
         AttackOrigin,
         AttackRange,
         AttackGroundY,
-        FormationSlots,
         SpawnSphereRadius
     )
-        local function GetDestination(Index)
-            return GetSafeDestination(
-                AttackOrigin,
-                AttackRange,
-                AttackGroundY,
-                FormationSlots[Index],
-                Model,
-                Root,
-                Humanoid,
-                SpawnOrigin,
-                SpawnSphereRadius,
-                SourceGround
-            )
-        end
+        local RootClearance = GetRootClearance(Model, Root, Humanoid)
 
         local Existing = SlotsByModel[Model]
         if Existing and SlotOwners[Existing] == Model then
-            local Destination = GetDestination(Existing)
+            local ProposedPosition = GetIntersectionSlot(
+                AttackOrigin,
+                AttackRange,
+                AttackGroundY,
+                SpawnOrigin,
+                SpawnSphereRadius,
+                RootClearance,
+                Existing,
+                MAX_GROUP_TARGETS
+            )
+
+            local Destination = ProposedPosition and GetSafeDestination(
+                AttackOrigin,
+                AttackRange,
+                AttackGroundY,
+                ProposedPosition,
+                SpawnOrigin,
+                SpawnSphereRadius,
+                SourceGround,
+                RootClearance
+            ) or nil
+
             if Destination then
                 return Existing, Destination
             end
@@ -232,30 +342,61 @@ return function(Context)
             ReleaseSlot(Model)
         end
 
-        local BestSlot = nil
-        local BestDestination = nil
-        local BestTravelDistance = math.huge
-
-        for Index = 1, #FormationSlots do
+        local Options = {}
+        for Index = 1, MAX_GROUP_TARGETS do
             if not SlotOwners[Index] or SlotOwners[Index] == Model then
-                local Destination = GetDestination(Index)
-                if Destination then
-                    local TravelDistance = (Destination - Root.Position).Magnitude
-                    if TravelDistance < BestTravelDistance then
-                        BestSlot = Index
-                        BestDestination = Destination
-                        BestTravelDistance = TravelDistance
-                    end
+                local ProposedPosition = GetIntersectionSlot(
+                    AttackOrigin,
+                    AttackRange,
+                    AttackGroundY,
+                    SpawnOrigin,
+                    SpawnSphereRadius,
+                    RootClearance,
+                    Index,
+                    MAX_GROUP_TARGETS
+                )
+
+                if ProposedPosition then
+                    Options[#Options + 1] = {
+                        Index = Index,
+                        Position = ProposedPosition,
+                        TravelDistance = (ProposedPosition - Root.Position).Magnitude,
+                    }
                 end
             end
         end
 
-        if BestSlot then
-            SlotsByModel[Model] = BestSlot
-            SlotOwners[BestSlot] = Model
+        -- Prefer the geometrically closest slot, but only raycast a small
+        -- number of candidates instead of probing every formation point.
+        table.sort(Options, function(A, B)
+            if A.TravelDistance ~= B.TravelDistance then
+                return A.TravelDistance < B.TravelDistance
+            end
+            return A.Index < B.Index
+        end)
+
+        local ProbeCount = math.min(MAX_SLOT_GROUND_PROBES, #Options)
+        for OptionIndex = 1, ProbeCount do
+            local Option = Options[OptionIndex]
+            local Destination = GetSafeDestination(
+                AttackOrigin,
+                AttackRange,
+                AttackGroundY,
+                Option.Position,
+                SpawnOrigin,
+                SpawnSphereRadius,
+                SourceGround,
+                RootClearance
+            )
+
+            if Destination then
+                SlotsByModel[Model] = Option.Index
+                SlotOwners[Option.Index] = Model
+                return Option.Index, Destination
+            end
         end
 
-        return BestSlot, BestDestination
+        return nil, nil
     end
 
     local function VerifyPreviousMove(Model, Root, Now)
@@ -347,17 +488,6 @@ return function(Context)
             return 0
         end
 
-        local Offsets = BuildFormationOffsets(AttackRange)
-        local FormationSlots = {}
-        for Index, Offset in ipairs(Offsets) do
-            local SlotXZ = AttackOrigin + Vector3.new(Offset.X, 0, Offset.Z)
-            local Ground = GetGroundAt(SlotXZ, AttackOrigin.Y)
-            FormationSlots[Index] = {
-                Position = SlotXZ,
-                Ground = Ground,
-            }
-        end
-
         -- The anchor remains the first attack target. Other NPCs are spread
         -- around the player inside the actual attack sphere.
         PendingMoves[Anchor] = nil
@@ -436,7 +566,7 @@ return function(Context)
 
             if Model.Parent == Enemies and Root and Humanoid and Humanoid.Health > 0 then
                 local SpawnOrigin = Candidate.SpawnOrigin
-                local SourceGround = GetGroundAt(SpawnOrigin, SpawnOrigin.Y)
+                local SourceGround = GetCachedSpawnGround(Model, SpawnOrigin, Now)
 
                 if not SourceGround
                     or SpawnOrigin.Y < SourceGround.Y + 0.5
@@ -453,7 +583,6 @@ return function(Context)
                         AttackOrigin,
                         AttackRange,
                         AttackGround.Y,
-                        FormationSlots,
                         SpawnSphereRadius
                     )
 
@@ -514,6 +643,9 @@ return function(Context)
                                 ReleaseSlot(Model)
                             end
                         end
+                    else
+                        FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
+                        ReleaseSlot(Model)
                     end
                 end
             end
