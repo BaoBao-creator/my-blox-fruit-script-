@@ -366,18 +366,10 @@ return function(Context)
 
             if Model.Parent == Enemies and Root and Humanoid and Humanoid.Health > 0 then
                 local SpawnOrigin = Candidate.SpawnOrigin
-                local CurrentSpawnDistance = (Root.Position - SpawnOrigin).Magnitude
+                local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin)
 
-                -- If the server has already pushed the NPC outside our conservative
-                -- leash estimate, let it settle instead of chasing the rejected transform.
-                if CurrentSpawnDistance > SPAWN_LEASH_RADIUS then
-                    FailedUntil[Model] = Now + REJECTED_MOVE_COOLDOWN
-                    ReleaseSlot(Model)
-                else
-                    local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin)
-
-                    if Slot then
-                        local Destination = GetSafeDestination(
+                if Slot then
+                    local Destination = GetSafeDestination(
                         AnchorOrigin,
                         AnchorGround.Y,
                         Offsets[Slot],
@@ -409,12 +401,15 @@ return function(Context)
                         )
                         local MoveDelta = HorizontalMove + Vector3.new(0, VerticalMove, 0)
                         local StepDestination = Root.Position + MoveDelta
+
+                        -- Component-wise caps can bend the step outside the leash sphere.
+                        -- In that case, use the already-validated final destination instead.
                         if (StepDestination - SpawnOrigin).Magnitude > SPAWN_LEASH_RADIUS then
                             MoveDelta = Delta
                             StepDestination = Destination
                         end
-                        local StepDistance = MoveDelta.Magnitude
 
+                        local StepDistance = MoveDelta.Magnitude
                         if Delta.Magnitude > DESTINATION_TOLERANCE and StepDistance > 0.01 then
                             local StartPosition = Root.Position
 
@@ -444,7 +439,6 @@ return function(Context)
                                 ReleaseSlot(Model)
                             end
                         end
-                    end
                     end
                 end
             end
