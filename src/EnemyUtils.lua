@@ -109,7 +109,7 @@ return function(Context)
         -- Some streamed models are parented before HumanoidRootPart arrives.
         -- Capture on that first child event rather than sampling a later roaming position.
         if not SpawnOrigins[Model] and not ModelConnections[Model] then
-            ModelConnections[Model] = Model.ChildAdded:Connect(function(Child)
+            ModelConnections[Model] = KeepConnection(Model.ChildAdded:Connect(function(Child)
                 if Child.Name == "HumanoidRootPart" or Child == Model.PrimaryPart then
                     CaptureSpawnOrigin(Model)
                     local Connection = ModelConnections[Model]
@@ -118,7 +118,7 @@ return function(Context)
                         ModelConnections[Model] = nil
                     end
                 end
-            end)
+            end))
         end
     end
 
