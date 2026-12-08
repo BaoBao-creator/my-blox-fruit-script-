@@ -9,7 +9,7 @@ Implement and stabilize the quest-driven Auto Farm Level feature as a modular ru
 - Use live `ReplicatedStorage.Quests` and `GuideModule.Data.NPCList`; do not hardcode quest/NPC coordinates.
 - Capture both arguments from `QuestUpdate.OnClientEvent`; use visible quest UI as a fallback for active quest/progress.
 - Skip boss quests. Explicit tier flags take precedence; count-one single-objective quests are the fallback classifier. Exclude Bartilo/Citizen special chains.
-- Bring Distance defaults to **200 studs**. It is the maximum scan distance from the selected anchor, not a verified server leash distance or a single-move distance.
+- Bring Distance defaults to **200 studs**. It is the radius of each candidate NPC's own spawn-centered 3D sphere; the assigned destination must be inside that sphere. The same value is also used for initial same-name cluster scoring.
 - Farm-controlled hits must filter to the exact active quest mob.
 - Auto Farm uses temporary attack/LOCK overrides and must not alter the manual Fast Attack toggle or persisted LOCK preference.
 - Settings dropdown selects Melee, Sword, Gun, or Blox Fruit and persists the choice.
@@ -153,21 +153,24 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - User reported that NPCs no longer disappear but can remain visually/staticly stuck when Bring repeatedly repositions them against a server spawn/leash correction. The requested change was to use a stable spawn center and radius rather than treating each NPC's current position as the center.
 - `EnemyUtils.lua` now captures each model's first available HumanoidRootPart/PrimaryPart position as `SpawnOrigin`. The map is weak-keyed and stored in shared `State.EnemySpawnOrigins`, so a loader reload does not replace the original point with a later roaming/corrected position. A model ChildAdded listener handles streamed models whose root arrives after the model is parented.
 - `Bring.lua` now uses the anchor's `SpawnOrigin` as the fixed formation center. Candidate range and slot cleanup use candidate spawn origins; source-floor validation raycasts from each candidate's spawn origin; formation destinations are checked against that candidate's own spawn origin. Current NPC position is used only to calculate the actual movement delta and verify the result.
-- The first implementation used an unverified 40-stud leash estimate with an 8-stud margin (32-stud destination budget). This was later superseded: the user observed in-game that NPCs are pulled back only when moved roughly 200 studs or farther from spawn. Current working settings are a 200-stud estimated leash and 20-stud margin (180-stud destination budget); the exact server threshold is still unconfirmed. Server correction near the captured origin triggers an 8-second cooldown rather than repeated push attempts.
+- Historical intermediate rule: 40-stud leash / 32-stud destination budget, later raised to 200 / 180 based on user observation. Both margin-based rules are superseded by the per-NPC sphere semantics recorded below. Server correction near the captured origin still triggers an 8-second cooldown rather than repeated push attempts.
 - Kept existing ground/water/cross-floor checks, 10-target group cap, four-move pass cap, and 0.4-second verification interval.
-- Bumped build ID to `20261208-spawn-origin-leash-200-9`; README launch URL uses the matching query.
+- Bumped build ID to `20261208-per-npc-spawn-sphere-200-10`; README launch URL uses the matching query.
 - Static verification: source and loader references re-fetched after edits; the shared spawn-origin registry is exported and consumed by Bring; Bring no longer uses the anchor's current position as its formation center; target slot validation is measured from each NPC's immutable origin. Luau compiler and live Roblox tests: NOT RUN.
-- First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. The earlier 40-stud setting was too restrictive per the user's observation; the replacement uses a 180-stud destination budget under a 200-stud estimated leash. Confirm whether moved NPCs stay in place or snap back, then adjust from measured distances.
+- First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. The current rule is destination distance <= the full configured per-NPC sphere radius (200 by default), with no margin. Confirm whether destinations near the sphere boundary persist or are corrected by the server.
 
-## Leash estimate correction — 2026-12-08
+## Per-NPC spawn-sphere semantics — 2026-12-08
 
-- User clarified from live observation that NPCs appear to return to their own spawn only after being moved roughly 200 studs or farther away; therefore, the previous 40-stud cap was much too restrictive.
-- Updated `Bring.lua` to `SPAWN_LEASH_RADIUS = 200`, `SPAWN_LEASH_MARGIN = 20`, giving a 180-stud destination budget. The step guard now also uses the 200-stud estimate.
-- This is an observation-based estimate, not a confirmed server constant. Keep the server-correction verification and cooldown; calibrate further from accepted/rejected positions if needed.
-- Updated loader build ID to `20261208-spawn-origin-leash-200-9`.
+- User clarified the intended rule: each NPC has its own 3D sphere centered on its immutable `SpawnOrigin`; a proposed Bring destination is allowed exactly when the destination point lies inside that NPC's sphere.
+- The configured `FarmBringDistance` is the sphere radius (200 studs by default). No 20-stud margin is subtracted.
+- The anchor's immutable spawn origin remains the fixed center for formation slots. Candidate NPCs are not filtered merely because their spawn origins are more than `FarmBringDistance` from the anchor. The actual destination-to-candidate-origin 3D distance is the eligibility test.
+- `GetSlot` uses a horizontal pre-check only to avoid obviously unreachable slots; `GetSafeDestination` performs the authoritative full 3D radius check. The step guard uses the same configured radius.
+- The same setting is also used by Auto Farm as its initial same-name cluster-search radius.
+- Build ID updated to `20261208-per-npc-spawn-sphere-200-10`.
+- Static checks must verify no 180-stud margin remains, no candidate-to-anchor spawn-distance rejection remains, and the destination check uses the configured radius. Live boundary behavior remains unverified.
 
 ## Current next step
 
-- Rejoin a fresh server before the first test so new NPC models are registered at their actual spawn positions; the first build with spawn-origin tracking cannot recover an origin for models already moved before it loaded.
-- Start the new build with Bring enabled on a broad, flat spawn area. Verify NPCs can be grouped at distances previously blocked by the 32-stud budget, but do not snap back to spawn; check that combat still registers XP/progress.
-- If any NPC is pulled back, record its spawn origin, destination distance, and root position before/0.4 seconds after the move. Tune the 200/180 values from those observations rather than guessing.
+- Rejoin a fresh server so new NPC instances capture their true spawn origins before any Bring movement.
+- Verify the exact rule: a candidate whose assigned destination is within 200 studs of its own spawn origin may be brought, even if its spawn origin is more than 200 studs from the anchor; a candidate whose assigned destination is outside its own 200-stud sphere must not be moved.
+- Check near-boundary cases in 3D, including vertical separation, and note any server correction after 0.4 seconds. Do not add a margin unless runtime evidence demonstrates that the server requires one.
