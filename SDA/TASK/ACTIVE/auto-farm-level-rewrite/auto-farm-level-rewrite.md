@@ -116,7 +116,8 @@ Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, 
 - Root cause confirmed in `QuestData.AddQuestGiver`: records were de-duplicated by `NPCName`, so one distinct Mole Instance was discarded.
 - Corrected de-duplication to use Instance identity when present. Name-based de-duplication now applies only to fallback records where both Instances are nil.
 - `AutoFarm.RunFarmStep` already passes `PlayerRoot.Position` to `QuestData.GetBestQuest`; `SelectGiver` already compares the distance to every retained giver. Keeping both records allows a player in Upper Skylands to select the Upper Skylands Mole.
-- Static source checks: pending. Live executor verification: pending. Verify from Upper Skylands and Sky 1 that the nearest same-quest giver is chosen and quest acceptance still succeeds.
+- Static source checks: PASS — duplicate-name de-duplication now requires identical non-nil Instance references; both distinct Mole Instances are retained. AutoFarm still passes the current PlayerRoot.Position into GetBestQuest, and SelectGiver compares each retained giver's distance to that origin.
+- Live executor verification: pending. Verify in Upper Skylands and Sky 1 that the nearest same-quest giver is selected and StartQuest succeeds. Verify from Upper Skylands and Sky 1 that the nearest same-quest giver is chosen and quest acceptance still succeeds.
 
 ## Current next step
 Verify the nearest-giver selection in a live session. If any same-named NPC pair is still selected incorrectly, capture the chosen giver's path and distance rather than adding name-specific coordinate exceptions.
