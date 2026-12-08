@@ -18,10 +18,7 @@ return function(Context)
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local DESTINATION_TOLERANCE = 7
     local VERIFY_TOLERANCE = 7
-    local SPAWN_LEASH_RADIUS = 200
-    local SPAWN_LEASH_MARGIN = 20
     local SPAWN_ORIGIN_TOLERANCE = 8
-    local MAX_ALLOWED_LEASH_RADIUS = SPAWN_LEASH_RADIUS - SPAWN_LEASH_MARGIN
     local REJECTED_MOVE_COOLDOWN = 8
     local MAX_GROUP_TARGETS = 9
 
@@ -124,7 +121,7 @@ return function(Context)
         )
     end
 
-    local function GetSafeDestination(AnchorOrigin, AnchorGroundY, Offset, Model, Root, Humanoid, SpawnOrigin)
+    local function GetSafeDestination(AnchorOrigin, AnchorGroundY, Offset, Model, Root, Humanoid, SpawnOrigin, SpawnSphereRadius)
         if typeof(SpawnOrigin) ~= "Vector3" then
             return nil
         end
@@ -155,8 +152,8 @@ return function(Context)
             SlotXZ.Z
         )
 
-        -- Never request a destination outside the conservative spawn-leash budget.
-        if (Destination - SpawnOrigin).Magnitude > MAX_ALLOWED_LEASH_RADIUS then
+        -- The destination must be inside this NPC's own 3D sphere centered on SpawnOrigin.
+        if (Destination - SpawnOrigin).Magnitude > SpawnSphereRadius then
             return nil
         end
 
@@ -173,7 +170,7 @@ return function(Context)
         end
     end
 
-    local function GetSlot(Model, SpawnOrigin, AnchorOrigin)
+    local function GetSlot(Model, SpawnOrigin, AnchorOrigin, SpawnSphereRadius)
         local Existing = SlotsByModel[Model]
         if Existing then
             return Existing
@@ -194,7 +191,7 @@ return function(Context)
                 local Delta = SlotPosition - SpawnOrigin
                 local HorizontalDistance = Vector3.new(Delta.X, 0, Delta.Z).Magnitude
 
-                if HorizontalDistance <= MAX_ALLOWED_LEASH_RADIUS
+                if HorizontalDistance <= SpawnSphereRadius
                     and HorizontalDistance < BestDistance then
                     BestSlot = Index
                     BestDistance = HorizontalDistance
@@ -243,7 +240,7 @@ return function(Context)
         return false
     end
 
-    local function CleanupSlots(Name, AnchorOrigin, DistanceLimit)
+    local function CleanupSlots(Name)
         for Model in pairs(SlotsByModel) do
             local Humanoid = GetHumanoid(Model)
             local Root = GetRoot(Model)
@@ -254,8 +251,7 @@ return function(Context)
                 or not Humanoid
                 or Humanoid.Health <= 0
                 or not Root
-                or not SpawnOrigin
-                or (SpawnOrigin - AnchorOrigin).Magnitude > DistanceLimit then
+                or not SpawnOrigin then
                 PendingMoves[Model] = nil
                 ReleaseSlot(Model)
             end
@@ -279,7 +275,7 @@ return function(Context)
 
         LastBringAt = Now
 
-        local DistanceLimit = math.clamp(tonumber(MaxDistance) or 200, 30, 1000)
+        local SpawnSphereRadius = math.clamp(tonumber(MaxDistance) or 200, 30, 1000)
         local TargetLimit = math.clamp(
             math.floor(tonumber(MaxTargets) or MAX_GROUP_TARGETS),
             1,
@@ -301,7 +297,7 @@ return function(Context)
         -- is the fixed center of the formation.
         PendingMoves[Anchor] = nil
         ReleaseSlot(Anchor)
-        CleanupSlots(Name, AnchorOrigin, DistanceLimit)
+        CleanupSlots(Name)
 
         local Candidates = {}
 
@@ -324,22 +320,23 @@ return function(Context)
                             -- Current position is used only later to calculate the move delta.
                             local OriginDistance = (SpawnOrigin - AnchorOrigin).Magnitude
 
-                            if OriginDistance <= DistanceLimit then
-                                Candidates[#Candidates + 1] = {
-                                    Model = Model,
-                                    SpawnOrigin = SpawnOrigin,
-                                    OriginDistance = OriginDistance,
-                                    Slot = SlotsByModel[Model],
-                                    LastMoved = LastMovedAt[Model] or -math.huge,
-                                }
-                            end
+                            -- Do not reject by spawn-to-anchor distance. The actual
+                            -- destination is checked against this NPC's own spawn sphere.
+                            Candidates[#Candidates + 1] = {
+                                Model = Model,
+                                SpawnOrigin = SpawnOrigin,
+                                OriginDistance = OriginDistance,
+                                Slot = SlotsByModel[Model],
+                                LastMoved = LastMovedAt[Model] or -math.huge,
+                            }
                         end
                     end
                 end
             end
         end
 
-        -- Preserve existing slots first, then prefer NPCs with nearby spawn origins.
+        -- Preserve existing slots first, then prefer candidates whose spawn origins are
+        -- closest to the anchor. Eligibility itself is decided by the per-NPC sphere test.
         table.sort(Candidates, function(A, B)
             if (A.Slot ~= nil) ~= (B.Slot ~= nil) then
                 return A.Slot ~= nil
@@ -366,7 +363,7 @@ return function(Context)
 
             if Model.Parent == Enemies and Root and Humanoid and Humanoid.Health > 0 then
                 local SpawnOrigin = Candidate.SpawnOrigin
-                local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin)
+                local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin, SpawnSphereRadius)
 
                 if Slot then
                     local Destination = GetSafeDestination(
@@ -376,7 +373,8 @@ return function(Context)
                         Model,
                         Root,
                         Humanoid,
-                        SpawnOrigin
+                        SpawnOrigin,
+                        SpawnSphereRadius
                     )
 
                     if not Destination then
@@ -404,7 +402,7 @@ return function(Context)
 
                         -- Component-wise caps can bend the step outside the leash sphere.
                         -- In that case, use the already-validated final destination instead.
-                        if (StepDestination - SpawnOrigin).Magnitude > SPAWN_LEASH_RADIUS then
+                        if (StepDestination - SpawnOrigin).Magnitude > SpawnSphereRadius then
                             MoveDelta = Delta
                             StepDestination = Destination
                         end
