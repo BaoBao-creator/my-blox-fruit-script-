@@ -24,13 +24,13 @@ return function(Context)
 
     local function BuildFormationOffsets(AttackRange)
         local Offsets = {}
-        local OuterRadius = AttackRange * 0.82
-        local InnerRadius = AttackRange * 0.48
+        local OuterRadius = AttackRange * 0.90
+        local InnerRadius = AttackRange * 0.50
 
-        -- Sixteen candidate slots give each NPC more chances to fit the
-        -- intersection of its own spawn sphere and the player's attack sphere.
-        for Index = 1, 8 do
-            local Angle = (Index - 1) * (2 * math.pi / 8)
+        -- Sixteen outer samples maximize useful pull distance while eight inner
+        -- samples provide alternatives when terrain/height rejects an outer slot.
+        for Index = 1, 16 do
+            local Angle = (Index - 1) * (2 * math.pi / 16)
             Offsets[#Offsets + 1] = Vector3.new(
                 math.cos(Angle) * OuterRadius,
                 0,
@@ -39,7 +39,7 @@ return function(Context)
         end
 
         for Index = 1, 8 do
-            local Angle = math.pi / 8 + (Index - 1) * (2 * math.pi / 8)
+            local Angle = math.pi / 16 + (Index - 1) * (2 * math.pi / 8)
             Offsets[#Offsets + 1] = Vector3.new(
                 math.cos(Angle) * InnerRadius,
                 0,
