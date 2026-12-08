@@ -148,14 +148,14 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Remaining audit items: consider caching quest UI progress text updates if QuestUpdate snapshots frequently omit Progress; consider event-driven Auto Haki wakeups; measure the actual runtime cost of LOCK property writes and the standalone Remote Inspector before changing their cadence.
 
 
-## Fixed spawn-origin Bring — 2026-12-08
+## Fixed spawn-origin Bring — 2026-12-08 (superseded formation center)
 
 - User reported that NPCs no longer disappear but can remain visually/staticly stuck when Bring repeatedly repositions them against a server spawn/leash correction. The requested change was to use a stable spawn center and radius rather than treating each NPC's current position as the center.
 - `EnemyUtils.lua` now captures each model's first available HumanoidRootPart/PrimaryPart position as `SpawnOrigin`. The map is weak-keyed and stored in shared `State.EnemySpawnOrigins`, so a loader reload does not replace the original point with a later roaming/corrected position. A model ChildAdded listener handles streamed models whose root arrives after the model is parented.
 - `Bring.lua` uses the anchor's `SpawnOrigin` as the fixed formation center. A candidate is eligible only when its proposed destination lies within the 3D sphere centered on that candidate's own `SpawnOrigin`; current NPC position is used only for the movement delta and result verification.
 - Historical intermediate rule: 40-stud leash / 32-stud destination budget, later raised to 200 / 180 based on user observation. Both margin-based rules are superseded by the per-NPC sphere semantics recorded below. Server correction near the captured origin still triggers an 8-second cooldown rather than repeated push attempts.
 - Kept existing ground/water/cross-floor checks, 10-target group cap, four-move pass cap, and 0.4-second verification interval.
-- Bumped build ID to `20261208-attack-sphere-bring-tune-12`; README launch URL uses the matching query.
+- Bumped build ID to `20261208-attack-zone-bring-tune-13`; README launch URL uses the matching query.
 - Static verification: source and loader references re-fetched after edits; the shared spawn-origin registry is exported and consumed by Bring; Bring no longer uses the anchor's current position as its formation center; target slot validation is measured from each NPC's immutable origin. Luau compiler and live Roblox tests: NOT RUN.
 - First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. The current rule is destination distance <= the full configured per-NPC sphere radius (200 by default), with no margin. Confirm whether destinations near the sphere boundary persist or are corrected by the server.
 
@@ -163,10 +163,10 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 
 - User clarified the intended rule: each NPC has its own 3D sphere centered on its immutable `SpawnOrigin`; a proposed Bring destination is allowed exactly when the destination point lies inside that NPC's sphere.
 - The configured `FarmBringDistance` is the sphere radius (200 studs by default). No 20-stud margin is subtracted.
-- The anchor's immutable spawn origin remains the fixed center for formation slots. Candidate NPCs are not filtered merely because their spawn origins are more than `FarmBringDistance` from the anchor. The actual destination-to-candidate-origin 3D distance is the eligibility test.
-- `GetSlot` uses a horizontal pre-check only to avoid obviously unreachable slots; `GetSafeDestination` performs the authoritative full 3D radius check. The step guard uses the same configured radius.
+- At this intermediate stage, the anchor's immutable spawn origin was still used as the formation center. The later player attack-zone layout below supersedes that center while retaining each NPC's own spawn sphere as its leash test.
+- `GetSlot` tests available player-centered formation samples; `GetSafeDestination` performs the authoritative full 3D check against both spheres. The step guard preserves the NPC's own spawn-sphere boundary.
 - Auto Farm's initial same-name cluster search uses a separate fixed 200-stud radius; changing Bring Distance affects only each candidate's spawn sphere.
-- Build ID updated to `20261208-attack-sphere-bring-tune-12`.
+- Build ID updated to `20261208-attack-zone-bring-tune-13`.
 - Static checks must verify no 180-stud margin remains, no candidate-to-anchor spawn-distance rejection remains, and the destination check uses the configured radius. Live boundary behavior remains unverified.
 
 
@@ -178,8 +178,8 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - AutoFarm passes the current `Config.AttackRange` into Bring. The anchor remains an attack target; the other targets spread around the player instead of stacking around its spawn.
 - Fast Attack slider limits are now Attack interval 0.11–0.14 s (default 0.12 s) and Attack range 55–65 studs (default 60). `Config.lua` applies the same clamps, including to previously saved values outside these bounds.
 - Kept up to nine additional targets, four moves per 0.4-second pass, each NPC's full spawn-sphere radius, ground/water checks, and server-correction verification.
-- Build ID updated to `20261208-attack-sphere-bring-tune-12`.
-- Static source verification: pending final re-fetch and lexical checks. Luau compiler and live Roblox test: NOT RUN.
+- Build ID updated to `20261208-attack-zone-bring-tune-13`.
+- Static source verification: PASS — the Bring destination uses the player's live HRP as attack origin, checks both 3D spheres, skips already-in-range NPCs, samples 24 distributed slots, and uses the configured AttackRange passed by AutoFarm. Fast Attack slider and Config bounds match. Luau compiler and live Roblox test: NOT RUN.
 
 ## Current next step
 
