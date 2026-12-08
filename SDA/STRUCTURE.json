@@ -23,10 +23,10 @@
   "src": {
     "Config.lua": "Loads and validates settings v1-v3, migrates the old 300-stud Bring default to 200, persists Bring ON/OFF, Bring Distance, Auto Haki, and other preferences.",
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
-    "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
+    "EnemyUtils.lua": "Maintains per-name NPC and EnemySpawns indexes from instance events; exposes living, nearest, and range-filtered target lookups.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Provides cancellable Tween travel, source-aware route costs, Sky 1->Sky 2 cloud clearing by simulated left mouse clicks, Sky 2->Sky 1 physical portal, direct Remote shortcuts, landing validation, and persistent hover.",
-    "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, ground-raycast slot validation, water/cross-floor rejection, capped horizontal/vertical steps, post-move checks, and per-target cooldowns.",
+    "Bring.lua": "Builds a stable 10-NPC pack using the shared name-indexed candidate set, with ground-raycast slot validation, water/cross-floor rejection, capped steps, post-move checks, and per-target cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides the farm weapon category and Bring Distance controls.",
