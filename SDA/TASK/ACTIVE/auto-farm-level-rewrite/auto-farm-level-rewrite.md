@@ -146,3 +146,15 @@ Test twice in a fresh/appropriate First Sea session: choose Pirates and verify t
 - Luau compiler and automated tests: NOT RUN. Live executor/game performance and spawn-streaming behavior: NOT RUN.
 - Constraint: the NPC index keys models by their name at registration. This matches the observed stable NPC model naming; if a future game build renames live NPC models in place, the index will need a Name-change reindex listener.
 - Remaining audit items: consider caching quest UI progress text updates if QuestUpdate snapshots frequently omit Progress; consider event-driven Auto Haki wakeups; measure the actual runtime cost of LOCK property writes and the standalone Remote Inspector before changing their cadence.
+
+
+## Fixed spawn-origin Bring — 2026-12-08
+
+- User reported that NPCs no longer disappear but can remain visually/staticly stuck when Bring repeatedly repositions them against a server spawn/leash correction. The requested change was to use a stable spawn center and radius rather than treating each NPC's current position as the center.
+- `EnemyUtils.lua` now captures each model's first available HumanoidRootPart/PrimaryPart position as `SpawnOrigin`. The map is weak-keyed and stored in shared `State.EnemySpawnOrigins`, so a loader reload does not replace the original point with a later roaming/corrected position. A model ChildAdded listener handles streamed models whose root arrives after the model is parented.
+- `Bring.lua` now uses the anchor's `SpawnOrigin` as the fixed formation center. Candidate range and slot cleanup use candidate spawn origins; source-floor validation raycasts from each candidate's spawn origin; formation destinations are checked against that candidate's own spawn origin. Current NPC position is used only to calculate the actual movement delta and verify the result.
+- Added an initial conservative leash estimate of 40 studs with an 8-stud safety margin (32-stud destination budget). This is explicitly a heuristic because the actual server leash radius has not been measured from a live session. A server correction back near the captured spawn origin triggers an 8-second cooldown rather than repeated push attempts.
+- Kept existing ground/water/cross-floor checks, 10-target group cap, four-move pass cap, and 0.4-second verification interval.
+- Bumped build ID to `20261208-spawn-origin-bring-8`; README launch URL uses the matching query.
+- Static verification: source and loader references re-fetched after edits; the shared spawn-origin registry is exported and consumed by Bring; Bring no longer uses the anchor's current position as its formation center; target slot validation is measured from each NPC's immutable origin. Luau compiler and live Roblox tests: NOT RUN.
+- First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. If 40 studs is too restrictive or still too permissive, tune `SPAWN_LEASH_RADIUS` based on whether target positions persist or snap back; do not treat the estimate as confirmed game behavior.
