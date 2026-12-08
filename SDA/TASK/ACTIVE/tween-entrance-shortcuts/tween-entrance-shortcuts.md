@@ -19,9 +19,9 @@ Select the shortest route to each destination while handling physical gates, dir
 - Sky 2 -> Sky 1 recorder captured 5,400.022 studs of displacement; its 20 pre-teleport samples were stable at Source.
 
 ## Sky behavior
-- Sky 1 -> Sky 2 is not a completed Remote teleport. Tween to the measured Source, equip a Melee tool, perform repeated native `Tool:Activate()` / `Tool:Deactivate()` clicks like normal M1 to clear the cloud barrier, and wait for the actual transition to the measured Arrival. Do not use FastAttack's NPC-only `RE/RegisterAttack` / `RE/RegisterHit` batch for cloud clearing.
+- Sky 1 -> Sky 2 is not a completed Remote teleport. Tween to the measured Source, equip a Melee tool, send repeated simulated left mouse clicks through executor `mouse1click()` or `mouse1press()`/`mouse1release()`, with official Roblox `VirtualInput` fallback to clear the cloud barrier, and wait for the actual transition to the measured Arrival. Do not use FastAttack's NPC-only `RE/RegisterAttack` / `RE/RegisterHit` batch for cloud clearing.
 - Sky 2 -> Sky 1 is a physical portal. Tween to its measured Source and wait for the game-triggered transition to its measured Arrival. Do not invent or call a reverse Remote.
-- `WeaponUtils.lua` centralizes tool-category detection, equipment, and native activation. Auto Farm also uses it to equip the configured weapon.
+- `WeaponUtils.lua` centralizes tool-category detection/equipment and left mouse input simulation; it prefers executor mouse click APIs and falls back to Roblox `VirtualInput` when available. Auto Farm also uses it to equip the configured weapon.
 
 ## Other routes
 - Direct Remote routes without a Source use only `distance(Arrival, target)` in route selection.
@@ -30,7 +30,7 @@ Select the shortest route to each destination while handling physical gates, dir
 - Preserve MovementToken/Generation cancellation, landing displacement/tolerance checks, direct-Tween fallback, and hover restoration.
 
 ## Verification
-- GitHub source updates: committed to the default branch, including `WeaponUtils.lua`, loader cache bump, README, and SDA docs.
+- GitHub source updates: committed to the default branch, including `WeaponUtils.lua`, loader cache bump, README, and SDA docs. Current M1 backend uses simulated left mouse clicks; the previous `Tool:Activate()` method was removed.
 - Static integration checks: PASS — measured route coordinates, three route modes, source/arrival cost formulas, Melee activation wiring, Auto Farm shared equipment, loader initialization order, and SDA index were checked from fetched source.
 - Luau compiler: NOT RUN; no repository-local compiler/test command is defined.
 - Live Roblox executor/game test: NOT RUN.
