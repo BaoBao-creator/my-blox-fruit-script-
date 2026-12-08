@@ -31,10 +31,10 @@ Select the shortest route to each destination while handling physical gates, dir
 
 ## Verification
 - GitHub source updates: committed to the default branch, including `WeaponUtils.lua`, loader cache bump, README, and SDA docs. Current M1 backend uses simulated left mouse clicks; the previous `Tool:Activate()` method was removed.
-- Static integration checks: PASS — measured route coordinates, three route modes, source/arrival cost formulas, Melee activation wiring, Auto Farm shared equipment, loader initialization order, and SDA index were checked from fetched source.
+- Static integration checks: PASS — measured route coordinates, three route modes, source/arrival cost formulas, simulated M1 click wiring, Auto Farm shared equipment, loader initialization order, and SDA index were checked from fetched source.
 - Luau compiler: NOT RUN; no repository-local compiler/test command is defined.
 - Live Roblox executor/game test: NOT RUN.
-- Must verify both Sky directions, cloud destruction via ordinary Melee activation, no premature completion after M1, route cost selection against direct Tween, and fallback on timeout.
+- Must verify both Sky directions, cloud destruction via simulated left mouse clicks, no premature completion after M1, route cost selection against direct Tween, and fallback on timeout.
 
 ## Next step
 Live-test Sky 1 -> Sky 2 and Sky 2 -> Sky 1. Confirm M1 visibly hits the cloud barrier and the game teleports after the barrier is cleared; inspect logs and tune activation interval/timeout only from observed results.
