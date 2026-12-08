@@ -4,6 +4,7 @@ return function(Context)
     local Enemies = Context.Enemies
     local Workspace = Context.Workspace or workspace
     local LocalPlayer = Context.LocalPlayer
+    local EnemyUtils = Context.EnemyUtils
 
     -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
     local FIRST_SEEN_DELAY = 0.40
@@ -263,8 +264,8 @@ return function(Context)
 
         local Candidates = {}
 
-        for _, Model in ipairs(Enemies:GetChildren()) do
-            if Model ~= Anchor and IsAlive(Model, Name) then
+        for _, Model in ipairs(EnemyUtils.GetAlive(Name)) do
+            if Model ~= Anchor then
                 local Humanoid = GetHumanoid(Model)
                 local Root = GetRoot(Model)
 
