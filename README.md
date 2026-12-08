@@ -88,7 +88,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable travel, shortest-route selection across direct Tween and all configured Sea-specific `requestEntrance` candidates, post-remote landing validation and direct-Tween fallback, stable `AlignPosition` hover, and explicit altitude holding.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
-- `Bring.lua` — fixed spawn-origin formation center, per-NPC leash-budget validation, stable slots, paced movement, and server-correction cooldowns.
+- `Bring.lua` — fixed spawn-origin formation center, per-NPC 3D spawn-sphere destination validation, stable slots, paced movement, and server-correction cooldowns.
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
 - `Settings.lua` — farm weapon and Bring Distance controls.
