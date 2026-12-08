@@ -25,7 +25,7 @@
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
     "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
-    "Movement.lua": "Provides cancellable Tween travel, source-aware shortest-route selection, Sky 1->Sky 2 Melee cloud-clear gate with measured source orientation, Sky 2->Sky 1 physical portal with measured facing, direct Remote shortcuts, landing validation, and persistent rigid AlignPosition hover.",
+    "Movement.lua": "Provides cancellable Tween travel, source-aware route costs, Sky 1->Sky 2 cloud clearing by simulated left mouse clicks, Sky 2->Sky 1 physical portal, direct Remote shortcuts, landing validation, and persistent hover.",
     "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, ground-raycast slot validation, water/cross-floor rejection, capped horizontal/vertical steps, post-move checks, and per-target cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
@@ -34,7 +34,7 @@
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
     "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote.",
     "Misc.lua": "Hosts Auto Haki and Walk on Water toggles; creates and cleans up a local invisible water platform, and suppresses it while Auto Farm is enabled.",
-    "WeaponUtils.lua": "Shares Tool category detection, Melee/Sword/Gun/Blox Fruit equipment, and normal Tool activation between Auto Farm and Sky portal cloud clearing."
+    "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
