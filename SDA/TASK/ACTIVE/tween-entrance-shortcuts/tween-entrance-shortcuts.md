@@ -12,9 +12,9 @@ Select the shortest route to each destination while handling physical gates, dir
 - Choose the smallest cost, then validate the actual character position after the transition.
 
 ## Measured Sky coordinates
-- Sky 1 -> Sky 2 source: (-4207.001, 1092.881, -372.310), ground `Workspace.Map.Sky.cloud`.
+- Sky 1 -> Sky 2 source: (-4207.001, 1092.881, -372.310), ground `Workspace.Map.Sky.cloud`; source facing was captured and is preserved for the Melee attack.
 - Sky 1 -> Sky 2 arrival: (-6023.577, 5469.574, 2203.308), ground `Workspace.Map.SkyArea2.cloud`.
-- Sky 2 -> Sky 1 physical portal source: (-6023.423, 5469.574, 2214.820), ground `Workspace.Map.SkyArea2.Meshes/Bloxfruits_SkyPathing1`.
+- Sky 2 -> Sky 1 physical portal source: (-6023.423, 5469.574, 2214.820), ground `Workspace.Map.SkyArea2.Meshes/Bloxfruits_SkyPathing1`; captured facing is preserved.
 - Sky 2 -> Sky 1 stable arrival: (-4166.610, 1092.881, -347.162), ground `Workspace.Map.Sky.ExitPoint`.
 - Sky 2 -> Sky 1 recorder captured 5,400.022 studs of displacement; its 20 pre-teleport samples were stable at Source.
 
@@ -30,10 +30,10 @@ Select the shortest route to each destination while handling physical gates, dir
 - Preserve MovementToken/Generation cancellation, landing displacement/tolerance checks, direct-Tween fallback, and hover restoration.
 
 ## Verification
-- GitHub source updates: pending in this revision.
+- GitHub source updates: committed to the default branch, including `WeaponUtils.lua`, loader cache bump, and SDA docs.
 - Luau compiler: NOT RUN; no repository-local compiler/test command is defined.
 - Live Roblox executor/game test: NOT RUN.
 - Must verify both Sky directions, cloud destruction via ordinary Melee activation, no premature completion after M1, route cost selection against direct Tween, and fallback on timeout.
 
 ## Next step
-Live-test Sky 1 -> Sky 2 and Sky 2 -> Sky 1, then inspect the movement/status log and adjust the gate's activation interval/timeout only from observed results.
+Live-test Sky 1 -> Sky 2 and Sky 2 -> Sky 1. Confirm M1 visibly hits the cloud barrier and the game teleports after the barrier is cleared; inspect logs and tune activation interval/timeout only from observed results.
