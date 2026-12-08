@@ -484,8 +484,10 @@ return function(Context)
             local AttackInterval = math.clamp(tonumber(Route.AttackInterval) or 0.18, 0.12, 0.5)
             local NextAttack = 0
             local NextEquipAttempt = 0
+            local ReportedInputBackend = false
+            local LastClickError = nil
 
-            warn("[BF Control] Sky portal: clearing clouds with normal Melee attacks")
+            warn("[BF Control] Sky portal: clearing clouds with simulated left mouse clicks")
 
             repeat
                 local ArrivedRoot = IsAtRouteArrival(Route, RouteOrigin)
@@ -504,12 +506,25 @@ return function(Context)
                 end
 
                 if Tool and Tool.Parent == Character and os.clock() >= NextAttack then
-                    local Clicked, ClickError = WeaponUtils.ClickMouse1(Tool)
-                    if not Clicked then
-                        warn("[BF Control] Melee portal click failed: " .. tostring(ClickError))
-                        Tool = nil
+                    local Clicked, ClickResult = WeaponUtils.ClickMouse1(Tool)
+                    if Clicked then
+                        if not ReportedInputBackend then
+                            warn("[BF Control] Sky M1 input backend: " .. tostring(ClickResult))
+                            ReportedInputBackend = true
+                        end
+                        LastClickError = nil
+                        NextAttack = os.clock() + AttackInterval
+                    else
+                        -- Do not spam the same diagnostic every attack cycle.
+                        if LastClickError ~= ClickResult then
+                            warn("[BF Control] Melee portal click failed: " .. tostring(ClickResult))
+                            LastClickError = ClickResult
+                        end
+                        if ClickResult == "Melee tool is not equipped" then
+                            Tool = nil
+                        end
+                        NextAttack = os.clock() + 0.5
                     end
-                    NextAttack = os.clock() + AttackInterval
                 end
 
                 task.wait(0.04)
