@@ -22,17 +22,33 @@ return function(Context)
     local REJECTED_MOVE_COOLDOWN = 8
     local MAX_GROUP_TARGETS = 9
 
-    local Offsets = {
-        Vector3.new(-10, 0, -6),
-        Vector3.new(0, 0, -12),
-        Vector3.new(10, 0, -6),
-        Vector3.new(12, 0, 6),
-        Vector3.new(0, 0, 12),
-        Vector3.new(-12, 0, 6),
-        Vector3.new(-7, 0, 0),
-        Vector3.new(7, 0, 0),
-        Vector3.new(0, 0, -18),
-    }
+    local function BuildFormationOffsets(AttackRange)
+        local Offsets = {}
+        local OuterRadius = AttackRange * 0.62
+        local InnerRadius = AttackRange * 0.34
+
+        -- Six outer slots and three inner slots spread targets across the player's
+        -- attack area instead of stacking them around one anchor point.
+        for Index = 1, 6 do
+            local Angle = (Index - 1) * (2 * math.pi / 6)
+            Offsets[#Offsets + 1] = Vector3.new(
+                math.cos(Angle) * OuterRadius,
+                0,
+                math.sin(Angle) * OuterRadius
+            )
+        end
+
+        for Index = 1, 3 do
+            local Angle = math.pi / 3 + (Index - 1) * (2 * math.pi / 3)
+            Offsets[#Offsets + 1] = Vector3.new(
+                math.cos(Angle) * InnerRadius,
+                0,
+                math.sin(Angle) * InnerRadius
+            )
+        end
+
+        return Offsets
+    end
 
     local GroundParams = RaycastParams.new()
     GroundParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -121,27 +137,31 @@ return function(Context)
         )
     end
 
-    local function GetSafeDestination(AnchorOrigin, AnchorGroundY, Offset, Model, Root, Humanoid, SpawnOrigin, SpawnSphereRadius)
-        if typeof(SpawnOrigin) ~= "Vector3" then
+    local function GetSafeDestination(
+        AttackOrigin,
+        AttackRange,
+        AttackGroundY,
+        SlotInfo,
+        Model,
+        Root,
+        Humanoid,
+        SpawnOrigin,
+        SpawnSphereRadius,
+        SourceGround
+    )
+        if typeof(SpawnOrigin) ~= "Vector3" or not SourceGround or not SlotInfo then
             return nil
         end
 
-        -- The origin floor is stable even if the server has corrected the NPC's
-        -- current transform. Do not infer the leash center from its roaming position.
-        local SourceGround = GetGroundAt(SpawnOrigin, SpawnOrigin.Y)
-        if not SourceGround
-            or SpawnOrigin.Y < SourceGround.Y + 0.5
-            or math.abs(SourceGround.Y - AnchorGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
+        if SpawnOrigin.Y < SourceGround.Y + 0.5
+            or math.abs(SourceGround.Y - AttackGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
             return nil
         end
 
-        local SlotXZ = AnchorOrigin + Vector3.new(Offset.X, 0, Offset.Z)
-        local Ground = GetGroundAt(SlotXZ, AnchorOrigin.Y)
-        if not Ground then
-            return nil
-        end
-
-        if math.abs(Ground.Y - AnchorGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
+        local Ground = SlotInfo.Ground
+        local SlotXZ = SlotInfo.Position
+        if not Ground or not SlotXZ
+            or math.abs(Ground.Y - AttackGroundY) > MAX_GROUND_HEIGHT_DIFFERENCE then
             return nil
         end
 
@@ -152,8 +172,13 @@ return function(Context)
             SlotXZ.Z
         )
 
-        -- The destination must be inside this NPC's own 3D sphere centered on SpawnOrigin.
+        -- A valid destination must be inside both spheres:
+        -- the NPC's own spawn leash and the player's actual Fast Attack range.
         if (Destination - SpawnOrigin).Magnitude > SpawnSphereRadius then
+            return nil
+        end
+
+        if (Destination - AttackOrigin).Magnitude > AttackRange then
             return nil
         end
 
@@ -170,31 +195,57 @@ return function(Context)
         end
     end
 
-    local function GetSlot(Model, SpawnOrigin, AnchorOrigin, SpawnSphereRadius)
+    local function GetSlot(
+        Model,
+        Root,
+        Humanoid,
+        SpawnOrigin,
+        SourceGround,
+        AttackOrigin,
+        AttackRange,
+        AttackGroundY,
+        FormationSlots,
+        SpawnSphereRadius
+    )
+        local function GetDestination(Index)
+            return GetSafeDestination(
+                AttackOrigin,
+                AttackRange,
+                AttackGroundY,
+                FormationSlots[Index],
+                Model,
+                Root,
+                Humanoid,
+                SpawnOrigin,
+                SpawnSphereRadius,
+                SourceGround
+            )
+        end
+
         local Existing = SlotsByModel[Model]
-        if Existing then
-            return Existing
+        if Existing and SlotOwners[Existing] == Model then
+            local Destination = GetDestination(Existing)
+            if Destination then
+                return Existing, Destination
+            end
+
+            ReleaseSlot(Model)
         end
 
-        if typeof(SpawnOrigin) ~= "Vector3" then
-            return nil
-        end
-
-        -- Choose the free formation slot nearest this NPC's immutable spawn point.
         local BestSlot = nil
-        local BestDistance = math.huge
+        local BestDestination = nil
+        local BestTravelDistance = math.huge
 
-        for Index = 1, MAX_GROUP_TARGETS do
-            if not SlotOwners[Index] then
-                local Offset = Offsets[Index]
-                local SlotPosition = AnchorOrigin + Vector3.new(Offset.X, 0, Offset.Z)
-                local Delta = SlotPosition - SpawnOrigin
-                local HorizontalDistance = Vector3.new(Delta.X, 0, Delta.Z).Magnitude
-
-                if HorizontalDistance <= SpawnSphereRadius
-                    and HorizontalDistance < BestDistance then
-                    BestSlot = Index
-                    BestDistance = HorizontalDistance
+        for Index = 1, #FormationSlots do
+            if not SlotOwners[Index] or SlotOwners[Index] == Model then
+                local Destination = GetDestination(Index)
+                if Destination then
+                    local TravelDistance = (Destination - Root.Position).Magnitude
+                    if TravelDistance < BestTravelDistance then
+                        BestSlot = Index
+                        BestDestination = Destination
+                        BestTravelDistance = TravelDistance
+                    end
                 end
             end
         end
@@ -204,7 +255,7 @@ return function(Context)
             SlotOwners[BestSlot] = Model
         end
 
-        return BestSlot
+        return BestSlot, BestDestination
     end
 
     local function VerifyPreviousMove(Model, Root, Now)
@@ -258,7 +309,7 @@ return function(Context)
         end
     end
 
-    local function Bring(Name, Anchor, ConfiguredSphereRadius, MaxTargets)
+    local function Bring(Name, Anchor, ConfiguredSphereRadius, MaxTargets, ConfiguredAttackRange)
         local Now = os.clock()
         if Now - LastBringAt < BRING_INTERVAL then
             return 0
@@ -269,32 +320,46 @@ return function(Context)
         end
 
         local AnchorRoot = GetRoot(Anchor)
-        if not AnchorRoot or not AnchorRoot.Parent or not IsAlive(Anchor, Name) then
+        local Character = LocalPlayer and LocalPlayer.Character
+        local AttackRoot = Character and Character:FindFirstChild("HumanoidRootPart")
+        if not AnchorRoot or not AnchorRoot.Parent or not IsAlive(Anchor, Name)
+            or not AttackRoot or not AttackRoot.Parent then
             return 0
         end
 
         LastBringAt = Now
 
         local SpawnSphereRadius = math.clamp(tonumber(ConfiguredSphereRadius) or 200, 30, 1000)
+        local AttackRange = math.clamp(tonumber(ConfiguredAttackRange) or 60, 55, 65)
         local TargetLimit = math.clamp(
             math.floor(tonumber(MaxTargets) or MAX_GROUP_TARGETS),
             1,
             MAX_GROUP_TARGETS
         )
-        local AnchorOrigin = EnemyUtils.GetSpawnOrigin(Anchor)
-        if typeof(AnchorOrigin) ~= "Vector3" then
-            return 0
-        end
 
+        -- Match FastAttack:GetTargets exactly: its range is measured from the
+        -- player's current HumanoidRootPart, not from the anchor's spawn point.
+        local AttackOrigin = AttackRoot.Position
         UpdateGroundFilter()
-        local AnchorGround = GetGroundAt(AnchorOrigin, AnchorOrigin.Y)
-        if not AnchorGround then
-            -- Do not move NPCs from an origin over water or without a confirmed floor.
+
+        local AttackGround = GetGroundAt(AttackOrigin, AttackOrigin.Y)
+        if not AttackGround then
             return 0
         end
 
-        -- The anchor's spawn point, not its current roaming/corrected transform,
-        -- is the fixed center of the formation.
+        local Offsets = BuildFormationOffsets(AttackRange)
+        local FormationSlots = {}
+        for Index, Offset in ipairs(Offsets) do
+            local SlotXZ = AttackOrigin + Vector3.new(Offset.X, 0, Offset.Z)
+            local Ground = GetGroundAt(SlotXZ, AttackOrigin.Y)
+            FormationSlots[Index] = {
+                Position = SlotXZ,
+                Ground = Ground,
+            }
+        end
+
+        -- The anchor remains the first attack target. Other NPCs are spread
+        -- around the player inside the actual attack sphere.
         PendingMoves[Anchor] = nil
         ReleaseSlot(Anchor)
         CleanupSlots(Name)
@@ -316,12 +381,10 @@ return function(Context)
 
                         if not WaitingForVerification
                             and (FailedUntil[Model] or 0) <= Now then
-                            -- Candidate selection is based on fixed spawn origins.
-                            -- Current position is used only later to calculate the move delta.
-                            local OriginDistance = (SpawnOrigin - AnchorOrigin).Magnitude
-
-                            -- Do not reject by spawn-to-anchor distance. The actual
-                            -- destination is checked against this NPC's own spawn sphere.
+                            -- Prioritize candidates nearest the player's attack area.
+                            -- Eligibility is decided by the intersection of the NPC's
+                            -- spawn sphere and the player's attack sphere.
+                            local OriginDistance = (SpawnOrigin - AttackOrigin).Magnitude
                             Candidates[#Candidates + 1] = {
                                 Model = Model,
                                 SpawnOrigin = SpawnOrigin,
@@ -363,24 +426,28 @@ return function(Context)
 
             if Model.Parent == Enemies and Root and Humanoid and Humanoid.Health > 0 then
                 local SpawnOrigin = Candidate.SpawnOrigin
-                local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin, SpawnSphereRadius)
+                local SourceGround = GetGroundAt(SpawnOrigin, SpawnOrigin.Y)
 
-                if Slot then
-                    local Destination = GetSafeDestination(
-                        AnchorOrigin,
-                        AnchorGround.Y,
-                        Offsets[Slot],
+                if not SourceGround
+                    or SpawnOrigin.Y < SourceGround.Y + 0.5
+                    or math.abs(SourceGround.Y - AttackGround.Y) > MAX_GROUND_HEIGHT_DIFFERENCE then
+                    FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
+                    ReleaseSlot(Model)
+                else
+                    local Slot, Destination = GetSlot(
                         Model,
                         Root,
                         Humanoid,
                         SpawnOrigin,
+                        SourceGround,
+                        AttackOrigin,
+                        AttackRange,
+                        AttackGround.Y,
+                        FormationSlots,
                         SpawnSphereRadius
                     )
 
-                    if not Destination then
-                        FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
-                        ReleaseSlot(Model)
-                    else
+                    if Slot and Destination then
                         local Delta = Destination - Root.Position
                         local HorizontalDelta = Vector3.new(Delta.X, 0, Delta.Z)
                         local HorizontalDistance = HorizontalDelta.Magnitude
@@ -400,8 +467,8 @@ return function(Context)
                         local MoveDelta = HorizontalMove + Vector3.new(0, VerticalMove, 0)
                         local StepDestination = Root.Position + MoveDelta
 
-                        -- Component-wise caps can bend the step outside the leash sphere.
-                        -- In that case, use the already-validated final destination instead.
+                        -- Keep the intermediate step inside the NPC's own spawn sphere.
+                        -- If the capped step exits it, use the already-validated final destination instead.
                         if (StepDestination - SpawnOrigin).Magnitude > SpawnSphereRadius then
                             MoveDelta = Delta
                             StepDestination = Destination
