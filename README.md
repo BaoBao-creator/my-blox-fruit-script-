@@ -12,7 +12,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 
 ## 1. Auto Farm Level
 
-- Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded.
+- Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded. Distinct quest-giver Instances are preserved even when they share the same NPC name, and the nearest giver is selected from the player's current position.
 - Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
 - Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled.
