@@ -16,6 +16,7 @@ return function(Context)
     local Page = UI.AutoFarmPage
 
     local Movement = Context.Movement
+    local WeaponUtils = Context.WeaponUtils
     local EnemyUtils = Context.EnemyUtils
     local Bring = Context.Bring
     local QuestData = Context.QuestData
@@ -529,56 +530,9 @@ return function(Context)
         return Best
     end
 
-    local function GetToolCategory(Tool)
-        local Tooltip = ""
-        pcall(function()
-            Tooltip = Tool.ToolTip
-        end)
-
-        Tooltip = string.lower(tostring(Tooltip or ""))
-        if Tooltip == "melee" or Tooltip == "sword" or Tooltip == "gun" then
-            return string.upper(string.sub(Tooltip, 1, 1)) .. string.sub(Tooltip, 2)
-        end
-
-        if Tooltip == "blox fruit" or Tooltip == "demon fruit" then
-            return "Blox Fruit"
-        end
-
-        if Tooltip == "" and string.lower(Tool.Name) == "combat" then
-            return "Melee"
-        end
-
-        return nil
-    end
-
     local function EquipSelectedWeapon()
-        local Character = LocalPlayer.Character
-        local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
-        local Backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
-            or LocalPlayer:FindFirstChild("Backpack")
-
-        if not Character or not Humanoid or not Backpack then
-            return false
-        end
-
-        local Category = Config.FarmWeapon or "Melee"
-        for _, Container in ipairs({ Character, Backpack }) do
-            for _, Tool in ipairs(Container:GetChildren()) do
-                if Tool:IsA("Tool") and GetToolCategory(Tool) == Category then
-                    if Tool.Parent ~= Character then
-                        local Success = pcall(function()
-                            Humanoid:EquipTool(Tool)
-                        end)
-                        if not Success then
-                            return false
-                        end
-                    end
-                    return true
-                end
-            end
-        end
-
-        return false
+        return WeaponUtils
+            and WeaponUtils.Equip(Config.FarmWeapon or "Melee") ~= nil
     end
 
     local function RunFarmStep()
