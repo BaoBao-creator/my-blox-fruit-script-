@@ -28,6 +28,32 @@ return function(Context)
         return nil
     end
 
+    -- Capture each NPC's first stable root position as its spawn/leash origin.
+    -- Keep it for the model's lifetime; never replace it with a later roaming position.
+    local SpawnOrigins = setmetatable({}, { __mode = "k" })
+    local ModelConnections = setmetatable({}, { __mode = "k" })
+
+    local function CaptureSpawnOrigin(Model)
+        if SpawnOrigins[Model] ~= nil then
+            return SpawnOrigins[Model]
+        end
+
+        local Root = GetRoot(Model)
+        if Root and Root.Parent then
+            SpawnOrigins[Model] = Root.Position
+        end
+
+        return SpawnOrigins[Model]
+    end
+
+    local function GetSpawnOrigin(Model)
+        if not Model then
+            return nil
+        end
+
+        return SpawnOrigins[Model] or CaptureSpawnOrigin(Model)
+    end
+
     local function IsAliveEnemy(Model, Name)
         if not Model or not Model:IsA("Model") or Model.Parent ~= Enemies then
             return false
@@ -74,16 +100,36 @@ return function(Context)
 
         IndexedModels[Model] = Model.Name
         AddToNameIndex(Model, Model.Name)
+        CaptureSpawnOrigin(Model)
+
+        -- Some streamed models are parented before HumanoidRootPart arrives.
+        -- Capture on that first child event rather than sampling a later roaming position.
+        if not SpawnOrigins[Model] and not ModelConnections[Model] then
+            ModelConnections[Model] = Model.ChildAdded:Connect(function(Child)
+                if Child.Name == "HumanoidRootPart" or Child == Model.PrimaryPart then
+                    CaptureSpawnOrigin(Model)
+                    local Connection = ModelConnections[Model]
+                    if Connection then
+                        Connection:Disconnect()
+                        ModelConnections[Model] = nil
+                    end
+                end
+            end)
+        end
     end
 
     local function UntrackModel(Model)
         local Name = IndexedModels[Model]
-        if Name == nil then
-            return
+        if Name ~= nil then
+            RemoveFromNameIndex(Model, Name)
+            IndexedModels[Model] = nil
         end
 
-        RemoveFromNameIndex(Model, Name)
-        IndexedModels[Model] = nil
+        local Connection = ModelConnections[Model]
+        if Connection then
+            Connection:Disconnect()
+            ModelConnections[Model] = nil
+        end
     end
 
     for _, Model in ipairs(Enemies:GetChildren()) do
@@ -385,6 +431,7 @@ return function(Context)
     return {
         GetHumanoid = GetHumanoid,
         GetRoot = GetRoot,
+        GetSpawnOrigin = GetSpawnOrigin,
         IsAliveEnemy = IsAliveEnemy,
         GetAlive = GetAlive,
         FindNearest = FindNearest,
