@@ -79,29 +79,117 @@ return function(Context)
         return Tool
     end
 
-    local function Activate(Tool)
+    local function GetExecutorFunction(Name)
+        local Env = _G
+
+        if type(getgenv) == "function" then
+            local Success, Result = pcall(getgenv)
+            if Success and type(Result) == "table" then
+                Env = Result
+            end
+        end
+
+        local Candidate = Env[Name]
+        if type(Candidate) == "function" then
+            return Candidate
+        end
+
+        Candidate = _G[Name]
+        if type(Candidate) == "function" then
+            return Candidate
+        end
+
+        return nil
+    end
+
+    local function ClickMouse1(Tool)
         local Character = LocalPlayer.Character
         if not Tool or not Tool:IsA("Tool") or Tool.Parent ~= Character then
-            return false, "Tool is not equipped"
+            return false, "Melee tool is not equipped"
         end
 
-        local Success, ErrorMessage = pcall(function()
-            Tool:Activate()
-            task.wait(0.05)
-            Tool:Deactivate()
+        -- Some executors expose a focus check. Do not send input to another app.
+        local IsRobloxActive = GetExecutorFunction("isrbxactive")
+        if IsRobloxActive then
+            local FocusSuccess, IsActive = pcall(IsRobloxActive)
+            if FocusSuccess and IsActive == false then
+                return false, "Roblox window is not focused"
+            end
+        end
+
+        -- Preferred executor API: one complete left mouse click, not Tool:Activate().
+        local Mouse1Click = GetExecutorFunction("mouse1click")
+        if Mouse1Click then
+            local Success, ErrorMessage = pcall(Mouse1Click)
+            if Success then
+                return true, "mouse1click"
+            end
+            warn("[BF Control] mouse1click failed: " .. tostring(ErrorMessage))
+        end
+
+        -- Compatible fallback: explicitly send a press followed by a release.
+        local Mouse1Press = GetExecutorFunction("mouse1press")
+        local Mouse1Release = GetExecutorFunction("mouse1release")
+        if Mouse1Press and Mouse1Release then
+            local PressSuccess, PressError = pcall(Mouse1Press)
+            if PressSuccess then
+                task.wait(0.08)
+                local ReleaseSuccess, ReleaseError = pcall(Mouse1Release)
+                if ReleaseSuccess then
+                    return true, "mouse1press/mouse1release"
+                end
+                return false, "mouse1release failed: " .. tostring(ReleaseError)
+            end
+            -- A failed press must not be reported as a click.
+            return false, "mouse1press failed: " .. tostring(PressError)
+        end
+
+        -- Official Roblox virtual-input fallback, when available to this runtime.
+        local UserInputService = game:GetService("UserInputService")
+        local CreateSuccess, VirtualInput = pcall(function()
+            return UserInputService:CreateVirtualInput()
         end)
 
-        if not Success then
-            return false, tostring(ErrorMessage)
+        if CreateSuccess and VirtualInput then
+            local Position = UserInputService:GetMouseLocation()
+            local PressSuccess, PressError = pcall(function()
+                VirtualInput:SendMouseButton(
+                    Position,
+                    Enum.UserInputType.MouseButton1,
+                    true,
+                    0
+                )
+            end)
+
+            if PressSuccess then
+                task.wait(0.08)
+                local ReleaseSuccess, ReleaseError = pcall(function()
+                    VirtualInput:SendMouseButton(
+                        Position,
+                        Enum.UserInputType.MouseButton1,
+                        false,
+                        0
+                    )
+                end)
+
+                if ReleaseSuccess then
+                    return true, "VirtualInput:SendMouseButton"
+                end
+
+                return false, "virtual mouse release failed: " .. tostring(ReleaseError)
+            end
+
+            return false, "virtual mouse press failed: " .. tostring(PressError)
         end
 
-        return true
+        return false,
+            "No mouse input API available; executor must provide mouse1click or mouse1press/mouse1release"
     end
 
     return {
         GetToolCategory = GetToolCategory,
         FindTool = FindTool,
         Equip = Equip,
-        Activate = Activate,
+        ClickMouse1 = ClickMouse1,
     }
 end
