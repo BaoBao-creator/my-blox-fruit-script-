@@ -24,7 +24,7 @@
     "Config.lua": "Loads and validates settings v1-v3, migrates the old 300-stud Bring default to 200, persists Bring ON/OFF, Bring Distance, Auto Haki, and other preferences.",
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Collects living NPCs, supports exact-name target filtering, and resolves matching enemy spawn markers.",
-    "QuestData.lua": "Reads runtime quest tiers and quest-giver locations, marks boss tiers, and selects a regular level quest.",
+    "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, selects the nearest giver from player position, and resolves quest destinations.",
     "Movement.lua": "Provides cancellable Tween travel, source-aware route costs, Sky 1->Sky 2 cloud clearing by simulated left mouse clicks, Sky 2->Sky 1 physical portal, direct Remote shortcuts, landing validation, and persistent hover.",
     "Bring.lua": "Builds a stable 10-NPC pack with dense-cluster anchoring, ground-raycast slot validation, water/cross-floor rejection, capped horizontal/vertical steps, post-move checks, and per-target cooldowns.",
     "FastAttack.lua": "Batches up to 10 targets, separates manual and Auto Farm attack state, and applies independent reversible LOCK.",
