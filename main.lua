@@ -16,7 +16,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
-local MODULE_BUILD = "20261208-multi-quest-giver-5"
+local MODULE_BUILD = "20261208-nearest-eligible-quest-6"
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
@@ -89,4 +89,4 @@ ShopFactory(Context)
 AutoFarmFactory(Context)
 AutoHakiFactory(Context)
 
-warn("[BF Control] Loaded build 20261208-sky-portal-routes-1. Auto Farm, Fast Attack, Misc, Shop, and Settings are ready.")
+warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Auto Farm, Fast Attack, Misc, Shop, and Settings are ready.")
