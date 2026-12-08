@@ -17,7 +17,7 @@ return function(Context)
     local MAX_MOVES_PER_PASS = 4
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local DESTINATION_TOLERANCE = 7
-    local VERIFY_TOLERANCE = 10
+    local VERIFY_TOLERANCE = 8
     local SPAWN_LEASH_RADIUS = 40
     local SPAWN_LEASH_MARGIN = 8
     local SPAWN_ORIGIN_TOLERANCE = 8
@@ -430,8 +430,6 @@ return function(Context)
                                 FailedUntil[Model] = Now + RETRY_COOLDOWN
                                 ReleaseSlot(Model)
                             end
-                        elseif Delta.Magnitude <= DESTINATION_TOLERANCE then
-                            ReleaseSlot(Model)
                         end
                     end
                 end
