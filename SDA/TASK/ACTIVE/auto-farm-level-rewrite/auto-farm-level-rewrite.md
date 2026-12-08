@@ -181,9 +181,22 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Build ID updated to `20261208-attack-zone-bring-tune-14`.
 - Static source verification: PASS — the Bring destination uses the player's live HRP as attack origin, checks both 3D spheres, skips already-in-range NPCs, samples 24 distributed slots, and uses the configured AttackRange passed by AutoFarm. Fast Attack slider and Config bounds match; neither exceeds the known-good defaults. Luau compiler and live Roblox test: NOT RUN.
 
-## Current next step
+## Dynamic Bring intersection and ground cache — 2026-12-08
 
-- Rejoin a fresh server so newly spawned NPC models capture their true immutable spawn origins.
-- Verify NPCs are spread around the player's attack area rather than stacked around the anchor. Confirm every moved target remains inside both its own 200-stud spawn sphere and the player's configured Attack Range, and that targets already in range are not moved.
-- Confirm the Fast Attack defaults (0.12 s / 60 studs) still behave as before, then test only small slider adjustments within 0.12–0.14 s / 55–60 studs.
-- Observe near-boundary positions for server corrections, attack registration, XP, and whether all 10 targets can be hit. Luau compiler and live game validation remain outstanding.
+- Replaced the 16 outer + 8 inner fixed destination samples with nine angular sectors. For each sector, `GetIntersectionSlot` projects both 3D spheres onto the expected grounded root-height plane, solves the ray/sphere entry distance, and chooses the nearest point that preserves a minimum separation radius. This continuously adjusts radial distance to the actual spawn/player sphere intersection instead of relying on 24 fixed coordinates.
+- The geometric planner uses a 2-stud margin inside Attack Range. After the destination raycast snaps the proposed X/Z to real ground, `GetSafeDestination` authoritatively checks the exact 3D point against the full configured spawn radius and full Attack Range. Existing water, missing-ground, and 12-stud cross-floor rejection remains.
+- Added a weak-key per-model spawn-ground cache, tied to the immutable `SpawnOrigin`. Successful floor results are reused; failed lookups are retried after 3 seconds so a not-yet-streamed spawn area can recover.
+- Removed the unconditional 24 destination-floor raycasts per pass. Bring raycasts the player's floor once per pass and probes no more than three candidate destination floors per NPC; a target with no safe slot enters the existing 1.5-second unsafe-slot cooldown. The four-move-per-0.4-second cap, 55-stud horizontal / 8-stud vertical step caps, and server-correction verification remain.
+- Updated loader build ID to `20261208-smart-bring-intersection-15` and synchronized the README launcher.
+- Static GitHub verification: PASS — Bring source re-fetched with matching blob SHA; fixed 24-slot builder is absent; dynamic two-sphere solver, per-NPC spawn-ground cache, three-probe cap, and final full 3D sphere checks are present; README, PROJECT, STRUCTURE, and loader build ID are synchronized.
+- Luau compiler, automated Luau tests, and live Roblox executor/game validation: NOT RUN. Client-side `PivotTo` success still does not prove server acceptance, hit registration, or XP credit.
+- Trade-off to monitor: limiting destination-floor probing to the three geometrically closest slots reduces raycasts, but an otherwise valid floor outside those three candidates may be missed; the NPC will retry after its short cooldown.
+
+## Current next step — dynamic Bring runtime verification
+
+- Launch build `20261208-smart-bring-intersection-15` in a fresh server so NPCs capture their true immutable spawn origins.
+- Verify same-name NPCs are distributed around the player, including when the spawn sphere only partially intersects Attack Range. Check several distances near the overlap boundary and confirm each actual destination stays inside both full 3D spheres.
+- Confirm no NPC is placed on water or a floor more than 12 studs above/below the player's attack-area floor; check that terrain at a spawn is raycast only once after cache warm-up.
+- Verify up to nine additional NPCs can be assigned, no more than four move per 0.4-second pass, failed terrain candidates retry after cooldown, and the server does not pull targets back to spawn.
+- Luau compiler and live game validation remain outstanding; observe actual Fast Attack hits, XP, and server corrections rather than treating local `PivotTo` as proof.
+
