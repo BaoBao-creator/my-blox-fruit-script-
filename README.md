@@ -7,7 +7,7 @@ Lightweight Roblox executor scripts with separate loadstrings. The main entry po
 The build query parameter forces a fresh loader and versioned module URLs, avoiding stale executor HTTP caches after updates.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261208-attack-zone-bring-tune-13"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261208-attack-zone-bring-tune-14"))()
 ```
 
 ## 1. Auto Farm Level
@@ -28,7 +28,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 ## 2. Fast Attack
 
 - Starts OFF. Each cycle sends one attack registration and one grouped hit request for up to 10 nearest living NPCs inside the configured range.
-- Adjust **Attack interval** from 0.11–0.14 s (default 0.12 s) and **Attack range** from 55–65 studs (default 60 studs). The narrower bounds prevent extreme rates/ranges that may be rejected by the game.
+- Adjust **Attack interval** from 0.12–0.14 s (default 0.12 s) and **Attack range** from 55–60 studs (default 60 studs). The narrower bounds prevent extreme rates/ranges that may be rejected by the game.
 - Manual Fast Attack can be toggled independently while Auto Farm is running.
 - **LOCK** is independent of Fast Attack. It locally freezes eligible targets and restores saved movement values when disabled, when targets leave the active set, or when the script reloads.
 - The Auto Farm LOCK override is temporary and does not overwrite the saved LOCK preference.
