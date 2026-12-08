@@ -87,6 +87,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `EnemyUtils.lua` — living enemy lookup, name-filtered targets, and dynamic spawn markers.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable travel, shortest-route selection across direct Tween and all configured Sea-specific `requestEntrance` candidates, post-remote landing validation and direct-Tween fallback, stable `AlignPosition` hover, and explicit altitude holding.
+- `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
 - `Bring.lua` — dense-pack grouping, stable NPC slots, paced movement, and post-move checks.
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
