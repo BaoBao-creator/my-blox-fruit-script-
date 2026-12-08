@@ -17,7 +17,7 @@ return function(Context)
     local MAX_MOVES_PER_PASS = 4
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local DESTINATION_TOLERANCE = 7
-    local VERIFY_TOLERANCE = 8
+    local VERIFY_TOLERANCE = 7
     local SPAWN_LEASH_RADIUS = 40
     local SPAWN_LEASH_MARGIN = 8
     local SPAWN_ORIGIN_TOLERANCE = 8
@@ -366,10 +366,18 @@ return function(Context)
 
             if Model.Parent == Enemies and Root and Humanoid and Humanoid.Health > 0 then
                 local SpawnOrigin = Candidate.SpawnOrigin
-                local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin)
+                local CurrentSpawnDistance = (Root.Position - SpawnOrigin).Magnitude
 
-                if Slot then
-                    local Destination = GetSafeDestination(
+                -- If the server has already pushed the NPC outside our conservative
+                -- leash estimate, let it settle instead of chasing the rejected transform.
+                if CurrentSpawnDistance > SPAWN_LEASH_RADIUS then
+                    FailedUntil[Model] = Now + REJECTED_MOVE_COOLDOWN
+                    ReleaseSlot(Model)
+                else
+                    local Slot = GetSlot(Model, SpawnOrigin, AnchorOrigin)
+
+                    if Slot then
+                        local Destination = GetSafeDestination(
                         AnchorOrigin,
                         AnchorGround.Y,
                         Offsets[Slot],
@@ -400,6 +408,11 @@ return function(Context)
                             MAX_VERTICAL_STEP
                         )
                         local MoveDelta = HorizontalMove + Vector3.new(0, VerticalMove, 0)
+                        local StepDestination = Root.Position + MoveDelta
+                        if (StepDestination - SpawnOrigin).Magnitude > SPAWN_LEASH_RADIUS then
+                            MoveDelta = Delta
+                            StepDestination = Destination
+                        end
                         local StepDistance = MoveDelta.Magnitude
 
                         if Delta.Magnitude > DESTINATION_TOLERANCE and StepDistance > 0.01 then
@@ -416,7 +429,7 @@ return function(Context)
                             end
 
                             if Success then
-                                local StepDestination = StartPosition + MoveDelta
+                                StepDestination = StartPosition + MoveDelta
                                 PendingMoves[Model] = {
                                     At = Now,
                                     SpawnOrigin = SpawnOrigin,
@@ -431,6 +444,7 @@ return function(Context)
                                 ReleaseSlot(Model)
                             end
                         end
+                    end
                     end
                 end
             end
