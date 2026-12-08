@@ -7,7 +7,7 @@ Lightweight Roblox executor scripts with separate loadstrings. The main entry po
 The build query parameter forces a fresh loader and versioned module URLs, avoiding stale executor HTTP caches after updates.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261208-event-driven-enemy-index-7"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261208-spawn-origin-bring-8"))()
 ```
 
 ## 1. Auto Farm Level
@@ -16,8 +16,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
 - Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled. `EnemyUtils.lua` maintains a per-name NPC index from `Enemies.ChildAdded` / `ChildRemoved`; Fast Attack and Bring reuse that index instead of independently enumerating every enemy for name-filtered work.
-- **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. It prioritizes nearby candidates, uses stable formation slots, and moves at most four NPCs per pass.
-- Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum candidate distance from the anchor, not the distance of a single movement step. Bring raycasts both the NPC's current floor and its destination slot, rejects water/missing ground, NPCs below the ground surface, and floors more than 12 studs above or below the anchor floor, moves at most 55 studs horizontally and 8 studs vertically per step, then checks whether movement persists.
+- **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. `EnemyUtils` captures each model's first stable root position as an immutable spawn origin and preserves it across loader reloads. Bring uses the anchor's spawn origin as the fixed formation center; it selects candidates and validates each slot against spawn origins, not roaming positions. The initial conservative leash estimate is 40 studs with an 8-stud margin (32-stud allowed destination radius); this is a tunable heuristic, not a confirmed server constant. Server-corrected moves are detected after 0.4 seconds and paused for 8 seconds instead of being pushed repeatedly.
+- Bring Distance defaults to **200 studs** and can be changed in Settings. It is the maximum distance between the anchor spawn origin and a candidate spawn origin. Bring raycasts each NPC's spawn-origin floor and its destination slot, rejects water/missing ground and floors more than 12 studs above or below the anchor floor, moves at most four NPCs per 0.4-second pass, caps each step at 55 studs horizontally / 8 vertically, and verifies whether the server keeps the requested position.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
 - Auto Farm travel speed is **180 studs/s**, 20% slower than the previous 225. Movement compares direct Tween with route costs: source-to-gate distance plus arrival-to-target distance for physical/action gates, or remote-arrival-to-target distance for direct Remote shortcuts. Sky 1 -> Sky 2 approaches the measured lower-Sky portal (`-4207.001, 1092.881, -372.310`), equips a Melee tool, repeatedly sends an actual executor-simulated left mouse click (`mouse1click`, press/release fallback, then Roblox `VirtualInput` when available), and waits for the measured Upper-Sky landing (`-6023.577, 5469.574, 2203.308`). It does not use the NPC-only FastAttack hit-registration remotes for cloud clearing. Sky 2 -> Sky 1 Tweens into the measured physical portal (`-6023.423, 5469.574, 2214.820`) and waits for the game-triggered landing (`-4166.610, 1092.881, -347.162`). Remote-only shortcuts use the expected arrival-to-target distance and validate the resulting character position. Existing Sea 1 Whirlpool/Underwater City, Sea 2 Dock/Cafe/Ice Castle/Cursed Ship, and Sea 3 Mansion/Castle on the Sea/Hydra candidates remain configured. A failed route or timeout falls back to direct Tween. Unknown places never use entrance remotes. Mob/spawn Tweens restore `AlignPosition` immediately on arrival, so gravity cannot pull the character down during the gap before the next farm loop. Hover height is recalibrated for a newly selected anchor and held through target death, quest completion, and spawn waits.
 
@@ -84,11 +84,11 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 
 - `Config.lua` — configuration, settings migration, and persistence.
 - `UI.lua` — shared window and Farm, Attack, Misc, Shop, and Settings tabs.
-- `EnemyUtils.lua` — event-maintained per-name enemy index, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`; spawn positions are read live when queried.
+- `EnemyUtils.lua` — event-maintained per-name enemy index, immutable per-model spawn-origin registry preserved across reloads, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable travel, shortest-route selection across direct Tween and all configured Sea-specific `requestEntrance` candidates, post-remote landing validation and direct-Tween fallback, stable `AlignPosition` hover, and explicit altitude holding.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
-- `Bring.lua` — dense-pack grouping, stable NPC slots, paced movement, and post-move checks.
+- `Bring.lua` — fixed spawn-origin formation center, per-NPC leash-budget validation, stable slots, paced movement, and server-correction cooldowns.
 - `FastAttack.lua` — grouped combat, independent manual toggle, and reversible LOCK.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
 - `Settings.lua` — farm weapon and Bring Distance controls.
