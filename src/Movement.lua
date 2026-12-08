@@ -35,10 +35,27 @@ return function(Context)
             },
             {
                 Name = "Skylands -> Upper Skylands",
+                Mode = "Remote",
+                -- Measured Sky 1 launch point. Approach it before invoking requestEntrance.
+                Source = Vector3.new(-4207.001, 1092.881, -372.310),
+                SourceTolerance = 20,
                 -- The server only accepts this shortcut after the Sky cloud barrier is cleared.
                 Remote = Vector3.new(-6023.57666015625, 5469.7197265625, 2203.308349609375),
                 Arrival = Vector3.new(-6023.583, 5469.574, 2203.316),
-                ArrivalTolerance = 500,
+                ArrivalTolerance = 80,
+                MinimumDisplacement = 1000,
+            },
+            {
+                Name = "Upper Skylands -> Skylands",
+                Mode = "Touch",
+                -- Captured immediately before the game teleported the character.
+                Source = Vector3.new(-6023.423, 5469.574, 2214.820),
+                SourceTolerance = 20,
+                -- Captured stable position after the portal transition.
+                Arrival = Vector3.new(-4166.610, 1092.881, -347.162),
+                ArrivalTolerance = 80,
+                MinimumDisplacement = 2500,
+                ActivationTimeout = 8,
             },
             {
                 Name = "Underwater City",
@@ -210,33 +227,236 @@ return function(Context)
         return ActiveTween ~= nil
     end
 
+    local function IsAtRouteArrival(Route, OriginPosition)
+        local CurrentRoot = GetRoot()
+        if not CurrentRoot or not CurrentRoot.Parent then
+            return nil
+        end
+
+        local LandingDistance = (CurrentRoot.Position - Route.Arrival).Magnitude
+        local TravelledDistance = (CurrentRoot.Position - OriginPosition).Magnitude
+        local MinimumDisplacement = Route.MinimumDisplacement or math.min(
+            150,
+            math.max(5, (OriginPosition - Route.Arrival).Magnitude * 0.1)
+        )
+
+        if LandingDistance <= (Route.ArrivalTolerance or 1800)
+            and TravelledDistance >= MinimumDisplacement then
+            return CurrentRoot
+        end
+
+        return nil
+    end
+
+    -- Shared cancellable Tween primitive used for both portal approach and final travel.
+    -- ArrivalCheck lets a physical portal interrupt the approach tween if teleport occurs
+    -- before the tween reaches its exact endpoint.
+    local function TweenTo(Root, Target, Speed, Token, ArrivalCheck)
+        if typeof(Target) == "Vector3" then
+            Target = CFrame.new(Target)
+        end
+
+        if typeof(Target) ~= "CFrame" or not Root or not Root.Parent then
+            return false, GetRoot() or Root, false
+        end
+
+        local Distance = (Root.Position - Target.Position).Magnitude
+        if Distance <= 0.05 then
+            return true, Root, false
+        end
+
+        local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
+        local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
+        local Tween = TweenService:Create(
+            Root,
+            TweenInfo.new(Duration, Enum.EasingStyle.Linear),
+            { CFrame = Target }
+        )
+
+        ActiveTween = Tween
+        local PlaybackState
+        local EarlyArrival = false
+        local CompletedConnection = Tween.Completed:Connect(function(Result)
+            PlaybackState = Result
+        end)
+
+        local StartedAt = os.clock()
+        Tween:Play()
+
+        while Token == MovementToken
+            and State.Generation == Generation
+            and Root.Parent
+            and PlaybackState == nil do
+
+            task.wait(0.05)
+
+            local CurrentRoot = GetRoot() or Root
+            if ArrivalCheck and ArrivalCheck(CurrentRoot) then
+                EarlyArrival = true
+                pcall(function()
+                    Tween:Cancel()
+                end)
+                break
+            end
+
+            if os.clock() - StartedAt > Duration + 3 then
+                pcall(function()
+                    Tween:Cancel()
+                end)
+                break
+            end
+        end
+
+        CompletedConnection:Disconnect()
+
+        if ActiveTween == Tween then
+            ActiveTween = nil
+        end
+
+        if Token ~= MovementToken or State.Generation ~= Generation then
+            return false, GetRoot() or Root, false
+        end
+
+        if EarlyArrival then
+            return true, GetRoot() or Root, true
+        end
+
+        return PlaybackState == Enum.PlaybackState.Completed, GetRoot() or Root, false
+    end
+
     local function SelectEntranceRoute(SourcePosition, TargetPosition)
         local DirectDistance = (SourcePosition - TargetPosition).Magnitude
-        local BestDistance = DirectDistance
+        local BestCost = DirectDistance
         local BestRoute = nil
 
-        -- A remote is a zero-travel shortcut: compare the remaining distance
-        -- from each expected landing to the destination against direct Tween.
-        -- There are deliberately no "near enough" or minimum-distance gates.
+        -- Source-aware routes include the required approach to the gate.
+        -- Legacy remote routes without Source retain their previous zero-approach model.
         for _, Route in ipairs(EntranceRoutes[SeaId] or {}) do
+            local ApproachDistance = Route.Source
+                and (SourcePosition - Route.Source).Magnitude
+                or 0
             local RemainingDistance = (Route.Arrival - TargetPosition).Magnitude
-            if RemainingDistance < BestDistance then
-                BestDistance = RemainingDistance
+            local RouteCost = ApproachDistance + RemainingDistance
+
+            if RouteCost < BestCost then
+                BestCost = RouteCost
                 BestRoute = Route
             end
         end
 
-        return BestRoute, DirectDistance, BestDistance
+        return BestRoute, DirectDistance, BestCost
     end
 
-    local function TryEntranceShortcut(Root, TargetPosition, Token)
-        if not SeaId or not CommF or not CommF:IsA("RemoteFunction") then
+    local function WaitForRouteArrival(Route, OriginPosition, Root, Token, Timeout)
+        local Deadline = os.clock() + (Timeout or 2.5)
+
+        repeat
+            local ArrivedRoot = IsAtRouteArrival(Route, OriginPosition)
+            if ArrivedRoot then
+                return ArrivedRoot, true, false
+            end
+
+            if Token ~= MovementToken or State.Generation ~= Generation then
+                return GetRoot() or Root, false, true
+            end
+
+            if os.clock() >= Deadline then
+                break
+            end
+
+            task.wait(0.1)
+        until false
+
+        return GetRoot() or Root, false, false
+    end
+
+    local function TryEntranceShortcut(Root, TargetPosition, Token, Speed)
+        if not SeaId then
             return Root, false, false
         end
 
-        local SourcePosition = Root.Position
-        local Route, DirectDistance, RemainingDistance = SelectEntranceRoute(SourcePosition, TargetPosition)
+        local OriginalPosition = Root.Position
+        local Route, DirectDistance, RouteCost =
+            SelectEntranceRoute(OriginalPosition, TargetPosition)
+
         if not Route then
+            return Root, false, false
+        end
+
+        local RouteOrigin = Route.Source or OriginalPosition
+
+        -- Always approach a measured source before invoking a position-checked remote
+        -- or entering a physical portal.
+        if Route.Source then
+            local SourceDistance = (Root.Position - Route.Source).Magnitude
+
+            if SourceDistance > 0.05 then
+                local ArrivalCheck
+                if Route.Mode == "Touch" then
+                    ArrivalCheck = function()
+                        return IsAtRouteArrival(Route, RouteOrigin) ~= nil
+                    end
+                end
+
+                local ReachedSource, NewRoot, ArrivedDuringApproach =
+                    TweenTo(Root, CFrame.new(Route.Source), Speed, Token, ArrivalCheck)
+
+                Root = NewRoot or GetRoot() or Root
+
+                if ArrivedDuringApproach then
+                    return Root, true, false
+                end
+
+                if not ReachedSource then
+                    return Root, false,
+                        Token ~= MovementToken or State.Generation ~= Generation
+                end
+            end
+
+            Root = GetRoot() or Root
+            if not Root or not Root.Parent then
+                return Root, false, false
+            end
+
+            local RemainingToSource = (Root.Position - Route.Source).Magnitude
+            if RemainingToSource > (Route.SourceTolerance or 20) then
+                warn(string.format(
+                    "[BF Control] %s source approach rejected (%.1f studs); using direct Tween",
+                    Route.Name,
+                    RemainingToSource
+                ))
+                return Root, false, false
+            end
+        end
+
+        -- Sky 2 -> Sky 1 is a physical portal: entering the measured trigger point
+        -- lets the game perform the transition. No unverified Remote argument is sent.
+        if Route.Mode == "Touch" then
+            local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
+                Route,
+                RouteOrigin,
+                Root,
+                Token,
+                Route.ActivationTimeout or 8
+            )
+
+            if Arrived then
+                return ArrivedRoot, true, false
+            end
+
+            if not WasCancelled then
+                warn(string.format(
+                    "[BF Control] %s did not activate within %.1fs; using direct Tween",
+                    Route.Name,
+                    Route.ActivationTimeout or 8
+                ))
+            end
+
+            return ArrivedRoot, false, WasCancelled
+        end
+
+        -- Remote routes are invoked only after reaching their measured source (when set).
+        if not CommF or not CommF:IsA("RemoteFunction") then
             return Root, false, false
         end
 
@@ -249,43 +469,24 @@ return function(Context)
             return GetRoot() or Root, false, false
         end
 
-        -- InvokeServer returning does not prove that the character moved.
-        -- Validate the actual root against the expected landing before continuing.
-        local ExpectedLanding = Route.Arrival
-        local ArrivalTolerance = Route.ArrivalTolerance or 1800
-        local MinimumDisplacement = math.min(
-            150,
-            math.max(5, (SourcePosition - ExpectedLanding).Magnitude * 0.1)
+        local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
+            Route,
+            RouteOrigin,
+            Root,
+            Token,
+            2.5
         )
-        local Deadline = os.clock() + 2.5
 
-        repeat
-            local CurrentRoot = GetRoot()
-            if CurrentRoot and CurrentRoot.Parent then
-                local LandingDistance = (CurrentRoot.Position - ExpectedLanding).Magnitude
-                local TravelledDistance = (CurrentRoot.Position - SourcePosition).Magnitude
-                if LandingDistance <= ArrivalTolerance and TravelledDistance >= MinimumDisplacement then
-                    return CurrentRoot, true, false
-                end
-            end
+        if not Arrived and not WasCancelled then
+            warn(string.format(
+                "[BF Control] requestEntrance %s failed landing validation (direct %.1f, route %.1f); using direct Tween",
+                Route.Name,
+                DirectDistance,
+                RouteCost
+            ))
+        end
 
-            if Token ~= MovementToken or State.Generation ~= Generation then
-                return GetRoot() or Root, false, true
-            end
-
-            if os.clock() >= Deadline then
-                break
-            end
-            task.wait(0.1)
-        until false
-
-        warn(string.format(
-            "[BF Control] requestEntrance %s failed landing validation (direct %.1f, portal %.1f); using direct Tween",
-            Route.Name,
-            DirectDistance,
-            RemainingDistance
-        ))
-        return GetRoot() or Root, false, false
+        return ArrivedRoot, Arrived, WasCancelled
     end
 
     local function MoveTo(Target, Speed, HoldAfter)
@@ -307,12 +508,16 @@ return function(Context)
         end
 
         CancelTween()
-
         local Token = MovementToken
-        local Distance = (Root.Position - Target.Position).Magnitude
 
-        -- Compare direct travel with every entrance in this Sea, even when nearby.
-        local RoutedRoot, _, WasCancelled = TryEntranceShortcut(Root, Target.Position, Token)
+        -- Disable hover while either the portal approach or destination tween controls the root.
+        HoverTarget = nil
+        ReleaseHover()
+
+        -- Try a source-aware entrance first; failed or rejected routes fall back to direct Tween.
+        local RoutedRoot, _, WasCancelled =
+            TryEntranceShortcut(Root, Target.Position, Token, Speed)
+
         if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
             return false, "Cancelled"
         end
@@ -322,7 +527,7 @@ return function(Context)
             return false, "Character unavailable"
         end
 
-        Distance = (Root.Position - Target.Position).Magnitude
+        local Distance = (Root.Position - Target.Position).Magnitude
         if Distance <= 0.05 then
             if HoldAfter == true then
                 HoldPosition(Target)
@@ -330,56 +535,14 @@ return function(Context)
             return true
         end
 
-        -- Disable hover while the scripted travel tween controls the root.
-        -- The target is restored immediately when the tween completes.
-        HoverTarget = nil
-        ReleaseHover()
-
-        Token = MovementToken
-        local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
-        local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
-        local Tween = TweenService:Create(
-            Root,
-            TweenInfo.new(Duration, Enum.EasingStyle.Linear),
-            { CFrame = Target }
-        )
-
-        ActiveTween = Tween
-        local PlaybackState
-        local CompletedConnection = Tween.Completed:Connect(function(Result)
-            PlaybackState = Result
-        end)
-
-        local StartedAt = os.clock()
-        Tween:Play()
-
-        while Token == MovementToken
-            and State.Generation == Generation
-            and Root.Parent
-            and PlaybackState == nil do
-
-            task.wait(0.05)
-
-            if os.clock() - StartedAt > Duration + 3 then
-                pcall(function()
-                    Tween:Cancel()
-                end)
-                break
-            end
-        end
-
-        CompletedConnection:Disconnect()
-
-        if ActiveTween == Tween then
-            ActiveTween = nil
-        end
+        local Completed, FinalRoot = TweenTo(Root, Target, Speed, Token)
+        Root = FinalRoot or GetRoot() or Root
 
         if Token ~= MovementToken or State.Generation ~= Generation then
             return false, "Cancelled"
         end
 
-        local Completed = PlaybackState == Enum.PlaybackState.Completed
-        if Completed and HoldAfter == true and Root.Parent then
+        if Completed and HoldAfter == true and Root and Root.Parent then
             HoldPosition(Target)
         end
 
