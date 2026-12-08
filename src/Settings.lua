@@ -141,7 +141,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 31),
         Size = UDim2.new(1, -100, 0, 17),
         BackgroundTransparency = 1,
-        Text = "Initial grouping radius",
+        Text = "Each NPC's spawn sphere radius",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
