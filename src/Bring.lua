@@ -384,14 +384,24 @@ return function(Context)
                             -- Prioritize candidates nearest the player's attack area.
                             -- Eligibility is decided by the intersection of the NPC's
                             -- spawn sphere and the player's attack sphere.
+                            local CurrentAttackDistance = (Root.Position - AttackOrigin).Magnitude
                             local OriginDistance = (SpawnOrigin - AttackOrigin).Magnitude
-                            Candidates[#Candidates + 1] = {
-                                Model = Model,
-                                SpawnOrigin = SpawnOrigin,
-                                OriginDistance = OriginDistance,
-                                Slot = SlotsByModel[Model],
-                                LastMoved = LastMovedAt[Model] or -math.huge,
-                            }
+
+                            -- Already-valid attack targets need no movement. The sphere
+                            -- intersection test also avoids work for unreachable spawns:
+                            -- distance between centers cannot exceed both radii combined.
+                            if CurrentAttackDistance > AttackRange
+                                and OriginDistance <= SpawnSphereRadius + AttackRange then
+                                Candidates[#Candidates + 1] = {
+                                    Model = Model,
+                                    SpawnOrigin = SpawnOrigin,
+                                    OriginDistance = OriginDistance,
+                                    Slot = SlotsByModel[Model],
+                                    LastMoved = LastMovedAt[Model] or -math.huge,
+                                }
+                            else
+                                ReleaseSlot(Model)
+                            end
                         end
                     end
                 end
@@ -399,7 +409,7 @@ return function(Context)
         end
 
         -- Preserve existing slots first, then prefer candidates whose spawn origins are
-        -- closest to the anchor. Eligibility itself is decided by the per-NPC sphere test.
+        -- closest to the player attack origin. Eligibility is decided by both spheres.
         table.sort(Candidates, function(A, B)
             if (A.Slot ~= nil) ~= (B.Slot ~= nil) then
                 return A.Slot ~= nil
