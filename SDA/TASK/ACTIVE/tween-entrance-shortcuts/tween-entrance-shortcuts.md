@@ -1,33 +1,39 @@
-# Sea-aware shortest entrance route selection
+# Source-aware Tween and Sky gate routes
 
 Status: ACTIVE
 
 ## Goal
-Choose the best movement route for each MoveTo destination by comparing direct Tween with source-aware portal/entrance routes and configured Sea shortcuts.
+Select the shortest route to each destination while handling physical gates, direct Remote shortcuts, and action-gated Sky transitions correctly.
 
-## Verified Sky coordinates
+## Route cost
+- Physical/action gate: `distance(currentPosition, Source) + distance(Arrival, target)`.
+- Direct Remote shortcut: `distance(Arrival, target)`; the Remote places the character at its expected arrival, so no physical travel-to-source term is added.
+- Direct Tween: `distance(currentPosition, target)`.
+- Choose the smallest cost, then validate the actual character position after the transition.
+
+## Measured Sky coordinates
 - Sky 1 -> Sky 2 source: (-4207.001, 1092.881, -372.310), ground `Workspace.Map.Sky.cloud`.
-- Sky 1 -> Sky 2 requestEntrance argument: (-6023.5767, 5469.7197, 2203.3083); expected landing: (-6023.583, 5469.574, 2203.316). The user previously tested this route successfully only after clearing the cloud barrier. The current code now approaches the measured Sky 1 source before invoking it.
+- Sky 1 -> Sky 2 arrival: (-6023.577, 5469.574, 2203.308), ground `Workspace.Map.SkyArea2.cloud`.
 - Sky 2 -> Sky 1 physical portal source: (-6023.423, 5469.574, 2214.820), ground `Workspace.Map.SkyArea2.Meshes/Bloxfruits_SkyPathing1`.
-- Sky 2 -> Sky 1 first arrival: (-4166.610, 1093.647, -347.162); stable arrival: (-4166.610, 1092.881, -347.162), ground `Workspace.Map.Sky.ExitPoint`.
-- Teleport recorder observed 5,400.022 studs of displacement. All 20 pre-teleport samples were stable at the Source coordinate; they confirm the pre-transition position but do not reveal the approach direction.
-- The reverse route is treated as a physical portal: Tween to the captured Source and wait for the game-triggered transition. No reverse requestEntrance argument is inferred or called.
+- Sky 2 -> Sky 1 stable arrival: (-4166.610, 1092.881, -347.162), ground `Workspace.Map.Sky.ExitPoint`.
+- Sky 2 -> Sky 1 recorder captured 5,400.022 studs of displacement; its 20 pre-teleport samples were stable at Source.
 
-## Implementation
-- Keep the existing `Movement.MoveTo` integration so quest-giver, spawn, and target movement share route selection.
-- Sea classification remains gated by recognized `game.PlaceId`; unknown places never call entrance remotes.
-- Source-aware route cost is `distance(current, Source) + distance(Arrival, target)`. It is compared against direct Euclidean Tween distance.
-- Sky 1 -> Sky 2 approaches the measured Sky 1 source before invoking the known requestEntrance argument. The cloud-barrier prerequisite remains unchanged.
-- Sky 2 -> Sky 1 approaches the measured physical portal point, detects an early teleport during the approach tween, waits up to 8 seconds for the expected landing, and continues toward the requested target only after validation.
-- Remote and physical portal arrivals validate both landing tolerance and minimum displacement. Failure or timeout falls back to direct Tween from the current root.
-- The Tween primitive is shared by portal approach and final travel, preserving MovementToken/Generation cancellation. Hover is released before travel and restored after a successful HoldAfter move.
-- Existing Whirlpool, Underwater City, Sea 2, and Sea 3 routes remain otherwise unchanged.
+## Sky behavior
+- Sky 1 -> Sky 2 is not a completed Remote teleport. Tween to the measured Source, equip a Melee tool, perform repeated native `Tool:Activate()` / `Tool:Deactivate()` clicks like normal M1 to clear the cloud barrier, and wait for the actual transition to the measured Arrival. Do not use FastAttack's NPC-only `RE/RegisterAttack` / `RE/RegisterHit` batch for cloud clearing.
+- Sky 2 -> Sky 1 is a physical portal. Tween to its measured Source and wait for the game-triggered transition to its measured Arrival. Do not invent or call a reverse Remote.
+- `WeaponUtils.lua` centralizes tool-category detection, equipment, and native activation. Auto Farm also uses it to equip the configured weapon.
+
+## Other routes
+- Direct Remote routes without a Source use only `distance(Arrival, target)` in route selection.
+- Sea 1 Whirlpool/Underwater City and the existing Sea 2/Sea 3 candidates remain configured.
+- Unknown PlaceIds never issue entrance calls.
+- Preserve MovementToken/Generation cancellation, landing displacement/tolerance checks, direct-Tween fallback, and hover restoration.
 
 ## Verification
-- GitHub source update: committed.
-- Static review of the updated Movement.lua structure and route data: performed.
-- Luau compiler: NOT RUN (no repository-local compiler/test command is defined).
-- Live Roblox executor/game test: NOT RUN. Must test both Sky directions, cloud-barrier prerequisite, source approach, portal activation timeout/fallback, and a normal direct route.
+- GitHub source updates: pending in this revision.
+- Luau compiler: NOT RUN; no repository-local compiler/test command is defined.
+- Live Roblox executor/game test: NOT RUN.
+- Must verify both Sky directions, cloud destruction via ordinary Melee activation, no premature completion after M1, route cost selection against direct Tween, and fallback on timeout.
 
 ## Next step
-Live-test Sky 1 -> Sky 2 from outside the measured source and Sky 2 -> Sky 1 from Upper Skylands. Confirm the character reaches each Source, game accepts the transition, stable Arrival matches the configured tolerance, and movement continues to the target without breaking hover or cancellation.
+Live-test Sky 1 -> Sky 2 and Sky 2 -> Sky 1, then inspect the movement/status log and adjust the gate's activation interval/timeout only from observed results.
