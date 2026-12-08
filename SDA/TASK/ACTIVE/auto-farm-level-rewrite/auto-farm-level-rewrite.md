@@ -130,8 +130,8 @@ Verify the nearest-giver selection in a live session. If any same-named NPC pair
 - Bumped the module cache key and made the startup log report the same build ID.
 - Static verification: PASS — source confirms highest-level priority, nearest-giver distance comparison across equal-level quest names, current player-root position passed by AutoFarm, updated module cache key, and valid STRUCTURE.json. Luau compiler: NOT RUN. Live Pirate/Marine spawn test: NOT RUN.
 
-## Current next step
-Test twice in a fresh/appropriate First Sea session: choose Pirates and verify the Auto Farm status/route selects `BanditQuest1` at Bandit Quest Giver; choose Marines and verify it selects `MarineQuest` at Marine Leader. Confirm neither run crosses to the opposite starter island. Then recheck the duplicate Mole giver behavior in Sky 1 and Upper Skylands.
+## Previous next step — starter quest selection
+Test Pirate and Marine starter quest selection and the duplicate Mole giver behavior in Sky 1 and Upper Skylands.
 
 
 ## Runtime lookup and polling audit — 2026-12-08
@@ -158,3 +158,9 @@ Test twice in a fresh/appropriate First Sea session: choose Pirates and verify t
 - Bumped build ID to `20261208-spawn-origin-bring-8`; README launch URL uses the matching query.
 - Static verification: source and loader references re-fetched after edits; the shared spawn-origin registry is exported and consumed by Bring; Bring no longer uses the anchor's current position as its formation center; target slot validation is measured from each NPC's immutable origin. Luau compiler and live Roblox tests: NOT RUN.
 - First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. If 40 studs is too restrictive or still too permissive, tune `SPAWN_LEASH_RADIUS` based on whether target positions persist or snap back; do not treat the estimate as confirmed game behavior.
+
+## Current next step
+
+- Rejoin a fresh server before the first test so new NPC models are registered at their actual spawn positions; the first build with spawn-origin tracking cannot recover an origin for models already moved before it loaded.
+- Start the new build with Bring enabled on a broad, flat spawn area. Verify the formation stays around the anchor's original spawn point, NPCs are not repeatedly pushed after a server correction, and combat still registers XP/progress.
+- If NPCs snap back despite the 32-stud destination budget, capture the root position before the move and 0.4 seconds afterward. Tune `SPAWN_LEASH_RADIUS` only from observed accepted/rejected distances; 40 studs is a conservative starting estimate, not a confirmed game constant.
