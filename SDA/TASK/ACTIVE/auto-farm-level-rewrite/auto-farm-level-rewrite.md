@@ -132,3 +132,17 @@ Verify the nearest-giver selection in a live session. If any same-named NPC pair
 
 ## Current next step
 Test twice in a fresh/appropriate First Sea session: choose Pirates and verify the Auto Farm status/route selects `BanditQuest1` at Bandit Quest Giver; choose Marines and verify it selects `MarineQuest` at Marine Leader. Confirm neither run crosses to the opposite starter island. Then recheck the duplicate Mole giver behavior in Sky 1 and Upper Skylands.
+
+
+## Runtime lookup and polling audit — 2026-12-08
+
+- Found repeated full enemy-folder scans in the 0.08–0.12s Fast Attack cycle, the 0.4s Bring pass, and spawn-marker lookup. Auto Farm's no-mob wait calls spawn lookup from its 0.2s controller, which previously rescanned all EnemySpawns descendants each time.
+- `FindBestAnchor` performs an O(n²) cluster score, but it runs only when the active anchor is absent, dead, or invalid; it is not executed on every 0.2s controller tick.
+- Replaced repeated enemy-folder enumeration with a weak-key registry initialized once and maintained by `Enemies.ChildAdded` / `ChildRemoved`. Exact-name lookups iterate only the indexed mob bucket; unfiltered manual Fast Attack still evaluates all indexed NPCs. Health, root, and position are read live.
+- Bring now obtains same-name candidates through `EnemyUtils.GetAlive(Name)`, sharing the NPC registry rather than performing an independent full-folder scan.
+- Replaced repeated `EnemySpawns:GetDescendants()` scans with a per-name spawn index. It is built once per folder binding and maintained through `DescendantAdded` / `DescendantRemoving`; positions/CFrames are read live during lookup and deduplicated by position.
+- Added loader build ID `20261208-event-driven-enemy-index-7` and updated the README launch URL to include the matching cache-busting query.
+- Static review: PASS — initial enemy enumeration occurs once at module initialization; subsequent membership changes use ChildAdded/ChildRemoved; spawn descendants are enumerated only when the EnemySpawns folder is first bound or replaced; FastAttack uses the indexed GetTargets path; Bring uses GetAlive(Name).
+- Luau compiler and automated tests: NOT RUN. Live executor/game performance and spawn-streaming behavior: NOT RUN.
+- Constraint: the NPC index keys models by their name at registration. This matches the observed stable NPC model naming; if a future game build renames live NPC models in place, the index will need a Name-change reindex listener.
+- Remaining audit items: consider caching quest UI progress text updates if QuestUpdate snapshots frequently omit Progress; consider event-driven Auto Haki wakeups; measure the actual runtime cost of LOCK property writes and the standalone Remote Inspector before changing their cadence.
