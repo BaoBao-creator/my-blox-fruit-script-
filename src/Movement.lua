@@ -8,8 +8,8 @@ return function(Context)
     local CommF = Context.CommF
 
     -- Entrance shortcuts are enabled only for recognized Sea places.
-    -- Sea 1 keeps only the user-measured Whirlpool and Underwater City routes;
-    -- old Skylands shortcuts are omitted pending fresh coordinates after the map rework.
+    -- Sea 1 includes measured Sky 1/Sky 2 portal routes, Whirlpool, and Underwater City.
+    -- Sky 2 -> Sky 1 uses the physical portal trigger; it does not assume a reverse Remote.
     local SeaByPlaceId = {
         [2753915549] = 1,
         [85211729168715] = 1,
