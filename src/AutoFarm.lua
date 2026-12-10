@@ -20,6 +20,7 @@ return function(Context)
     local EnemyUtils = Context.EnemyUtils
     local Bring = Context.Bring
     local QuestData = Context.QuestData
+    local SeaUnlock = Context.SeaUnlock
     local SaveSettings = Context.SaveSettings
     local FARM_MOVE_SPEED = 160
     local FARM_ANCHOR_CLUSTER_RADIUS = 200
@@ -47,7 +48,13 @@ return function(Context)
         return nil
     end
 
-    Config.AutoFarmEnabled = false
+    local ResumeAfterSea2 = State.ResumeAutoFarmAfterSea2 == true
+        and Movement.GetSeaId
+        and Movement.GetSeaId() == 2
+    Config.AutoFarmEnabled = ResumeAfterSea2 == true
+    if ResumeAfterSea2 then
+        State.ResumeAutoFarmAfterSea2 = nil
+    end
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
     State.AutoFarmLockEnabled = false
@@ -228,6 +235,7 @@ return function(Context)
     local NextQuestAttemptAt = 0
     local LastQuestRefreshAt = 0
     local ActiveQuestSnapshot = nil
+    local SeaUnlockWasActive = false
 
     local function HoldCurrentHover()
         local Root = Movement.GetRoot()
@@ -557,6 +565,34 @@ return function(Context)
             SetStatus("WAITING FOR LEVEL DATA")
             SetQuestLabel(nil)
             return
+        end
+
+        -- At Level 700 in Sea 1, hand control to the dedicated unlock state machine.
+        -- It pauses normal quest farming, but reuses FastAttack for the Ice Admiral.
+        local CurrentSea = Movement.GetSeaId and Movement.GetSeaId()
+        if Level >= 700 and CurrentSea == 1 and SeaUnlock then
+            if not SeaUnlockWasActive then
+                Movement.Stop()
+                ActiveAnchor = nil
+                ActiveHoverY = nil
+                SeaUnlockWasActive = true
+            end
+
+            local Handled, SeaStatus, SeaAttackTarget = SeaUnlock.Step(Level)
+            if Handled then
+                SetFarmTargetName(SeaAttackTarget)
+                SetFarmAttack(SeaAttackTarget ~= nil, SeaAttackTarget)
+                SetStatus(SeaStatus or "UNLOCKING SECOND SEA")
+                SetQuestLabel(nil)
+                return
+            end
+        elseif SeaUnlockWasActive then
+            Movement.Stop()
+            ActiveAnchor = nil
+            ActiveHoverY = nil
+            SeaUnlockWasActive = false
+            SetFarmAttack(false)
+            SetFarmTargetName(nil)
         end
 
         if os.clock() - LastQuestRefreshAt >= 5 then
