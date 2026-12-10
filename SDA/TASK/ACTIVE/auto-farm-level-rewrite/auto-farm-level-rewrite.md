@@ -235,3 +235,14 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Updated the MoveTo-scoped travel session to capture the Humanoid's original `EvaluateStateMachine` value, disable it during movement, and set the Humanoid to `Physics`. The session reasserts these settings before every simulation step. If the property is unavailable, it falls back to manually setting `Physics`.
 - On completion/cancellation/error/respawn, restore the original `EvaluateStateMachine` value and transition to `Freefall` so the enabled state machine can resolve the current environment (ground or water), then restore the captured collision values. If the property was already disabled before movement, preserve that state.
 - Static source checks: pending. Luau compiler and live retest: NOT RUN. Test travel starting on land, entering Terrain water, leaving water, and returning to normal movement at the endpoint; confirm Auto Farm hover still works.
+
+
+## Client-owned NPC Bring and visual-only targets — 2026-12-10
+
+- User reported occasional NPCs appearing at the brought position but taking no damage. The likely failure mode is a client/server position mismatch: a local `Model:PivotTo()` can move the displayed NPC even when the client does not own the assembly's physics simulation; the game server may keep the original position and reject grouped hits against the local pose.
+- Roblox documents that client physics authority applies only to assemblies assigned to that client, and that client-side changes generally do not replicate unless an applicable networking/ownership condition is met. `BasePart.ReceiveAge` is a local read-only signal for time since the last physics update; it is used here only as a conservative ownership heuristic, not as a documented ownership API.
+- `src/Bring.lua` now attempts movement only for unanchored assemblies whose `AssemblyRootPart.ReceiveAge` remains at or below 0.01 seconds across two samples 0.08 seconds apart. Anchored, unreadable, or likely server-owned assemblies are skipped and retried after 1.5 seconds rather than locally repositioned.
+- A weak-key target gate is shared with `src/FastAttack.lua`: the moved NPC is excluded from both LOCK and hit submission for 0.65 seconds. It is released only when the requested step remains within 7 studs; otherwise the model is excluded for 2.5 seconds, or 8 seconds when it has returned close to its spawn origin.
+- Loader build ID: `20261210-bring-network-owner-20`. README launch URL synchronized.
+- Static review: pending final readback and lexical balance. Luau compiler: NOT RUN. Live Roblox test: NOT RUN.
+- Live verification still needed: compare ordinary attacks on skipped server-owned NPCs, confirm brought NPCs remain server-visible after the verification window, and check actual damage/XP instead of local appearance alone.
