@@ -16,7 +16,6 @@ return function(Context)
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local DESTINATION_TOLERANCE = 7
     local VERIFY_TOLERANCE = 7
-    local BRING_RETRY_COOLDOWN = 8
     local MAX_GROUP_TARGETS = 9
     local MAX_SLOT_GROUND_PROBES = 3
     local ATTACK_RANGE_MARGIN = 2
