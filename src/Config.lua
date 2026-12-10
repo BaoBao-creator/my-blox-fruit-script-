@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 4
+    local SETTINGS_VERSION = 5
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -25,9 +25,9 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 through 3 are migrated in memory; the next save writes version 4.
+        -- Versions 1 through 4 remain readable; version 5 removes the obsolete freeze preference.
         if not DecodeSuccess or type(Data) ~= "table"
-            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= SETTINGS_VERSION) then
+            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -49,9 +49,6 @@ return function(Env)
         if SavedSettings.AttackRange ~= nil then
             Config.AttackRange = SavedSettings.AttackRange
         end
-        if type(SavedSettings.FreezeTargets) == "boolean" then
-            Config.FreezeTargets = SavedSettings.FreezeTargets
-        end
         if SavedSettings.AutoStatAmount ~= nil then
             Config.AutoStatAmount = SavedSettings.AutoStatAmount
         end
@@ -65,7 +62,7 @@ return function(Env)
         if SavedSettings.FarmBringDistance ~= nil then
             local SavedDistance = tonumber(SavedSettings.FarmBringDistance)
             -- 300 was the old default. Move that default to 200, but preserve custom values.
-            if SavedSettings.Version < SETTINGS_VERSION and SavedDistance == 300 then
+            if SavedSettings.Version < 4 and SavedDistance == 300 then
                 SavedDistance = 200
             end
             Config.FarmBringDistance = SavedDistance
@@ -98,7 +95,7 @@ return function(Env)
 
     -- Auto Farm/attack/stat toggles are session-only; Bring and Haki preferences persist.
     Config.Enabled = false
-    Config.FreezeTargets = Config.FreezeTargets == true
+    Config.FreezeTargets = nil
     Config.AutoStatEnabled = false
     Config.AutoFarmEnabled = false
     if SavedSettings and type(SavedSettings.AutoFarmBringEnabled) == "boolean" then
@@ -153,7 +150,35 @@ return function(Env)
         Env.BloxFruitCoreState = State
     end
 
-    State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
+    -- One-time compatibility cleanup: restore properties saved by older freeze
+    -- versions, then discard their obsolete NPC state.
+    local LegacyFrozenNPCs = State.FrozenNPCs
+    if type(LegacyFrozenNPCs) == "table" then
+        for _, Saved in pairs(LegacyFrozenNPCs) do
+            if type(Saved) == "table" then
+                local Humanoid = Saved.Humanoid
+                if Humanoid and Humanoid.Parent then
+                    pcall(function()
+                        if Saved.WalkSpeed ~= nil then Humanoid.WalkSpeed = Saved.WalkSpeed end
+                        if Saved.JumpPower ~= nil then Humanoid.JumpPower = Saved.JumpPower end
+                        if Saved.JumpHeight ~= nil then Humanoid.JumpHeight = Saved.JumpHeight end
+                        if Saved.AutoRotate ~= nil then Humanoid.AutoRotate = Saved.AutoRotate end
+                    end)
+                end
+                local RootPart = Saved.RootPart
+                if RootPart and RootPart.Parent then
+                    local LegacyForce = RootPart:FindFirstChild("BF_FastAttackFreeze")
+                    if LegacyForce then
+                        pcall(function() LegacyForce:Destroy() end)
+                    end
+                end
+            end
+        end
+    end
+    State.FrozenNPCs = nil
+    State.BringPendingTargets = nil
+    State.BringRejectedTargets = nil
+    State.AutoFarmLockEnabled = nil
     State.RegisterHit = nil
     State.HitId = nil
     State.HookInstalled = nil
@@ -162,7 +187,6 @@ return function(Env)
     State.ManualFastAttackEnabled = false
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
-    State.AutoFarmLockEnabled = false
 
     if type(State.UIConnections) == "table" then
         for _, Connection in ipairs(State.UIConnections) do
@@ -206,7 +230,6 @@ return function(Env)
                 Version = SETTINGS_VERSION,
                 AttackSpeed = Config.AttackSpeed,
                 AttackRange = Config.AttackRange,
-                FreezeTargets = Config.FreezeTargets == true,
                 AutoStatAmount = Config.AutoStatAmount,
                 AutoStatPriority = {
                     Config.AutoStatPriority[1],
