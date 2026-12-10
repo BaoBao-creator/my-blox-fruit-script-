@@ -6,6 +6,7 @@
       "src": "CORE",
       "src/UI.lua": "CORE",
       "src/AutoFarm.lua": "CORE",
+      "src/SeaUnlock.lua": "CORE",
       "src/QuestData.lua": "CORE",
       "src/FastAttack.lua": "CORE",
       "src/Movement.lua": "CORE",
@@ -19,7 +20,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-fastattack-direct-bring-26.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, SeaUnlock, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-auto-sea2-unlock-27.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads and clamps saved settings, including AttackSpeed 0.12-0.14s and AttackRange 55-60 studs, and persists Bring/LOCK preferences.",
@@ -29,8 +30,9 @@
     "Movement.lua": "Owns cancellable LinearVelocity travel with a 160-stud/s Auto Farm cap, soft acceleration/braking, MoveTo-scoped noclip and Humanoid-state suppression (EvaluateStateMachine=false / Physics fallback) with collision/state restoration, backwards-correction detection, source-aware routes, and soft AlignPosition hover.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; issues one direct PivotTo to the final slot, verifies persistence, and applies a 1-second Bring-only retry cooldown.",
     "FastAttack.lua": "Keeps hits independent of Bring state and targets the selected Auto Farm mob through travel/quest waits; LOCK skips only pending/recently rejected Bring NPCs and may run alongside hits.",
-    "AutoFarm.lua": "Selects/accepts regular quests, preserves the selected mob as the hit filter through movement pauses, scores all same-name anchors regardless of Bring cooldown, and manages hover/Bring without forcing LOCK.",
+    "AutoFarm.lua": "Selects/accepts regular quests, hands Level 700+ Sea 1 progression to SeaUnlock, preserves the selected mob as the hit filter through movement pauses, and manages hover/Bring without forcing LOCK.",
     "Settings.lua": "Provides the farm weapon category and Bring Distance controls.",
+    "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; queues Auto Farm resume after transfer when supported.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
     "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote.",
@@ -58,7 +60,7 @@
       },
       "ACTIVE": {
         "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active Auto Farm/physics movement work; Fast Attack attempts all in-range selected quest mobs regardless of Bring state, LOCK skips pending/recent rejects only, and Bring uses one direct PivotTo with 1-second Bring-only cooldown. Live hit/replication/hover verification remains pending."
+          "auto-farm-level-rewrite.md": "Active Auto Farm/physics movement work; Fast Attack is independent of Bring for hit submission, LOCK skips pending/recent rejects only, Bring uses direct PivotTo with a 1-second retry cooldown, and SeaUnlock handles the Level 700+ First-to-Second-Sea flow. Live quest/boss/teleport verification remains pending."
         }
       }
     }
