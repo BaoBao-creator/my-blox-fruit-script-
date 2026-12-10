@@ -22,6 +22,10 @@ return function(Context)
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
     State.AutoFarmLockEnabled = false
+
+    State.SetAutoFarmTargetName = function(MobName)
+        State.AutoFarmTargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
+    end
     State.ManualFastAttackEnabled = false
     Config.FreezeTargets = Config.FreezeTargets == true
     Config.Enabled = false
@@ -193,11 +197,7 @@ return function(Context)
         local IsManualLock = Config.FreezeTargets == true
         local IsFarmLock = State.AutoFarmLockEnabled == true
 
-        if IsManualLock and Config.Enabled then
-            FreezeButton.Text = "PAUSED"
-            FreezeButton.TextColor3 = Colors.Muted
-            FreezeButton.BackgroundColor3 = Colors.PanelHover
-        elseif IsManualLock then
+        if IsManualLock then
             FreezeButton.Text = "LOCK ON"
             FreezeButton.TextColor3 = Colors.Text
             FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
@@ -227,7 +227,9 @@ return function(Context)
 
     State.SetAutoFarmAttack = function(Enabled, MobName)
         State.AutoFarmAttackEnabled = Enabled == true
-        State.AutoFarmTargetName = State.AutoFarmAttackEnabled and MobName or nil
+        if type(MobName) == "string" and MobName ~= "" then
+            State.SetAutoFarmTargetName(MobName)
+        end
         -- Auto Farm must never force local NPC freezing while validating hits.
         State.AutoFarmLockEnabled = false
         ApplyFastAttackState()
@@ -379,13 +381,13 @@ return function(Context)
             return {}
         end
 
-        local NameFilter = State.AutoFarmAttackEnabled
-            and State.AutoFarmTargetName
-            or nil
+        -- Keep the Auto Farm quest mob filter active while Auto Farm is enabled,
+        -- even during travel / quest waits when the attack toggle is temporarily off.
+        local NameFilter = State.AutoFarmTargetName
 
-        -- Do not cap the list before removing Bring-pending models. Otherwise a
-        -- pending model consumes one of the 10 slots and a valid NPC ranked 11+
-        -- is never considered for this attack cycle.
+        -- Bring state never filters hit submission. Ghost/local-predicted, moving,
+        -- pending, and server-rejected NPCs are all attempted normally; the server
+        -- decides which registered hits it accepts.
         local Targets = EnemyUtils.GetTargets(
             Root.Position,
             Config.AttackRange,
@@ -393,21 +395,6 @@ return function(Context)
             NameFilter
         )
 
-        local PendingTargets = State.BringPendingTargets
-        local Now = os.clock()
-        for Index = #Targets, 1, -1 do
-            local Model = Targets[Index].Model
-            local PendingUntil = PendingTargets and PendingTargets[Model]
-
-            if type(PendingUntil) == "number" and PendingUntil > Now then
-                table.remove(Targets, Index)
-            elseif PendingUntil ~= nil and PendingTargets then
-                -- Expired gates self-clean even if Bring was turned off.
-                PendingTargets[Model] = nil
-            end
-        end
-
-        -- Bring retry cooldowns do not block ordinary attacks.
         for Index = #Targets, MAX_TARGETS_PER_HIT + 1, -1 do
             table.remove(Targets, Index)
         end
@@ -416,26 +403,47 @@ return function(Context)
     end
 
     local function IsFreezeEnabled()
-        -- Freeze only as a standalone manual action. During Fast Attack/Auto Farm,
-        -- keep NPC physics free so local LOCK cannot mask a server position correction.
-        return Config.FreezeTargets == true and not Config.Enabled
+        return Config.FreezeTargets == true
+    end
+
+    local function GetLockTargets(Targets)
+        local LockTargets = {}
+        local PendingTargets = State.BringPendingTargets
+        local RejectedTargets = State.BringRejectedTargets
+        local Now = os.clock()
+
+        for _, Target in ipairs(Targets) do
+            local Model = Target.Model
+            local IsPending = PendingTargets and PendingTargets[Model] ~= nil
+            local RejectedUntil = RejectedTargets and RejectedTargets[Model]
+            local IsRecentlyRejected = type(RejectedUntil) == "number" and RejectedUntil > Now
+
+            if RejectedUntil ~= nil and not IsRecentlyRejected and RejectedTargets then
+                RejectedTargets[Model] = nil
+            end
+
+            if IsPending or IsRecentlyRejected then
+                -- Do not lock a target while Bring is reconciling it or just after
+                -- the server has corrected its position. It remains hittable.
+                RestoreFrozenTarget(Model)
+            else
+                LockTargets[#LockTargets + 1] = Target
+            end
+        end
+
+        return LockTargets
     end
 
     local function RunAttackCycle()
-        -- Restore old standalone LOCK before reading positions. Otherwise this
-        -- cycle can still select targets using a stale client-frozen pose.
-        if Config.Enabled then
+        local Targets = GetTargets()
+
+        if IsFreezeEnabled() then
+            ApplyFreeze(GetLockTargets(Targets))
+        else
             RestoreAllFrozen()
         end
 
-        local Targets = GetTargets()
-
         if not Config.Enabled then
-            if IsFreezeEnabled() then
-                ApplyFreeze(Targets)
-            else
-                RestoreAllFrozen()
-            end
             State.TargetCount = 0
             return
         end
