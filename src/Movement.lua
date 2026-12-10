@@ -284,7 +284,7 @@ return function(Context)
         return nil
     end
 
-    -- Shared cancellable Tween primitive used for both portal approach and final travel.
+    -- Shared cancellable physics travel primitive used for portal approach and final travel.
     -- ArrivalCheck lets a physical portal interrupt the approach travel if teleport occurs
     -- before the tween reaches its exact endpoint.
     -- Physics travel: acceleration-limited velocity with distance-based braking.
