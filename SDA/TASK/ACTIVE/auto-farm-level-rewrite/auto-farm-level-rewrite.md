@@ -227,3 +227,11 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - User confirmed the Fruit tab's Random Fruit feature works; that feature task was marked complete and archived. The Fruit implementation itself is unchanged in this follow-up.
 - Static verification: pending. Luau compiler and live retest remain NOT RUN until the user tests the new build.
 - Next live test: repeat the same wall/long travel path that showed intermittent noclip, confirm there is no collision gap between route legs or portal waits, then test cancellation/respawn restoration and check whether the 267.4-stud timeout still reproduces.
+
+## Ground/water locomotion fighting physics travel — 2026-12-10
+
+- User confirmed noclip continuity is fixed, but Travel loses speed or stops flying when the character's feet touch ground or Terrain water; the default Humanoid appears to resume Running/Swimming locomotion.
+- Roblox Creator Hub documents `Humanoid.EvaluateStateMachine = false` as disabling the Humanoid's internal physics/state machine, including forces, floor/water sensors, collision changes, and automatic state transitions. `HumanoidStateType.Physics` also relinquishes Humanoid force control and does not automatically transition.
+- Updated the MoveTo-scoped travel session to capture the Humanoid's original `EvaluateStateMachine` value, disable it during movement, and set the Humanoid to `Physics`. The session reasserts these settings before every simulation step. If the property is unavailable, it falls back to manually setting `Physics`.
+- On completion/cancellation/error/respawn, restore the original `EvaluateStateMachine` value and transition to `Freefall` so the enabled state machine can resolve the current environment (ground or water), then restore the captured collision values. If the property was already disabled before movement, preserve that state.
+- Static source checks: pending. Luau compiler and live retest: NOT RUN. Test travel starting on land, entering Terrain water, leaving water, and returning to normal movement at the endpoint; confirm Auto Farm hover still works.

@@ -188,6 +188,22 @@ return function(Context)
             pcall(function() Connection:Disconnect() end)
         end
         Session.CollisionConnections = nil
+
+        local Humanoid = Session.Humanoid
+        if Humanoid and Humanoid.Parent and Humanoid.Health > 0 then
+            if Session.EvaluateStateMachineApplied then
+                pcall(function()
+                    Humanoid.EvaluateStateMachine = Session.OriginalEvaluateStateMachine
+                end)
+            end
+            if Session.ChangedToPhysics then
+                -- Freefall lets the restored state machine choose Running or Swimming from the current environment.
+                pcall(function()
+                    Humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+                end)
+            end
+        end
+
         for Part, OriginalCanCollide in pairs(Session.CollisionStates or {}) do
             if Part and Part.Parent then
                 pcall(function() Part.CanCollide = OriginalCanCollide end)
@@ -197,18 +213,49 @@ return function(Context)
         if ActiveNoclip == Session then ActiveNoclip = nil end
     end
 
-    -- Keep noclip active for the entire public MoveTo call, including gate waits.
+    -- Keep noclip and the Humanoid-physics override active for the entire public MoveTo call, including gate waits.
     local function EnableTravelNoclip(Character)
         if not Character or not Character.Parent then return nil end
         if ActiveNoclip and not ActiveNoclip.Released then
             RestoreTravelNoclip(ActiveNoclip)
         end
+        local Humanoid = Character:FindFirstChildOfClass("Humanoid")
         local Session = {
             Character = Character,
+            Humanoid = Humanoid,
             CollisionStates = {},
             CollisionConnections = {},
             Released = false,
         }
+
+        -- Disable the Humanoid's own movement forces/sensors so LinearVelocity remains
+        -- the sole movement controller on ground and in Terrain water.
+        if Humanoid and Humanoid.Health > 0 then
+            local ReadStateMachine, OriginalStateMachine = pcall(function()
+                return Humanoid.EvaluateStateMachine
+            end)
+
+            if ReadStateMachine and type(OriginalStateMachine) == "boolean" then
+                Session.OriginalEvaluateStateMachine = OriginalStateMachine
+                if OriginalStateMachine then
+                    local Disabled = pcall(function()
+                        Humanoid.EvaluateStateMachine = false
+                    end)
+                    Session.EvaluateStateMachineApplied = Disabled
+                else
+                    -- Preserve a pre-existing disabled state without forcing another state.
+                    Session.EvaluateStateMachineApplied = false
+                end
+            end
+
+            if OriginalStateMachine ~= false then
+                local Changed = pcall(function()
+                    Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+                end)
+                Session.ChangedToPhysics = Changed
+            end
+        end
+
         local function DisablePartCollision(Instance)
             if not Instance:IsA("BasePart") then return end
             if Session.CollisionStates[Instance] ~= nil then return end
@@ -235,6 +282,28 @@ return function(Context)
             for Part in pairs(Session.CollisionStates) do
                 if Part and Part.Parent and Part.CanCollide then
                     Part.CanCollide = false
+                end
+            end
+
+            local Humanoid = Session.Humanoid
+            if Humanoid and Humanoid.Parent and Humanoid.Health > 0 then
+                if Session.EvaluateStateMachineApplied then
+                    local ReadSuccess, IsEnabled = pcall(function()
+                        return Humanoid.EvaluateStateMachine
+                    end)
+                    if ReadSuccess and IsEnabled then
+                        pcall(function() Humanoid.EvaluateStateMachine = false end)
+                    end
+                end
+                if Session.ChangedToPhysics then
+                    local StateSuccess, CurrentState = pcall(function()
+                        return Humanoid:GetState()
+                    end)
+                    if StateSuccess and CurrentState ~= Enum.HumanoidStateType.Physics then
+                        pcall(function()
+                            Humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+                        end)
+                    end
                 end
             end
         end)
