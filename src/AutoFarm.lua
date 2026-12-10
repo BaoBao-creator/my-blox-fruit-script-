@@ -243,12 +243,22 @@ return function(Context)
         ))
     end
 
+    local function SetFarmTargetName(MobName)
+        if type(State.SetAutoFarmTargetName) == "function" then
+            State.SetAutoFarmTargetName(MobName)
+        else
+            State.AutoFarmTargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
+        end
+    end
+
     local function SetFarmAttack(Enabled, MobName)
         if type(State.SetAutoFarmAttack) == "function" then
             State.SetAutoFarmAttack(Enabled == true, MobName)
         else
             State.AutoFarmAttackEnabled = Enabled == true
-            State.AutoFarmTargetName = Enabled and MobName or nil
+            if type(MobName) == "string" and MobName ~= "" then
+                State.AutoFarmTargetName = MobName
+            end
             State.AutoFarmLockEnabled = false
         end
     end
@@ -258,6 +268,7 @@ return function(Context)
         ActiveAnchor = nil
         ActiveHoverY = nil
         SetFarmAttack(false)
+        SetFarmTargetName(nil)
     end
 
     FarmToggleButton.MouseButton1Click:Connect(function()
@@ -297,6 +308,7 @@ return function(Context)
                 ActiveQuestSnapshot = nil
                 PendingQuestKey = nil
                 SetFarmAttack(false)
+                SetFarmTargetName(nil)
                 if Config.AutoFarmEnabled then
                     HoldCurrentHover()
                 end
@@ -461,6 +473,8 @@ return function(Context)
     end
 
     local function FindBestAnchor(MobName, Origin)
+        -- Bring retry cooldowns are private to Bring; they never remove an NPC
+        -- from the hover/anchor candidate pool.
         local Candidates = EnemyUtils.GetAlive(MobName)
         if #Candidates == 0 then
             return nil
@@ -563,6 +577,7 @@ return function(Context)
             return
         end
 
+        SetFarmTargetName(Target.Mob)
         SetQuestLabel(Target)
 
         local TargetQuestKey = Target.Quest .. ":" .. tostring(Target.Slot)
@@ -602,6 +617,7 @@ return function(Context)
         if ActiveQuest.Progress and ActiveQuest.Required
             and ActiveQuest.Progress >= ActiveQuest.Required then
             SetFarmAttack(false)
+            SetFarmTargetName(nil)
 
             HoldCurrentHover()
 
