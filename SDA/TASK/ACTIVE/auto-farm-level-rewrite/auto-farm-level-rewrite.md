@@ -346,3 +346,5 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Auto Farm travel baseline increased from 240 to 300 studs/s, consistent with the 250–300 studs/s examples found in public Blox Fruits scripts. Movement now detects a material backward correction during travel or shortly after local tween completion, then retries from the latest root position with speed reduced by 20%, up to three retries and a 150 studs/s floor.
 - The retry logic is recovery, not a server-authority bypass. If the game rejects client movement, no client tween implementation can guarantee that the server will accept it.
 - Static review only; verify in a live game whether the new CFrame tween replicates reliably and whether rollback detection fires under actual server latency.
+
+- Follow-up resilience: when rollback retries still fail, the reduced speed is retained across subsequent Auto Farm moves instead of resetting to 300 every 0.1-second controller cycle. After accepted movement, the speed recovers gradually toward that call's requested speed.

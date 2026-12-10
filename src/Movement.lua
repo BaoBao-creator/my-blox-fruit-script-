@@ -139,6 +139,8 @@ return function(Context)
 
     local ActiveTween = nil
     local MovementToken = 0
+    -- Remember a lower speed only after an observed rollback; recover gradually after success.
+    local AdaptiveTravelSpeed = nil
     local HoverRoot = nil
     local HoverAttachment = nil
     local HoverAlignPosition = nil
@@ -282,7 +284,10 @@ return function(Context)
             return false, GetRoot() or Root, false
         end
 
-        local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
+        local RequestedMoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
+        local MoveSpeed = AdaptiveTravelSpeed
+            and math.min(RequestedMoveSpeed, AdaptiveTravelSpeed)
+            or RequestedMoveSpeed
         local CorrectionRetries = 0
         local MAX_CORRECTION_RETRIES = 3
         local MIN_CORRECTED_SPEED = 150
@@ -395,6 +400,12 @@ return function(Context)
 
                 local RemainingDistance = (Root.Position - TargetPosition).Magnitude
                 if RemainingDistance <= CORRECTION_TOLERANCE then
+                    if AdaptiveTravelSpeed then
+                        AdaptiveTravelSpeed = AdaptiveTravelSpeed + 12
+                        if AdaptiveTravelSpeed >= RequestedMoveSpeed then
+                            AdaptiveTravelSpeed = nil
+                        end
+                    end
                     return true, Root, false
                 end
 
@@ -404,6 +415,7 @@ return function(Context)
             if ServerCorrection and not TimedOut and CorrectionRetries < MAX_CORRECTION_RETRIES then
                 CorrectionRetries = CorrectionRetries + 1
                 MoveSpeed = math.max(MIN_CORRECTED_SPEED, MoveSpeed * 0.8)
+                AdaptiveTravelSpeed = MoveSpeed
                 task.wait(0.08)
                 Root = GetRoot() or Root
                 -- Rebuild the next tween from the latest server-reconciled root position.
