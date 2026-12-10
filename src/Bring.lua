@@ -515,11 +515,13 @@ return function(Context)
 
         -- The anchor remains the first attack target. Other NPCs are spread
         -- around the player inside the actual attack sphere.
-        -- A former Bring candidate can become the selected farm anchor.
-        -- Clear both records, otherwise FastAttack keeps excluding it even
-        -- after it is now the primary target above the player.
-        PendingMoves[Anchor] = nil
-        PendingBringTargets[Anchor] = nil
+        -- If a recently moved candidate becomes the anchor, keep its LOCK guard
+        -- until the same position verification completes; never filter its hits.
+        if PendingMoves[Anchor] then
+            VerifyPreviousMove(Anchor, AnchorRoot, Now)
+        else
+            PendingBringTargets[Anchor] = nil
+        end
         ReleaseSlot(Anchor)
         CleanupSlots(Name)
 
