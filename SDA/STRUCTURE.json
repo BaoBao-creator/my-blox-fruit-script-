@@ -58,7 +58,7 @@
       },
       "ACTIVE": {
         "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active Auto Farm/physics movement work; fix stuck anchor pending gate, bound pending expiry, decouple Auto Farm from LOCK, and remove the BodyVelocity/zero-velocity freeze force. Live NPC damage/XP verification remains pending."
+          "auto-farm-level-rewrite.md": "Active Auto Farm/physics movement work; Fast Attack attempts all in-range selected quest mobs regardless of Bring state, LOCK skips pending/recent rejects only, and Bring uses one direct PivotTo with 1-second Bring-only cooldown. Live hit/replication/hover verification remains pending."
         }
       }
     }
