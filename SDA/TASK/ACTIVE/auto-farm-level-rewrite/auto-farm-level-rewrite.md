@@ -3,7 +3,7 @@
 Status: ACTIVE
 
 ## Goal
-Implement and stabilize the quest-driven Auto Farm Level feature as a modular runtime system integrated with current Fast Attack, LOCK, UI, and settings architecture.
+Implement and stabilize the quest-driven Auto Farm Level feature as a modular runtime system integrated with Fast Attack, UI, and settings architecture.
 
 ## Decisions
 - Use live `ReplicatedStorage.Quests` and `GuideModule.Data.NPCList`; do not hardcode quest/NPC coordinates.
@@ -11,7 +11,7 @@ Implement and stabilize the quest-driven Auto Farm Level feature as a modular ru
 - Skip boss quests. Explicit tier flags take precedence; count-one single-objective quests are the fallback classifier. Exclude Bartilo/Citizen special chains.
 - Bring Distance defaults to **200 studs**. It is only the radius of each candidate NPC's own spawn-centered 3D sphere; the assigned destination must be inside that sphere. Auto Farm uses a separate fixed 200-stud radius for initial same-name cluster scoring.
 - Farm-controlled hits must filter to the exact active quest mob.
-- Auto Farm uses temporary attack/LOCK overrides and must not alter the manual Fast Attack toggle or persisted LOCK preference.
+- Auto Farm supplies the selected mob name to FastAttack; the attack worker remains active independently of Auto Farm travel and quest states.
 - Settings dropdown selects Melee, Sword, Gun, or Blox Fruit and persists the choice.
 - Farm weapon defaults to Melee; Bring defaults ON and persists its ON/OFF preference; Auto Farm starts OFF.
 
@@ -317,3 +317,14 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Lexical block balance: PASS — Movement.lua (96 opens / 96 closes), AutoFarm.lua (100 / 100), FastAttack.lua (70 / 70), Bring.lua (84 / 84), and SeaUnlock.lua (88 / 88).
 - STRUCTURE.json parse: PASS. Loader/STRUCTURE build ID: `20261210-fast-auto-tween-30`.
 - Luau compilation: NOT RUN. Live executor/game test: NOT RUN. Live validation must check straight-line travel speed, no oscillation or Swimming/Running interference, automatic hits through travel/quest waits, server correction behavior, Bring stability, and Sea 2 travel.
+
+
+## Remove NPC immobilization feature — 2026-12-10
+
+- User tested the accelerated build and confirmed that the NPC immobilization feature caused visual desynchronization/ghosting. User requested complete removal rather than another tuning pass.
+- Removed the LOCK button and all active freeze/restore/target-filter logic from `FastAttack.lua`. FastAttack now only gathers matching targets and submits hits; it does not modify NPC movement properties.
+- Removed Bring's pending/rejected maps that existed only for immobilization filtering. Bring retains `PendingMoves`, post-move position verification, and retry cooldown solely for deciding when another Bring attempt may be made; these states do not affect hit eligibility.
+- Removed immobilization state from AutoFarm and Config, stopped reading/writing `FreezeTargets`, and advanced settings schema to v5. Versions 1–4 remain readable; the old preference is ignored and omitted from newly written settings.
+- Added one-time upgrade cleanup in Config: restore any Humanoid movement properties saved by the old feature and remove the legacy `BF_FastAttackFreeze` force instance, then discard the old state.
+- Bumped loader/module cache build to `20261210-no-lock-31`. README, PROJECT, and STRUCTURE updated. Historical task entries about the old feature are retained as superseded investigation history.
+- Static readback and lexical block balance: pending. Luau compilation: NOT RUN. Live test: NOT RUN. Verify ordinary NPC movement, no visual ghosting, continued hit submission, and Bring verification/retry behavior with the feature absent.
