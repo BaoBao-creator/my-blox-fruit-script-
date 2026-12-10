@@ -271,3 +271,12 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 
 - Final static GitHub readback: PASS — anchor promotion clears both pending records; pending timestamps are finite and self-expiring; FastAttack reads the timestamp, filters before the 10-target cap, and restores prior locks before scanning positions; AutoFarm never enables AutoFarmLock; the active freeze path no longer creates BodyVelocity or writes assembly velocities; README launch URL is plain main.lua; loader/STRUCTURE build ID is 20261210-lock-sync-anchor-24; one active SDA task remains.
 - Lexical block-balance: PASS for Bring.lua, FastAttack.lua, and AutoFarm.lua. Luau compiler: NOT RUN (not installed in the available environment). Live Blox Fruits damage/XP and server-reconciliation test: NOT RUN; requires the user's Roblox session.
+
+
+## Bring regression — remove the ReceiveAge pre-gate — 2026-12-10
+
+- Code-level diagnosis: the latest Bring path required AssemblyRootPart.ReceiveAge <= 0.01 across two samples 0.08 seconds apart before it attempted PivotTo. This heuristic could skip server-simulated NPCs before testing whether the requested move would persist. Live ReceiveAge values were not available, so the runtime cause is strongly indicated by the new gate but not yet confirmed in-game.
+- Fix: replaced the strict ownership pre-check with an anchored-assembly guard. Unanchored candidates can be attempted; the existing 0.65-second position verification decides whether the step stayed within 7 studs. Rejected moves still receive their separate retry cooldown, longer after a spawn snapback.
+- Fast Attack remains enabled during Auto Farm. Only the specific NPC with a move awaiting reconciliation is temporarily omitted from hit submission; other valid targets continue filling the 10-hit batch. Auto Farm still never enables LOCK, and manual LOCK remains paused while Fast Attack is active.
+- Loader build ID: 20261210-bring-verify-fallback-25; README, PROJECT, and STRUCTURE descriptions synchronized.
+- Static checks: pending readback, Lua block balance, and JSON parse. Luau compiler: NOT RUN. Live executor/game test: NOT RUN; verify whether brought NPCs remain at the destination and receive server-credited damage/XP.
