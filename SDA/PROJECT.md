@@ -2,11 +2,11 @@
 
 ## Purpose
 A modular collection of client-side Roblox executor scripts for Blox Fruits:
-- \`main.lua\` loads Auto Farm Level, Fast Attack, Auto Stat, Shop, Fruit Gacha, and their shared UI/configuration modules.
+- \`main.lua\` loads Auto Farm Level, the Sea 2 unlock state machine, Fast Attack, Auto Stat, Shop, Fruit Gacha, and their shared UI/configuration modules.
 - \`logger.lua\` is a separate Remote Inspector for client-visible Remote API calls.
 
 ## Architecture
-- \`main.lua\` loads modules from \`src/\`, builds one shared context, initializes common services, then starts feature modules.
+- \`main.lua\` loads modules from \`src/\`, builds one shared context (including the executor environment), initializes common services, then starts feature modules.
 - \`src/Config.lua\` initializes shared configuration/runtime state, migrates settings versions 1 and 2 to version 3, persists user settings, advances the generation counter, preserves NPC-freeze restoration data, and manages UI connection cleanup.
 - \`src/UI.lua\` creates the shared resizable window with Farm, Attack, Misc, Shop, Fruit, and Settings tabs. Each page clips and vertically scrolls its content; the bottom-right grip resizes the window, and minimize becomes a 48×48 rounded BF restore button.
 - \`src/EnemyUtils.lua\` maintains a per-name NPC index from `Enemies.ChildAdded` / `ChildRemoved`, captures each model's first stable root position as an immutable `SpawnOrigin` retained in shared runtime state across reloads, and maintains an `EnemySpawns` index from `DescendantAdded` / `DescendantRemoving`. Health/root state remains live.
@@ -14,7 +14,8 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - `src/Movement.lua` owns cancellable full-3D physics travel and hover. Travel uses mass-scaled `LinearVelocity` updated in `PreSimulation`, with a 160-stud/s Auto Farm cap, softer acceleration/braking, and `PostSimulation` backwards-correction detection. One `MoveTo`-scoped travel session keeps character-part `CanCollide` disabled across all internal physics legs and portal activation waits, reasserts it before each simulation step, and disables the Humanoid state machine (using `Physics` state as a fallback) so default Running/Swimming forces cannot fight `LinearVelocity`. It restores all original collision and Humanoid settings on completion, cancellation, error, or respawn; `CanTouch` remains enabled for portal triggers. Vector3 targets preserve facing, explicit CFrame targets use soft `AlignOrientation`, and hover uses non-rigid `AlignPosition`. The measured source-aware Sky routes are unchanged.
 - `src/Bring.lua` distributes same-name NPCs within each NPC's spawn-sphere/AttackRange intersection and sends each candidate directly to its final validated destination in one PivotTo. It verifies position persistence after the move and applies a 1-second per-NPC Bring-only retry cooldown. Pending/rejected state is shared with FastAttack only to suppress LOCK, never hit submission; anchor promotion still verifies any pending move.
 - `src/FastAttack.lua` keeps the Auto Farm quest mob filter active through travel/quest waits, attempts all nearest in-range targets regardless of Bring/reconciliation state, then fills up to 10 hit slots. Manual LOCK may run alongside hits but skips only pending or recently server-rejected Bring models; it changes Humanoid movement properties only, never applies BodyVelocity or zeros assembly velocity.
-- \`src/AutoFarm.lua\` selects the highest eligible regular quest, chooses a dense same-name NPC cluster with travel-distance weighting, accepts/tracks the quest, equips the configured weapon, and preserves hover altitude through target death, quest completion, and spawn waits.
+- \`src/AutoFarm.lua\` selects the highest eligible regular quest, chooses a dense same-name NPC cluster with travel-distance weighting, accepts/tracks the quest, equips the configured weapon, preserves hover altitude, and hands control to `SeaUnlock.lua` at Level 700+ in Sea 1.
+- `src/SeaUnlock.lua` performs the Level 700+ First-to-Second-Sea flow using server `DressrosaQuestProgress` flags, NPC talk events, Key/UseKey, Ice Admiral combat through Fast Attack, the post-boss Detective report, and Experienced Captain / `TravelDressrosa`. It records a resume flag and uses `queue_on_teleport` when the executor exposes it.
 - `src/Settings.lua` exposes the farm weapon category, Bring Distance, and Auto Haki toggle; Fast Attack timing/range controls live on the Attack page.
 - \`src/Shop.lua\` builds reusable collapsible shop groups; the Haki group sends \`CommF_:InvokeServer("BuyHaki", itemName)\` requests for Geppo, Buso, and Soru.
 - \`src/Fruit.lua\` uses the observed \`RF/GachaNetworkRF\` Check/Purchase payloads for Zioles Gacha; Auto Random Fruit waits two hours between automatic attempts and leaves eligibility/payment decisions to the server.
@@ -29,6 +30,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring ON/OFF and Auto Haki are saved preferences; both default ON when no preference exists.
 - The user's manual LOCK preference persists. Auto Farm never forces LOCK. Manual LOCK can run during Fast Attack; pending/recently rejected Bring NPCs are excluded from LOCK only, while hit submission remains independent.
 - Manual Fast Attack state and Auto Farm's temporary attack state are independent. Auto Farm's selected quest mob remains the hit filter even during temporary attack pauses for travel or quest handling; Auto Farm never automatically enables LOCK.
+- When Auto Farm Level is enabled at Level 700+ in Sea 1, it suspends normal quest selection and enters SeaUnlock. It uses server `UsedKey` and `KilledIceBoss` flags as the primary progression state; door appearance is only a fallback. After the Captain transfer, the loader re-enables Auto Farm in Sea 2 when the executor queues/re-runs the loader and preserves `BloxFruitCoreState`.
 
 ## Auto Farm behavior and constraints
 - Quest selection uses runtime game modules rather than a hardcoded level/coordinate table.
@@ -46,7 +48,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - The executor must support \`game:HttpGet\` and \`loadstring\` to load modules.
 - Persistence additionally requires \`readfile\` and \`writefile\`.
 - Fast Attack, LOCK, Bring, quest acceptance/progress, tool equip, and movement must be tested in a live game session.
-- Static GitHub review does not establish that the current server accepts grouped hit requests, StartQuest responses, local NPC movement, tool category metadata, or Zioles Gacha purchases.
+- Static GitHub review does not establish that the current server accepts grouped hit requests, StartQuest responses, local NPC movement, tool category metadata, Zioles Gacha purchases, the `UseKey` interaction, Ice Admiral kill credit, or `TravelDressrosa` transfers. The Remote Inspector's SEND OFF mode suppresses eligible Remote calls; it must be disabled or set to SEND ON during Sea 2 testing.
 - No repository-local compiler/test command is currently defined. Record static checks separately from live executor verification.
 - Keep module paths and filenames aligned with \`main.lua\`; update this document and \`STRUCTURE.json\` when module responsibilities or paths change.
 
