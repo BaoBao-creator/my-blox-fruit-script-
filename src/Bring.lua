@@ -621,8 +621,8 @@ return function(Context)
                     if Slot and Destination then
                         -- Move directly to the final validated slot in one PivotTo.
                         -- No intermediate 55-stud / 8-stud steps.
-                        local MoveDelta = Delta
-                        local MoveDistance = Delta.Magnitude
+                        local MoveDelta = Destination - Root.Position
+                        local MoveDistance = MoveDelta.Magnitude
                         if MoveDistance > DESTINATION_TOLERANCE then
                             local StartPosition = Root.Position
 
