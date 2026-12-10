@@ -268,3 +268,6 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Static verification and lexical block-balance: PASS after final readback. Luau compiler: NOT RUN. Live Blox Fruits damage/XP test of anchor promotion, LOCK pause, Bring verification, and normal NPC movement: NOT RUN.
 
 - Final ordering fix: when hit submission is active, `RunAttackCycle` restores any prior standalone LOCK before `GetTargets()` reads NPC positions; this prevents a stale frozen pose from entering the current hit batch. Build ID advanced to `20261210-lock-sync-anchor-24`.
+
+- Final static GitHub readback: PASS — anchor promotion clears both pending records; pending timestamps are finite and self-expiring; FastAttack reads the timestamp, filters before the 10-target cap, and restores prior locks before scanning positions; AutoFarm never enables AutoFarmLock; the active freeze path no longer creates BodyVelocity or writes assembly velocities; README launch URL is plain main.lua; loader/STRUCTURE build ID is 20261210-lock-sync-anchor-24; one active SDA task remains.
+- Lexical block-balance: PASS for Bring.lua, FastAttack.lua, and AutoFarm.lua. Luau compiler: NOT RUN (not installed in the available environment). Live Blox Fruits damage/XP and server-reconciliation test: NOT RUN; requires the user's Roblox session.
