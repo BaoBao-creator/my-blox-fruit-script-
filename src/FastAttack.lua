@@ -18,6 +18,15 @@ return function(Context)
     local MAX_TARGETS_PER_HIT = 10
     local FREEZE_FORCE_NAME = "BF_FastAttackFreeze"
 
+    local function HasAutoFarmTarget()
+        return type(State.AutoFarmTargetName) == "string"
+            and State.AutoFarmTargetName ~= ""
+    end
+
+    local function IsAttackActive()
+        return Config.Enabled == true or HasAutoFarmTarget()
+    end
+
     State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
@@ -178,12 +187,12 @@ return function(Context)
     AddCorner(FreezeButton, 5)
 
     local function RefreshToggle()
-        if State.AutoFarmAttackEnabled and not State.ManualFastAttackEnabled then
-            ToggleButton.Text = "AUTO"
+        if State.ManualFastAttackEnabled then
+            ToggleButton.Text = "ON"
             ToggleButton.TextColor3 = Colors.Text
             ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
-        elseif Config.Enabled then
-            ToggleButton.Text = "ON"
+        elseif HasAutoFarmTarget() then
+            ToggleButton.Text = "AUTO"
             ToggleButton.TextColor3 = Colors.Text
             ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
         else
@@ -213,8 +222,9 @@ return function(Context)
     end
 
     local function ApplyFastAttackState()
+        -- Manual toggle controls only manual, unfiltered attack.
+        -- Auto Farm attacks independently whenever it supplies a target name.
         Config.Enabled = State.ManualFastAttackEnabled == true
-            or State.AutoFarmAttackEnabled == true
 
         RefreshToggle()
         RefreshFreezeToggle()
@@ -435,15 +445,22 @@ return function(Context)
     end
 
     local function RunAttackCycle()
+        local AttackActive = IsAttackActive()
+
+        -- Never scan from a client-frozen pose while automatic or manual hits run.
+        if AttackActive then
+            RestoreAllFrozen()
+        end
+
         local Targets = GetTargets()
 
-        if IsFreezeEnabled() then
+        if IsFreezeEnabled() and not AttackActive then
             ApplyFreeze(GetLockTargets(Targets))
         else
             RestoreAllFrozen()
         end
 
-        if not Config.Enabled then
+        if not AttackActive then
             State.TargetCount = 0
             return
         end
@@ -469,7 +486,7 @@ return function(Context)
 
     task.spawn(function()
         while State.Generation == Generation do
-            local AttackEnabled = Config.Enabled == true
+            local AttackEnabled = IsAttackActive()
             local FreezeEnabled = IsFreezeEnabled()
 
             if not AttackEnabled and not FreezeEnabled then
@@ -486,7 +503,7 @@ return function(Context)
                 break
             end
 
-            if not Config.Enabled and not IsFreezeEnabled() then
+            if not IsAttackActive() and not IsFreezeEnabled() then
                 State.TargetCount = 0
                 RestoreAllFrozen()
                 continue
