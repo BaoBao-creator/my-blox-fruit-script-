@@ -10,6 +10,7 @@
       "src/QuestData.lua": "CORE",
       "src/FastAttack.lua": "CORE",
       "src/Movement.lua": "CORE",
+      "src/Bring.lua": "CORE",
       "src/EnemyUtils.lua": "CORE",
       "archive": "LOW_PRIORITY",
       "SDA/TASK/ARCHIVE": "LOW_PRIORITY",
@@ -20,7 +21,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, SeaUnlock, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-auto-sea2-unlock-27.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, SeaUnlock, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-bring-delta-fix-28.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads and clamps saved settings, including AttackSpeed 0.12-0.14s and AttackRange 55-60 studs, and persists Bring/LOCK preferences.",
