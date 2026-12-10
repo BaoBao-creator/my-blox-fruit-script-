@@ -32,9 +32,6 @@ return function(Context)
     State.AutoFarmTargetName = nil
     State.AutoFarmLockEnabled = false
 
-    State.SetAutoFarmTargetName = function(MobName)
-        State.AutoFarmTargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
-    end
     State.ManualFastAttackEnabled = false
     Config.FreezeTargets = Config.FreezeTargets == true
     Config.Enabled = false
@@ -206,7 +203,11 @@ return function(Context)
         local IsManualLock = Config.FreezeTargets == true
         local IsFarmLock = State.AutoFarmLockEnabled == true
 
-        if IsManualLock then
+        if IsManualLock and IsAttackActive() then
+            FreezeButton.Text = "LOCK PAUSED"
+            FreezeButton.TextColor3 = Colors.Muted
+            FreezeButton.BackgroundColor3 = Colors.PanelHover
+        elseif IsManualLock then
             FreezeButton.Text = "LOCK ON"
             FreezeButton.TextColor3 = Colors.Text
             FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
@@ -219,6 +220,12 @@ return function(Context)
             FreezeButton.TextColor3 = Colors.Muted
             FreezeButton.BackgroundColor3 = Colors.PanelHover
         end
+    end
+
+    State.SetAutoFarmTargetName = function(MobName)
+        State.AutoFarmTargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
+        RefreshToggle()
+        RefreshFreezeToggle()
     end
 
     local function ApplyFastAttackState()
