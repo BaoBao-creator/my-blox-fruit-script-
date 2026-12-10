@@ -19,7 +19,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-lock-sync-anchor-24.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-bring-verify-fallback-25.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads and clamps saved settings, including AttackSpeed 0.12-0.14s and AttackRange 55-60 studs, and persists Bring/LOCK preferences.",
@@ -27,7 +27,7 @@
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable LinearVelocity travel with a 160-stud/s Auto Farm cap, soft acceleration/braking, MoveTo-scoped noclip and Humanoid-state suppression (EvaluateStateMachine=false / Physics fallback) with collision/state restoration, backwards-correction detection, source-aware routes, and soft AlignPosition hover.",
-    "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; publishes a finite pending-attack gate, clears it when a candidate becomes the active farm anchor, and keeps retry cooldowns separate.",
+    "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; skips anchored assemblies, attempts unanchored moves, verifies post-move position persistence, gates only the pending target, and keeps retry cooldowns separate.",
     "FastAttack.lua": "Collects all in-range targets, removes only actively pending Bring models, then fills up to 10 hit slots. Auto Farm does not force LOCK; standalone manual LOCK uses Humanoid movement properties only and pauses during attacks.",
     "AutoFarm.lua": "Selects/accepts regular quests, scores dense NPC clusters, manages hover and filtered Fast Attack/Bring; Auto Farm attack no longer forces local NPC LOCK.",
     "Settings.lua": "Provides the farm weapon category and Bring Distance controls.",
