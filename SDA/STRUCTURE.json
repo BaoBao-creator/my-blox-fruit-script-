@@ -25,7 +25,7 @@
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
-    "Movement.lua": "Provides cancellable Tween travel, source-aware route costs, Sky 1->Sky 2 cloud clearing by simulated left mouse clicks, Sky 2->Sky 1 physical portal, direct Remote shortcuts, landing validation, and persistent hover.",
+    "Movement.lua": "Owns cancellable LinearVelocity travel with acceleration/braking and backwards-correction detection, source-aware entrance routing, and soft mass-scaled AlignPosition hover.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; caches spawn floors and caps destination-ground probes before exact 3D validation.",
     "FastAttack.lua": "Batches up to 10 living targets inside the configured attack range; exposes narrow interval/range sliders around known-good defaults and reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
@@ -57,5 +57,6 @@
         }
       }
     }
-  }
+  },
+  "main": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Settings, and supporting services with the current cache build ID."
 }
