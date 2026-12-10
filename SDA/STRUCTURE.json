@@ -28,7 +28,7 @@
     "Movement.lua": "Owns cancellable LinearVelocity travel with acceleration/braking and backwards-correction detection, source-aware entrance routing, and soft mass-scaled AlignPosition hover.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; caches spawn floors and caps destination-ground probes before exact 3D validation.",
     "FastAttack.lua": "Batches up to 10 living targets inside the configured attack range; exposes narrow interval/range sliders around known-good defaults and reversible LOCK.",
-    "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, maintains safe hover height when changing anchors, uses slower travel, and coordinates filtered attack/LOCK/Bring.",
+    "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, travels at a 240-stud/s cap through the physics Movement controller, maintains safe hover, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides the farm weapon category and Bring Distance controls.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
