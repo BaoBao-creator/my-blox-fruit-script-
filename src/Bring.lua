@@ -11,18 +11,12 @@ return function(Context)
     local FIRST_SEEN_DELAY = 0.40
     local BRING_INTERVAL = 0.40
     local VERIFY_DELAY = 0.65
-    local PENDING_ATTACK_GATE_SECONDS = VERIFY_DELAY + BRING_INTERVAL + 0.20
-    local UNMOVABLE_RETRY_COOLDOWN = 1.5
-    local RETRY_COOLDOWN = 2.5
-    local UNSAFE_SLOT_COOLDOWN = 1.5
-    local MAX_STEP_DISTANCE = 55
-    local MAX_VERTICAL_STEP = 8
+    local BRING_RETRY_COOLDOWN = 1.0
     local MAX_MOVES_PER_PASS = 4
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local DESTINATION_TOLERANCE = 7
     local VERIFY_TOLERANCE = 7
-    local SPAWN_ORIGIN_TOLERANCE = 8
-    local REJECTED_MOVE_COOLDOWN = 8
+    local BRING_RETRY_COOLDOWN = 8
     local MAX_GROUP_TARGETS = 9
     local MAX_SLOT_GROUND_PROBES = 3
     local ATTACK_RANGE_MARGIN = 2
@@ -46,10 +40,11 @@ return function(Context)
     local SlotOwners = {}
     local SpawnGroundCache = setmetatable({}, { __mode = "k" })
     local PendingBringTargets = setmetatable({}, { __mode = "k" })
+    local RejectedBringTargets = setmetatable({}, { __mode = "k" })
 
-    -- FastAttack shares these gates so a client-side position is not attacked
-    -- before the move has survived the server reconciliation window.
+    -- These maps control LOCK only. FastAttack always receives the full target list.
     State.BringPendingTargets = PendingBringTargets
+    State.BringRejectedTargets = RejectedBringTargets
 
     local function GetHumanoid(Model)
         return Model and Model:FindFirstChildOfClass("Humanoid") or nil
@@ -445,21 +440,18 @@ return function(Context)
 
         local RemainingDistance = (Root.Position - Pending.Destination).Magnitude
         local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
-        local ReturnedToSpawn = (Root.Position - Pending.SpawnOrigin).Magnitude
-            <= SPAWN_ORIGIN_TOLERANCE
 
-        -- Only release the attack gate after the requested step is actually held.
-        -- Partial movement is not enough: it can still be a local-only prediction.
+        -- A failed server reconciliation blocks only another Bring attempt.
+        -- FastAttack still hits this NPC; LOCK skips it briefly so a local freeze
+        -- cannot hide the server-corrected position.
         if not ReachedStep then
-            local Cooldown = ReturnedToSpawn
-                and REJECTED_MOVE_COOLDOWN
-                or RETRY_COOLDOWN
-
-            FailedUntil[Model] = Now + Cooldown
+            FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
+            RejectedBringTargets[Model] = Now + BRING_RETRY_COOLDOWN
             ReleaseSlot(Model)
             return false
         end
 
+        RejectedBringTargets[Model] = nil
         return false
     end
 
@@ -477,6 +469,7 @@ return function(Context)
                 or not SpawnOrigin then
                 PendingMoves[Model] = nil
                 PendingBringTargets[Model] = nil
+                RejectedBringTargets[Model] = nil
                 ReleaseSlot(Model)
             end
         end
@@ -609,7 +602,7 @@ return function(Context)
                 if not SourceGround
                     or SpawnOrigin.Y < SourceGround.Y + 0.5
                     or math.abs(SourceGround.Y - AttackGround.Y) > MAX_GROUND_HEIGHT_DIFFERENCE then
-                    FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
+                    FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
                     ReleaseSlot(Model)
                 else
                     local Slot, Destination = GetSlot(
@@ -625,40 +618,16 @@ return function(Context)
                     )
 
                     if Slot and Destination then
-                        local Delta = Destination - Root.Position
-                        local HorizontalDelta = Vector3.new(Delta.X, 0, Delta.Z)
-                        local HorizontalDistance = HorizontalDelta.Magnitude
-                        local HorizontalMove = Vector3.zero
-
-                        if HorizontalDistance > 0.01 then
-                            local HorizontalStep = math.min(HorizontalDistance, MAX_STEP_DISTANCE)
-                            HorizontalMove = HorizontalDelta.Unit * HorizontalStep
-                        end
-
-                        -- Handle height separately so a bring step cannot pull a mob sharply through terrain.
-                        local VerticalMove = math.clamp(
-                            Delta.Y,
-                            -MAX_VERTICAL_STEP,
-                            MAX_VERTICAL_STEP
-                        )
-                        local MoveDelta = HorizontalMove + Vector3.new(0, VerticalMove, 0)
-                        local StepDestination = Root.Position + MoveDelta
-
-                        -- Keep the intermediate step inside the NPC's own spawn sphere.
-                        -- If the capped step exits it, use the already-validated final destination instead.
-                        if (StepDestination - SpawnOrigin).Magnitude > SpawnSphereRadius then
-                            MoveDelta = Delta
-                            StepDestination = Destination
-                        end
-
-                        local StepDistance = MoveDelta.Magnitude
-                        if Delta.Magnitude > DESTINATION_TOLERANCE and StepDistance > 0.01 then
+                        -- Move directly to the final validated slot in one PivotTo.
+                        -- No intermediate 55-stud / 8-stud steps.
+                        local MoveDelta = Delta
+                        local MoveDistance = Delta.Magnitude
+                        if MoveDistance > DESTINATION_TOLERANCE then
                             local StartPosition = Root.Position
 
                             if IsAssemblyMovable(Root) then
-                                -- Set the gate before PivotTo so FastAttack cannot
-                                -- observe the local pose between movement and bookkeeping.
-                                PendingBringTargets[Model] = os.clock() + PENDING_ATTACK_GATE_SECONDS
+                                -- Pending status excludes LOCK only, never hit submission.
+                                PendingBringTargets[Model] = true
 
                                 local Success = pcall(function()
                                     Model:PivotTo(Model:GetPivot() + MoveDelta)
@@ -672,31 +641,28 @@ return function(Context)
 
                                 if Success then
                                     local MovedAt = os.clock()
-                                    PendingBringTargets[Model] = MovedAt + PENDING_ATTACK_GATE_SECONDS
-                                    StepDestination = StartPosition + MoveDelta
+                                    PendingBringTargets[Model] = true
                                     PendingMoves[Model] = {
                                         At = MovedAt,
                                         SpawnOrigin = SpawnOrigin,
-                                        StartTargetDistance = (StartPosition - StepDestination).Magnitude,
-                                        Destination = StepDestination,
-                                        StepDistance = StepDistance,
+                                        StartTargetDistance = MoveDistance,
+                                        Destination = Destination,
+                                        StepDistance = MoveDistance,
                                     }
                                     LastMovedAt[Model] = MovedAt
                                     Moved = Moved + 1
                                 else
                                     PendingBringTargets[Model] = nil
-                                    FailedUntil[Model] = os.clock() + RETRY_COOLDOWN
+                                    FailedUntil[Model] = os.clock() + BRING_RETRY_COOLDOWN
                                     ReleaseSlot(Model)
                                 end
                             else
-                                -- Server-owned/anchored NPCs are left at their real
-                                -- position instead of drawing a local-only ghost.
-                                FailedUntil[Model] = os.clock() + UNMOVABLE_RETRY_COOLDOWN
+                                FailedUntil[Model] = os.clock() + BRING_RETRY_COOLDOWN
                                 ReleaseSlot(Model)
                             end
                         end
                     else
-                        FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
+                        FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
                         ReleaseSlot(Model)
                     end
                 end
