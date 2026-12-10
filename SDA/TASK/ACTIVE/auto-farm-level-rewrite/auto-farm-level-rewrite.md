@@ -206,7 +206,7 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 ## Physics movement controller — 2026-12-10
 
 - Replaced the HRP CFrame Tween backend in `Movement.lua` with a `LinearVelocity` controller updated during `PreSimulation`. Target velocity is acceleration-limited, uses remaining-distance braking, and scales maximum force to character assembly mass plus gravity.
-- Travel leaves character CFrame/orientation untouched. `PostSimulation` checks actual displacement and stops travel after repeated clear backwards corrections instead of indefinitely pushing against them.
+- Travel never writes HRP CFrame. Vector3 destinations preserve the current facing direction; explicit CFrame destinations use a non-rigid `AlignOrientation`, preserving measured portal-facing targets without CFrame tweening. `PostSimulation` checks actual displacement and stops travel after repeated clear backwards corrections instead of indefinitely pushing against them.
 - Hover remains `AlignPosition`, but is now non-rigid with mass-scaled force and bounded velocity/responsiveness. Removed the per-frame Y-velocity overwrite that could fight the physics solver.
 - Entrance route selection, source/arrival validation, portal M1 action, remote arguments, and the public Movement API remain unchanged. Portal source CFrames retain their measured orientation through soft `AlignOrientation`; ordinary Vector3 Auto Farm targets leave facing unchanged.
 - Updated loader cache key and README/project/structure descriptions.
