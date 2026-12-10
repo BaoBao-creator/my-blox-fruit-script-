@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local Enemies = workspace:WaitForChild("Enemies")
@@ -15,7 +16,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
-local MODULE_BUILD = "20261210-bring-delta-fix-28"
+local MODULE_BUILD = "20261210-fast-auto-tween-29"
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
@@ -71,6 +72,7 @@ local Context = {
     LocalPlayer = LocalPlayer,
     CoreGui = CoreGui,
     UserInputService = UserInputService,
+    TweenService = TweenService,
     ReplicatedStorage = ReplicatedStorage,
     Workspace = workspace,
     Enemies = Enemies,
