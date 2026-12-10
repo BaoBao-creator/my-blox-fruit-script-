@@ -431,9 +431,14 @@ return function(Context)
 
         for _, Target in ipairs(Targets) do
             local Model = Target.Model
-            local IsPending = PendingTargets and PendingTargets[Model] ~= nil
+            local PendingUntil = PendingTargets and PendingTargets[Model]
+            local IsPending = type(PendingUntil) == "number" and PendingUntil > Now
             local RejectedUntil = RejectedTargets and RejectedTargets[Model]
             local IsRecentlyRejected = type(RejectedUntil) == "number" and RejectedUntil > Now
+
+            if PendingUntil ~= nil and not IsPending and PendingTargets then
+                PendingTargets[Model] = nil
+            end
 
             if RejectedUntil ~= nil and not IsRecentlyRejected and RejectedTargets then
                 RejectedTargets[Model] = nil
@@ -499,7 +504,7 @@ return function(Context)
             if not AttackEnabled and not FreezeEnabled then
                 State.TargetCount = 0
                 RestoreAllFrozen()
-                task.wait(0.15)
+                task.wait(0.05)
                 continue
             end
 
