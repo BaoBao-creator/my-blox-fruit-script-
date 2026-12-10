@@ -1,13 +1,13 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Shop purchases, and the shared UI. Auto Stat, Auto Haki, and Walk on Water are grouped in the Misc tab.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Shop purchases, Zioles Fruit Gacha automation, and the shared UI. Auto Stat, Auto Haki, and Walk on Water are grouped in the Misc tab.
 
 ## Launch
 
 The build query parameter forces a fresh loader and versioned module URLs, avoiding stale executor HTTP caches after updates.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261208-smart-bring-intersection-15"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261210-bring-network-owner-20"))()
 ```
 
 ## 1. Auto Farm Level
@@ -17,9 +17,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blo
 - Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
 - Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled. `EnemyUtils.lua` maintains a per-name NPC index from `Enemies.ChildAdded` / `ChildRemoved`; Fast Attack and Bring reuse that index instead of independently enumerating every enemy for name-filtered work.
 - **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. `EnemyUtils` captures each model's first stable root position as an immutable spawn origin and preserves it across loader reloads. The anchor remains an attack target. Other NPCs use up to nine angular slots inside the geometric intersection of the candidate's own spawn sphere and the player's Attack Range sphere. For each direction, Bring solves the nearest feasible radial distance instead of testing 24 fixed outer/inner coordinates; a 50% minimum radius of the smaller projected sphere cross-section keeps targets from stacking on the player. The solver plans with a 2-stud Attack Range margin, then validates the final ground-snapped destination against both full 3D spheres. NPCs already in attack range are left where they are, and the broad-phase intersection bound still uses the sum of both sphere radii.
-- Bring Distance defaults to **200 studs** and is the full radius of each candidate NPC's own 3D spawn sphere. Auto Farm uses a separate fixed 200-stud radius when scoring the initial same-name mob cluster. Bring caches each model's spawn-origin floor in a weak-key cache (failed lookups retry after 3 seconds), raycasts the player's floor once per pass, and tries at most three destination-floor candidates per NPC instead of raycasting all 24 fixed slots. It rejects water/missing ground and floors more than 12 studs above or below the player's attack-area floor, processes at most four candidates and moves at most four NPCs per 0.4-second pass, caps each step at 55 studs horizontally / 8 vertically, and verifies whether the server keeps the requested position.
+- Bring Distance defaults to **200 studs** and is the full radius of each candidate NPC's own 3D spawn sphere. Auto Farm uses a separate fixed 200-stud radius when scoring the initial same-name mob cluster. Bring caches each model's spawn-origin floor in a weak-key cache (failed lookups retry after 3 seconds), raycasts the player's floor once per pass, and tries at most three destination-floor candidates per NPC. It rejects water/missing ground and floors more than 12 studs above or below the player's attack-area floor, processes at most four candidates and moves at most four NPCs per 0.4-second pass, and caps each step at 55 studs horizontally / 8 vertically. Before `PivotTo`, it requires the unanchored assembly's `ReceiveAge` to stay at or below 0.01 seconds in two samples 0.08 seconds apart; this is a conservative local-simulation ownership heuristic, not an official ownership guarantee. Server-owned, anchored, or unreadable assemblies are left where they are. Fast Attack/LOCK ignores a moved NPC for a 0.65-second reconciliation window and only re-enables it if the requested step remains within 7 studs; rejected moves are held out for 2.5 seconds, or 8 seconds after a spawn snapback.
 - Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
-- Auto Farm travel speed is **180 studs/s**, 20% slower than the previous 225. Movement compares direct Tween with route costs: source-to-gate distance plus arrival-to-target distance for physical/action gates, or remote-arrival-to-target distance for direct Remote shortcuts. Sky 1 -> Sky 2 approaches the measured lower-Sky portal (`-4207.001, 1092.881, -372.310`), equips a Melee tool, repeatedly sends an actual executor-simulated left mouse click (`mouse1click`, press/release fallback, then Roblox `VirtualInput` when available), and waits for the measured Upper-Sky landing (`-6023.577, 5469.574, 2203.308`). It does not use the NPC-only FastAttack hit-registration remotes for cloud clearing. Sky 2 -> Sky 1 Tweens into the measured physical portal (`-6023.423, 5469.574, 2214.820`) and waits for the game-triggered landing (`-4166.610, 1092.881, -347.162`). Remote-only shortcuts use the expected arrival-to-target distance and validate the resulting character position. Existing Sea 1 Whirlpool/Underwater City, Sea 2 Dock/Cafe/Ice Castle/Cursed Ship, and Sea 3 Mansion/Castle on the Sea/Hydra candidates remain configured. A failed route or timeout falls back to direct Tween. Unknown places never use entrance remotes. Mob/spawn Tweens restore `AlignPosition` immediately on arrival, so gravity cannot pull the character down during the gap before the next farm loop. Hover height is recalibrated for a newly selected anchor and held through target death, quest completion, and spawn waits.
+- Auto Farm travel is capped at **160 studs/s** (reduced from 240 after the live smoothness test exposed server snapback at the higher speed). Travel uses a softer `LinearVelocity` ramp and braking profile; it does not tween `HumanoidRootPart.CFrame`. During one complete `MoveTo` operation, character-part `CanCollide` stays disabled across all internal travel legs and portal waits. The Humanoid state machine is also disabled (with `Physics` as a compatibility fallback), preventing its Running/Swimming forces from fighting `LinearVelocity`; both the original collision values and Humanoid settings are restored on completion, cancellation, error, or respawn. `CanTouch` is left unchanged so physical portals can still trigger. Vector3 destinations preserve facing, while explicit CFrame targets use a soft `AlignOrientation`. A `PostSimulation` monitor still stops the controller after repeated clear backwards corrections. Hover uses a non-rigid, mass-scaled `AlignPosition` refreshed in `PreSimulation`. Route selection and measured Sky portal behavior are unchanged; mob/spawn travel switches to hover immediately on arrival.
 
 ## Kill Aura compatibility note
 
@@ -65,6 +65,13 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - Shop groups use one reusable dropdown builder. Add future categories by appending a group and its item request callbacks in `src/Shop.lua`.
 - A **Sent** label means the remote call returned without a local error; it is not proof that the game server accepted or completed the purchase.
 
+
+## 6. Fruit
+
+- **Random once** checks Zioles Gacha, then sends the observed `RF/GachaNetworkRF` Purchase request for `ZiolesGacha`. The Check payload includes `SpokeNPC = "Blox Fruit Gacha"`; the Purchase payload uses `Context = "Purchase"`.
+- **Auto Random Fruit** sends one attempt when enabled, then waits two hours before the next automatic attempt. It does not spam the RemoteFunction while the standard gacha cooldown is active. The normal gacha requires level 50+ and spends Beli; the server remains authoritative for eligibility, price, cooldown, and the actual result.
+- The status line reports the RemoteFunction return value, not proof that the server accepted or granted a fruit. The toggle is session-only.
+
 ## Saved settings
 
 The main script stores these values in the executor file `MyBloxFruitScript_Settings.json`:
@@ -76,17 +83,17 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 
 Settings version 4 reads version 1, 2, and 3 files. An old default Bring Distance of 300 is migrated to 200; other custom distances and saved preferences are preserved.
 
-The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF.
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF.
 
 ## Runtime modules
 
 `main.lua` loads the active modules from `src/`:
 
 - `Config.lua` — configuration, settings migration, and persistence.
-- `UI.lua` — shared window and Farm, Attack, Misc, Shop, and Settings tabs.
+- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, and Settings tabs.
 - `EnemyUtils.lua` — event-maintained per-name enemy index, immutable per-model spawn-origin registry preserved across reloads, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
-- `Movement.lua` — cancellable travel, shortest-route selection across direct Tween and all configured Sea-specific `requestEntrance` candidates, post-remote landing validation and direct-Tween fallback, stable `AlignPosition` hover, and explicit altitude holding.
+- `Movement.lua` — cancellable `LinearVelocity` travel with acceleration/braking, backwards-correction detection, source-aware entrance routing, and soft `AlignPosition` hover.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
 - `Bring.lua` — distributes targets around the player's attack origin and validates each destination against both the NPC's spawn sphere and the player's attack sphere.
 - `FastAttack.lua` — grouped combat, independent manual toggle, reversible LOCK, and narrow attack interval/range sliders.
@@ -94,6 +101,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Settings.lua` — farm weapon and Bring Distance controls.
 - `Misc.lua` — Auto Haki and Walk on Water controls and the local water platform.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
+- `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, and a cooldown-aware Auto Random Fruit toggle.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation on the Misc page.
 

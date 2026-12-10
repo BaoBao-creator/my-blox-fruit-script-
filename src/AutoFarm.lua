@@ -21,7 +21,7 @@ return function(Context)
     local Bring = Context.Bring
     local QuestData = Context.QuestData
     local SaveSettings = Context.SaveSettings
-    local FARM_MOVE_SPEED = 180
+    local FARM_MOVE_SPEED = 160
     local FARM_ANCHOR_CLUSTER_RADIUS = 200
 
     local function GetWorldPosition(Value)

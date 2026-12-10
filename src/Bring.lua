@@ -4,12 +4,16 @@ return function(Context)
     local Enemies = Context.Enemies
     local Workspace = Context.Workspace or workspace
     local LocalPlayer = Context.LocalPlayer
+    local State = Context.State
     local EnemyUtils = Context.EnemyUtils
 
     -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
     local FIRST_SEEN_DELAY = 0.40
     local BRING_INTERVAL = 0.40
-    local VERIFY_DELAY = 0.40
+    local VERIFY_DELAY = 0.65
+    local NETWORK_OWNERSHIP_SAMPLE_DELAY = 0.08
+    local NETWORK_OWNERSHIP_MAX_RECEIVE_AGE = 0.01
+    local NETWORK_OWNERSHIP_RETRY_COOLDOWN = 1.5
     local RETRY_COOLDOWN = 2.5
     local UNSAFE_SLOT_COOLDOWN = 1.5
     local MAX_STEP_DISTANCE = 55
@@ -42,6 +46,13 @@ return function(Context)
     local SlotsByModel = setmetatable({}, { __mode = "k" })
     local SlotOwners = {}
     local SpawnGroundCache = setmetatable({}, { __mode = "k" })
+    local PendingBringTargets = setmetatable({}, { __mode = "k" })
+    local RejectedBringUntil = setmetatable({}, { __mode = "k" })
+
+    -- FastAttack shares these gates so a client-side position is not attacked
+    -- before the move has survived the server reconciliation window.
+    State.BringPendingTargets = PendingBringTargets
+    State.BringRejectedUntil = RejectedBringUntil
 
     local function GetHumanoid(Model)
         return Model and Model:FindFirstChildOfClass("Humanoid") or nil
@@ -54,6 +65,48 @@ return function(Context)
 
         local Root = Model:FindFirstChild("HumanoidRootPart") or Model.PrimaryPart
         return Root and Root:IsA("BasePart") and Root or nil
+    end
+
+    -- GetNetworkOwner is not exposed as a reliable client-side ownership query.
+    -- ReceiveAge is used as a conservative signal: an unanchored assembly should
+    -- keep a near-zero age across separate samples when this client simulates it.
+    local function HasStableLocalNetworkOwnership(Root)
+        if not Root or not Root.Parent then
+            return false
+        end
+
+        local Success, AssemblyRoot = pcall(function()
+            return Root.AssemblyRootPart or Root
+        end)
+        if not Success or not AssemblyRoot or not AssemblyRoot.Parent or AssemblyRoot.Anchored then
+            return false
+        end
+
+        local function HasFreshPhysicsSample()
+            local ReadSuccess, ReceiveAge = pcall(function()
+                return AssemblyRoot.ReceiveAge
+            end)
+            return ReadSuccess
+                and type(ReceiveAge) == "number"
+                and ReceiveAge <= NETWORK_OWNERSHIP_MAX_RECEIVE_AGE
+        end
+
+        if not HasFreshPhysicsSample() then
+            return false
+        end
+
+        task.wait(NETWORK_OWNERSHIP_SAMPLE_DELAY)
+
+        if not Root.Parent or not AssemblyRoot.Parent then
+            return false
+        end
+
+        local RootReadSuccess, CurrentAssemblyRoot = pcall(function()
+            return Root.AssemblyRootPart or Root
+        end)
+        return RootReadSuccess
+            and CurrentAssemblyRoot == AssemblyRoot
+            and HasFreshPhysicsSample()
     end
 
     local function IsAlive(Model, Name)
@@ -415,25 +468,27 @@ return function(Context)
         end
 
         PendingMoves[Model] = nil
+        PendingBringTargets[Model] = nil
 
         local RemainingDistance = (Root.Position - Pending.Destination).Magnitude
         local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
-        local CurrentTargetDistance = RemainingDistance
-        local Progress = Pending.StartTargetDistance - CurrentTargetDistance
-        local MinimumProgress = math.min(8, Pending.StepDistance * 0.25)
         local ReturnedToSpawn = (Root.Position - Pending.SpawnOrigin).Magnitude
             <= SPAWN_ORIGIN_TOLERANCE
 
-        -- If the server pulled the NPC back to its spawn point, stop pushing it
-        -- repeatedly. Cool down longer than an ordinary failed client move.
-        if not ReachedStep and (ReturnedToSpawn or Progress < MinimumProgress) then
-            FailedUntil[Model] = Now + (ReturnedToSpawn
+        -- Only release the attack gate after the requested step is actually held.
+        -- Partial movement is not enough: it can still be a local-only prediction.
+        if not ReachedStep then
+            local Cooldown = ReturnedToSpawn
                 and REJECTED_MOVE_COOLDOWN
-                or RETRY_COOLDOWN)
+                or RETRY_COOLDOWN
+
+            FailedUntil[Model] = Now + Cooldown
+            RejectedBringUntil[Model] = Now + Cooldown
             ReleaseSlot(Model)
             return false
         end
 
+        RejectedBringUntil[Model] = nil
         return false
     end
 
@@ -450,6 +505,8 @@ return function(Context)
                 or not Root
                 or not SpawnOrigin then
                 PendingMoves[Model] = nil
+                PendingBringTargets[Model] = nil
+                RejectedBringUntil[Model] = nil
                 ReleaseSlot(Model)
             end
         end
@@ -624,29 +681,44 @@ return function(Context)
                         if Delta.Magnitude > DESTINATION_TOLERANCE and StepDistance > 0.01 then
                             local StartPosition = Root.Position
 
-                            local Success = pcall(function()
-                                Model:PivotTo(Model:GetPivot() + MoveDelta)
-                            end)
+                            if HasStableLocalNetworkOwnership(Root) then
+                                -- Set the gate before PivotTo so FastAttack cannot
+                                -- observe the local pose between movement and bookkeeping.
+                                PendingBringTargets[Model] = true
 
-                            if not Success then
-                                Success = pcall(function()
-                                    Root.CFrame = Root.CFrame + MoveDelta
+                                local Success = pcall(function()
+                                    Model:PivotTo(Model:GetPivot() + MoveDelta)
                                 end)
-                            end
 
-                            if Success then
-                                StepDestination = StartPosition + MoveDelta
-                                PendingMoves[Model] = {
-                                    At = Now,
-                                    SpawnOrigin = SpawnOrigin,
-                                    StartTargetDistance = (StartPosition - StepDestination).Magnitude,
-                                    Destination = StepDestination,
-                                    StepDistance = StepDistance,
-                                }
-                                LastMovedAt[Model] = Now
-                                Moved = Moved + 1
+                                if not Success then
+                                    Success = pcall(function()
+                                        Root.CFrame = Root.CFrame + MoveDelta
+                                    end)
+                                end
+
+                                if Success then
+                                    local MovedAt = os.clock()
+                                    StepDestination = StartPosition + MoveDelta
+                                    PendingMoves[Model] = {
+                                        At = MovedAt,
+                                        SpawnOrigin = SpawnOrigin,
+                                        StartTargetDistance = (StartPosition - StepDestination).Magnitude,
+                                        Destination = StepDestination,
+                                        StepDistance = StepDistance,
+                                    }
+                                    RejectedBringUntil[Model] = nil
+                                    LastMovedAt[Model] = MovedAt
+                                    Moved = Moved + 1
+                                else
+                                    PendingBringTargets[Model] = nil
+                                    FailedUntil[Model] = os.clock() + RETRY_COOLDOWN
+                                    RejectedBringUntil[Model] = os.clock() + RETRY_COOLDOWN
+                                    ReleaseSlot(Model)
+                                end
                             else
-                                FailedUntil[Model] = Now + RETRY_COOLDOWN
+                                -- Server-owned/anchored NPCs are left at their real
+                                -- position instead of drawing a local-only ghost.
+                                FailedUntil[Model] = os.clock() + NETWORK_OWNERSHIP_RETRY_COOLDOWN
                                 ReleaseSlot(Model)
                             end
                         end

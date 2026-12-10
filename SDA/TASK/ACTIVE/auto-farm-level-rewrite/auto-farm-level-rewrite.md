@@ -201,3 +201,48 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Verify up to nine additional NPCs can be assigned, no more than four move per 0.4-second pass, failed terrain candidates retry after cooldown, and the server does not pull targets back to spawn.
 - Luau compiler and live game validation remain outstanding; observe actual Fast Attack hits, XP, and server corrections rather than treating local `PivotTo` as proof.
 
+
+
+## Physics movement controller — 2026-12-10
+
+- Replaced the HRP CFrame Tween backend in `Movement.lua` with a `LinearVelocity` controller updated during `PreSimulation`. Target velocity is acceleration-limited, uses remaining-distance braking, and scales maximum force to character assembly mass plus gravity.
+- Travel never writes HRP CFrame. Vector3 destinations preserve the current facing direction; explicit CFrame destinations use a non-rigid `AlignOrientation`, preserving measured portal-facing targets without CFrame tweening. `PostSimulation` checks actual displacement and stops travel after repeated clear backwards corrections instead of indefinitely pushing against them.
+- Hover remains `AlignPosition`, but is now non-rigid with mass-scaled force and bounded velocity/responsiveness. Removed the per-frame Y-velocity overwrite that could fight the physics solver.
+- Entrance route selection, source/arrival validation, portal M1 action, remote arguments, and the public Movement API remain unchanged. Portal source CFrames retain their measured orientation through soft `AlignOrientation`; ordinary Vector3 Auto Farm targets leave facing unchanged.
+- Updated loader cache key and README/project/structure descriptions.
+- Static source checks: PASS — lexical block balance, no legacy TweenService/HRP CFrame movement path, LinearVelocity/AlignPosition/AlignOrientation lifecycle, PreSimulation/PostSimulation hooks, public Movement API, preserved entrance route names, loader cache-key consistency, and STRUCTURE JSON parsing. Auto Farm travel speed cap is 240 studs/s (raised from 180). Luau compiler: NOT RUN (no Luau compiler is available in the current environment). Live executor/game test: NOT RUN. Camera smoothness, achieved speed, server corrections, portal orientation, and hover stability still require a live Blox Fruits session.
+
+## Handoff — slower physics travel and scoped noclip (2026-12-10)
+
+- User's first live test confirmed the controller is smoother, but the 240-stud/s Auto Farm speed can still trigger backwards server correction. Reduced the farm cap to 160 studs/s, capped the movement primitive at 180, and softened acceleration/braking to 900 studs/s². The arrival radius is 2 studs and the stop threshold is 10 studs/s.
+- Added travel-scoped noclip: capture each character BasePart's original CanCollide value, keep it disabled while Travel is active, and restore all values on completion, correction, cancellation, or character teardown. CanTouch is unchanged to preserve physical portal triggers.
+- Static source checks must cover collision-state capture/restore, cleanup on every ReleaseTravel path, descendant additions, speed constants, and portal CanTouch preservation. Luau compilation and live retest remain NOT RUN at handoff.
+- Resume this paused task only if the slower speed, noclip, portal behavior, or Auto Farm travel needs further correction. First live test: short travel through a wall, then a longer route with a physical portal, cancellation, and respawn.
+
+## Noclip interruption diagnosis — 2026-12-10
+
+- User confirmed the first noclip build lets the character pass through walls for one segment, then collision returns temporarily before noclip works again. The same runtime also logged `Travel timed out (remaining 267.4 studs)`.
+- Root cause verified in code: the previous noclip session was stored on each `PhysicsMoveTo` Travel object and restored by `ReleaseTravel`. `TryEntranceShortcut` can finish a source approach and then wait for a physical portal (up to 8 seconds), clear the Sky cloud gate (up to 25 seconds), or wait for a remote landing. During these internal phases, `MoveTo` had not finished but noclip had already been restored. This matches the observed intermittent collision window.
+- Fix: manage one collision session at the public `MoveTo` scope. Keep `CanCollide=false` across internal travel legs and portal waits; enforce it in `PreSimulation` and for newly added character parts. Restore original `CanCollide` values once `MoveTo` returns, errors, is cancelled, or the character respawns. `CanTouch` remains unchanged.
+- User confirmed the Fruit tab's Random Fruit feature works; that feature task was marked complete and archived. The Fruit implementation itself is unchanged in this follow-up.
+- Static verification: pending. Luau compiler and live retest remain NOT RUN until the user tests the new build.
+- Next live test: repeat the same wall/long travel path that showed intermittent noclip, confirm there is no collision gap between route legs or portal waits, then test cancellation/respawn restoration and check whether the 267.4-stud timeout still reproduces.
+
+## Ground/water locomotion fighting physics travel — 2026-12-10
+
+- User confirmed noclip continuity is fixed, but Travel loses speed or stops flying when the character's feet touch ground or Terrain water; the default Humanoid appears to resume Running/Swimming locomotion.
+- Roblox Creator Hub documents `Humanoid.EvaluateStateMachine = false` as disabling the Humanoid's internal physics/state machine, including forces, floor/water sensors, collision changes, and automatic state transitions. `HumanoidStateType.Physics` also relinquishes Humanoid force control and does not automatically transition.
+- Updated the MoveTo-scoped travel session to capture the Humanoid's original `EvaluateStateMachine` value, disable it during movement, and set the Humanoid to `Physics`. The session reasserts these settings before every simulation step. If the property is unavailable, it falls back to manually setting `Physics`.
+- On completion/cancellation/error/respawn, restore the original `EvaluateStateMachine` value and transition to `Freefall` so the enabled state machine can resolve the current environment (ground or water), then restore the captured collision values. If the property was already disabled before movement, preserve that state.
+- Static source checks: pending. Luau compiler and live retest: NOT RUN. Test travel starting on land, entering Terrain water, leaving water, and returning to normal movement at the endpoint; confirm Auto Farm hover still works.
+
+
+## Client-owned NPC Bring and visual-only targets — 2026-12-10
+
+- User reported occasional NPCs appearing at the brought position but taking no damage. The likely failure mode is a client/server position mismatch: a local `Model:PivotTo()` can move the displayed NPC even when the client does not own the assembly's physics simulation; the game server may keep the original position and reject grouped hits against the local pose.
+- Roblox documents that client physics authority applies only to assemblies assigned to that client, and that client-side changes generally do not replicate unless an applicable networking/ownership condition is met. `BasePart.ReceiveAge` is a local read-only signal for time since the last physics update; it is used here only as a conservative ownership heuristic, not as a documented ownership API.
+- `src/Bring.lua` now attempts movement only for unanchored assemblies whose `AssemblyRootPart.ReceiveAge` remains at or below 0.01 seconds across two samples 0.08 seconds apart. Anchored, unreadable, or likely server-owned assemblies are skipped and retried after 1.5 seconds rather than locally repositioned.
+- A weak-key target gate is shared with `src/FastAttack.lua`: the moved NPC is excluded from both LOCK and hit submission for 0.65 seconds. It is released only when the requested step remains within 7 studs; otherwise the model is excluded for 2.5 seconds, or 8 seconds when it has returned close to its spawn origin.
+- Loader build ID: `20261210-bring-network-owner-20`. README launch URL synchronized.
+- Static review: pending final readback and lexical balance. Luau compiler: NOT RUN. Live Roblox test: NOT RUN.
+- Live verification still needed: compare ordinary attacks on skipped server-owned NPCs, confirm brought NPCs remain server-visible after the verification window, and check actual damage/XP instead of local appearance alone.
