@@ -53,6 +53,10 @@ local AutoHakiFactory = LoadModule("AutoHaki")
 local MiscFactory = LoadModule("Misc")
 
 local Shared = ConfigFactory(Env)
+if Env.BloxFruitResumeAutoFarmAfterSea2 == true then
+    Shared.State.ResumeAutoFarmAfterSea2 = true
+    Env.BloxFruitResumeAutoFarmAfterSea2 = nil
+end
 
 local Context = {
     Config = Shared.Config,
