@@ -12,9 +12,7 @@ return function(Context)
     local BRING_INTERVAL = 0.40
     local VERIFY_DELAY = 0.65
     local PENDING_ATTACK_GATE_SECONDS = VERIFY_DELAY + BRING_INTERVAL + 0.20
-    local NETWORK_OWNERSHIP_SAMPLE_DELAY = 0.08
-    local NETWORK_OWNERSHIP_MAX_RECEIVE_AGE = 0.01
-    local NETWORK_OWNERSHIP_RETRY_COOLDOWN = 1.5
+    local UNMOVABLE_RETRY_COOLDOWN = 1.5
     local RETRY_COOLDOWN = 2.5
     local UNSAFE_SLOT_COOLDOWN = 1.5
     local MAX_STEP_DISTANCE = 55
@@ -66,10 +64,11 @@ return function(Context)
         return Root and Root:IsA("BasePart") and Root or nil
     end
 
-    -- GetNetworkOwner is not exposed as a reliable client-side ownership query.
-    -- ReceiveAge is used as a conservative signal: an unanchored assembly should
-    -- keep a near-zero age across separate samples when this client simulates it.
-    local function HasStableLocalNetworkOwnership(Root)
+    -- ReceiveAge is not a reliable client-side ownership gate. A hard pre-check
+    -- can reject server-simulated NPCs before PivotTo is even attempted.
+    -- Only anchored assemblies are rejected here; bounded position verification
+    -- below decides whether the move survives server reconciliation.
+    local function IsAssemblyMovable(Root)
         if not Root or not Root.Parent then
             return false
         end
@@ -77,37 +76,12 @@ return function(Context)
         local Success, AssemblyRoot = pcall(function()
             return Root.AssemblyRootPart or Root
         end)
-        if not Success or not AssemblyRoot or not AssemblyRoot.Parent or AssemblyRoot.Anchored then
-            return false
-        end
 
-        local function HasFreshPhysicsSample()
-            local ReadSuccess, ReceiveAge = pcall(function()
-                return AssemblyRoot.ReceiveAge
-            end)
-            return ReadSuccess
-                and type(ReceiveAge) == "number"
-                and ReceiveAge <= NETWORK_OWNERSHIP_MAX_RECEIVE_AGE
-        end
-
-        if not HasFreshPhysicsSample() then
-            return false
-        end
-
-        task.wait(NETWORK_OWNERSHIP_SAMPLE_DELAY)
-
-        if not Root.Parent or not AssemblyRoot.Parent then
-            return false
-        end
-
-        local RootReadSuccess, CurrentAssemblyRoot = pcall(function()
-            return Root.AssemblyRootPart or Root
-        end)
-        return RootReadSuccess
-            and CurrentAssemblyRoot == AssemblyRoot
-            and HasFreshPhysicsSample()
+        return Success
+            and AssemblyRoot ~= nil
+            and AssemblyRoot.Parent ~= nil
+            and not AssemblyRoot.Anchored
     end
-
     local function IsAlive(Model, Name)
         if not Model or not Model:IsA("Model") or Model.Name ~= Name then
             return false
@@ -681,7 +655,7 @@ return function(Context)
                         if Delta.Magnitude > DESTINATION_TOLERANCE and StepDistance > 0.01 then
                             local StartPosition = Root.Position
 
-                            if HasStableLocalNetworkOwnership(Root) then
+                            if IsAssemblyMovable(Root) then
                                 -- Set the gate before PivotTo so FastAttack cannot
                                 -- observe the local pose between movement and bookkeeping.
                                 PendingBringTargets[Model] = os.clock() + PENDING_ATTACK_GATE_SECONDS
@@ -717,7 +691,7 @@ return function(Context)
                             else
                                 -- Server-owned/anchored NPCs are left at their real
                                 -- position instead of drawing a local-only ghost.
-                                FailedUntil[Model] = os.clock() + NETWORK_OWNERSHIP_RETRY_COOLDOWN
+                                FailedUntil[Model] = os.clock() + UNMOVABLE_RETRY_COOLDOWN
                                 ReleaseSlot(Model)
                             end
                         end
