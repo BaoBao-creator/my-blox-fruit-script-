@@ -4,7 +4,6 @@ return function(Context)
     local Enemies = Context.Enemies
     local Workspace = Context.Workspace or workspace
     local LocalPlayer = Context.LocalPlayer
-    local State = Context.State
     local EnemyUtils = Context.EnemyUtils
 
     -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
@@ -38,12 +37,6 @@ return function(Context)
     local SlotsByModel = setmetatable({}, { __mode = "k" })
     local SlotOwners = {}
     local SpawnGroundCache = setmetatable({}, { __mode = "k" })
-    local PendingBringTargets = setmetatable({}, { __mode = "k" })
-    local RejectedBringTargets = setmetatable({}, { __mode = "k" })
-
-    -- These maps control LOCK only. FastAttack always receives the full target list.
-    State.BringPendingTargets = PendingBringTargets
-    State.BringRejectedTargets = RejectedBringTargets
 
     local function GetHumanoid(Model)
         return Model and Model:FindFirstChildOfClass("Humanoid") or nil
@@ -435,22 +428,18 @@ return function(Context)
         end
 
         PendingMoves[Model] = nil
-        PendingBringTargets[Model] = nil
 
         local RemainingDistance = (Root.Position - Pending.Destination).Magnitude
         local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
 
         -- A failed server reconciliation blocks only another Bring attempt.
-        -- FastAttack still hits this NPC; LOCK skips it briefly so a local freeze
         -- cannot hide the server-corrected position.
         if not ReachedStep then
             FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
-            RejectedBringTargets[Model] = Now + BRING_RETRY_COOLDOWN
             ReleaseSlot(Model)
             return false
         end
 
-        RejectedBringTargets[Model] = nil
         return false
     end
 
@@ -467,8 +456,6 @@ return function(Context)
                 or not Root
                 or not SpawnOrigin then
                 PendingMoves[Model] = nil
-                PendingBringTargets[Model] = nil
-                RejectedBringTargets[Model] = nil
                 ReleaseSlot(Model)
             end
         end
@@ -514,12 +501,10 @@ return function(Context)
 
         -- The anchor remains the first attack target. Other NPCs are spread
         -- around the player inside the actual attack sphere.
-        -- If a recently moved candidate becomes the anchor, keep its LOCK guard
         -- until the same position verification completes; never filter its hits.
         if PendingMoves[Anchor] then
             VerifyPreviousMove(Anchor, AnchorRoot, Now)
         else
-            PendingBringTargets[Anchor] = nil
         end
         ReleaseSlot(Anchor)
         CleanupSlots(Name)
@@ -627,8 +612,6 @@ return function(Context)
                             local StartPosition = Root.Position
 
                             if IsAssemblyMovable(Root) then
-                                -- Pending status excludes LOCK only, never hit submission.
-                                PendingBringTargets[Model] = os.clock() + VERIFY_DELAY + BRING_INTERVAL + 0.25
 
                                 local Success = pcall(function()
                                     Model:PivotTo(Model:GetPivot() + MoveDelta)
@@ -642,7 +625,6 @@ return function(Context)
 
                                 if Success then
                                     local MovedAt = os.clock()
-                                    PendingBringTargets[Model] = MovedAt + VERIFY_DELAY + BRING_INTERVAL + 0.25
                                     PendingMoves[Model] = {
                                         At = MovedAt,
                                         SpawnOrigin = SpawnOrigin,
@@ -653,7 +635,6 @@ return function(Context)
                                     LastMovedAt[Model] = MovedAt
                                     Moved = Moved + 1
                                 else
-                                    PendingBringTargets[Model] = nil
                                     FailedUntil[Model] = os.clock() + BRING_RETRY_COOLDOWN
                                     ReleaseSlot(Model)
                                 end
