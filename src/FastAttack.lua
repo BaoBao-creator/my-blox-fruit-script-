@@ -388,12 +388,33 @@ return function(Context)
             and State.AutoFarmTargetName
             or nil
 
-        return EnemyUtils.GetTargets(
+        local Targets = EnemyUtils.GetTargets(
             Root.Position,
             Config.AttackRange,
             MAX_TARGETS_PER_HIT,
             NameFilter
         )
+
+        local PendingTargets = State.BringPendingTargets
+        local RejectedUntil = State.BringRejectedUntil
+        local Now = os.clock()
+
+        -- Never freeze or submit a hit for a model whose Bring move is still
+        -- waiting for server reconciliation or has just been rejected.
+        for Index = #Targets, 1, -1 do
+            local Model = Targets[Index].Model
+            local RejectedAt = RejectedUntil and RejectedUntil[Model]
+            local IsPending = PendingTargets and PendingTargets[Model] == true
+            local IsRecentlyRejected = type(RejectedAt) == "number" and RejectedAt > Now
+
+            if IsPending or IsRecentlyRejected then
+                table.remove(Targets, Index)
+            elseif RejectedAt ~= nil and RejectedUntil then
+                RejectedUntil[Model] = nil
+            end
+        end
+
+        return Targets
     end
 
     local function IsFreezeEnabled()
