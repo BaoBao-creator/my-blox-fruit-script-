@@ -22,7 +22,7 @@ return function(Context)
     local QuestData = Context.QuestData
     local SeaUnlock = Context.SeaUnlock
     local SaveSettings = Context.SaveSettings
-    local FARM_MOVE_SPEED = 160
+    local FARM_MOVE_SPEED = 240
     local FARM_ANCHOR_CLUSTER_RADIUS = 200
 
     local function GetWorldPosition(Value)
@@ -445,7 +445,7 @@ return function(Context)
         if os.clock() < NextQuestAttemptAt then
             return false
         end
-        NextQuestAttemptAt = os.clock() + 1.5
+        NextQuestAttemptAt = os.clock() + 0.75
 
         local Success, Result = pcall(function()
             return CommF:InvokeServer("StartQuest", Target.Quest, Target.Slot)
@@ -477,7 +477,7 @@ return function(Context)
             CommF:InvokeServer("AbandonQuest")
         end)
 
-        task.wait(0.3)
+        task.wait(0.1)
     end
 
     local function FindBestAnchor(MobName, Origin)
@@ -619,6 +619,9 @@ return function(Context)
         local TargetQuestKey = Target.Quest .. ":" .. tostring(Target.Slot)
         if ActiveFarmQuestKey ~= TargetQuestKey then
             ActiveFarmQuestKey = TargetQuestKey
+            PendingQuestKey = nil
+            PendingQuestAt = 0
+            NextQuestAttemptAt = 0
             ActiveAnchor = nil
             ActiveHoverY = nil
         end
@@ -639,7 +642,7 @@ return function(Context)
             end
         else
             local TargetKey = Target.Quest .. ":" .. tostring(Target.Slot)
-            if PendingQuestKey == TargetKey and os.clock() - PendingQuestAt < 4 then
+            if PendingQuestKey == TargetKey and os.clock() - PendingQuestAt < 1.5 then
                 SetFarmAttack(false)
                 SetStatus("WAITING FOR QUEST UPDATE")
                 return
@@ -797,7 +800,7 @@ return function(Context)
                 warn("[BF Control] Auto Farm error:\n" .. tostring(ErrorMessage))
                 task.wait(0.75)
             else
-                task.wait(0.2)
+                task.wait(0.05)
             end
         end
 
