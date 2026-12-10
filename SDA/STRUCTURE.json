@@ -19,7 +19,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-bring-network-owner-20.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-fastattack-refill-21.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads and clamps saved settings, including AttackSpeed 0.12-0.14s and AttackRange 55-60 studs, and persists Bring/LOCK preferences.",
@@ -27,8 +27,8 @@
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable LinearVelocity travel with a 160-stud/s Auto Farm cap, soft acceleration/braking, MoveTo-scoped noclip and Humanoid-state suppression (EvaluateStateMachine=false / Physics fallback) with collision/state restoration, backwards-correction detection, source-aware routes, and soft AlignPosition hover.",
-    "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; gates local movement on repeated near-zero ReceiveAge for unanchored assemblies and shares pending/rejected target gates with FastAttack.",
-    "FastAttack.lua": "Batches up to 10 living targets inside the configured attack range; excludes Bring-pending/rejected models before LOCK and hit submission; exposes narrow interval/range sliders and reversible LOCK.",
+    "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; gates local movement on repeated near-zero ReceiveAge for unanchored assemblies and publishes a short-lived pending-attack gate.",
+    "FastAttack.lua": "Collects all in-range targets before filtering Bring-pending models, then fills up to 10 hit slots; Bring retry cooldowns do not block attacks. Exposes reversible LOCK.",
     "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, travels at a 160-stud/s cap through the physics Movement controller, maintains safe hover, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides the farm weapon category and Bring Distance controls.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
@@ -58,7 +58,7 @@
       },
       "ACTIVE": {
         "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active Auto Farm/physics movement work; MoveTo-scoped noclip and Humanoid-state restoration are implemented. Bring now uses a conservative local-ownership signal and gates attack targets until position reconciliation; live verification pending."
+          "auto-farm-level-rewrite.md": "Active Auto Farm/physics movement work; Bring uses a conservative local-ownership signal. FastAttack filters pending moves before applying the 10-target cap and never treats Bring retry cooldown as an attack ban; live verification pending."
         }
       }
     }

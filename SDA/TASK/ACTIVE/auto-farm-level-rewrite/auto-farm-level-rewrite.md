@@ -246,3 +246,12 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Loader build ID: `20261210-bring-network-owner-20`. README launch URL synchronized.
 - Static review: pending final readback and lexical balance. Luau compiler: NOT RUN. Live Roblox test: NOT RUN.
 - Live verification still needed: compare ordinary attacks on skipped server-owned NPCs, confirm brought NPCs remain server-visible after the verification window, and check actual damage/XP instead of local appearance alone.
+
+
+## FastAttack target omission after Bring synchronization guard — 2026-12-10
+
+- User reported some visibly valid NPCs stopped receiving hits after the network-aware Bring patch.
+- Root cause: FastAttack called `EnemyUtils.GetTargets(..., 10)`, which sorted and truncated to 10 before removing pending/rejected Bring models. Filtered entries consumed slots, so valid NPCs ranked 11+ were never considered. The rejected Bring retry cooldown was also incorrectly reused as an attack exclusion.
+- Fix: FastAttack now collects the full sorted in-range list, excludes only models whose Bring move is still pending reconciliation, then trims the remaining list to 10. Bring retry cooldown remains solely inside Bring candidate scheduling; it no longer affects LOCK or hit submission. Rejected NPCs may be attacked normally at their current observed position.
+- Build ID: `20261210-fastattack-refill-21`; README launch URL synchronized.
+- Static verification and lexical block-balance: pending. Luau compiler/live test: NOT RUN.

@@ -47,12 +47,10 @@ return function(Context)
     local SlotOwners = {}
     local SpawnGroundCache = setmetatable({}, { __mode = "k" })
     local PendingBringTargets = setmetatable({}, { __mode = "k" })
-    local RejectedBringUntil = setmetatable({}, { __mode = "k" })
 
     -- FastAttack shares these gates so a client-side position is not attacked
     -- before the move has survived the server reconciliation window.
     State.BringPendingTargets = PendingBringTargets
-    State.BringRejectedUntil = RejectedBringUntil
 
     local function GetHumanoid(Model)
         return Model and Model:FindFirstChildOfClass("Humanoid") or nil
@@ -483,12 +481,10 @@ return function(Context)
                 or RETRY_COOLDOWN
 
             FailedUntil[Model] = Now + Cooldown
-            RejectedBringUntil[Model] = Now + Cooldown
             ReleaseSlot(Model)
             return false
         end
 
-        RejectedBringUntil[Model] = nil
         return false
     end
 
@@ -506,7 +502,6 @@ return function(Context)
                 or not SpawnOrigin then
                 PendingMoves[Model] = nil
                 PendingBringTargets[Model] = nil
-                RejectedBringUntil[Model] = nil
                 ReleaseSlot(Model)
             end
         end
@@ -706,13 +701,11 @@ return function(Context)
                                         Destination = StepDestination,
                                         StepDistance = StepDistance,
                                     }
-                                    RejectedBringUntil[Model] = nil
                                     LastMovedAt[Model] = MovedAt
                                     Moved = Moved + 1
                                 else
                                     PendingBringTargets[Model] = nil
                                     FailedUntil[Model] = os.clock() + RETRY_COOLDOWN
-                                    RejectedBringUntil[Model] = os.clock() + RETRY_COOLDOWN
                                     ReleaseSlot(Model)
                                 end
                             else

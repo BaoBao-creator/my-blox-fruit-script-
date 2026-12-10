@@ -388,30 +388,27 @@ return function(Context)
             and State.AutoFarmTargetName
             or nil
 
+        -- Do not cap the list before removing Bring-pending models. Otherwise a
+        -- pending model consumes one of the 10 slots and a valid NPC ranked 11+
+        -- is never considered for this attack cycle.
         local Targets = EnemyUtils.GetTargets(
             Root.Position,
             Config.AttackRange,
-            MAX_TARGETS_PER_HIT,
+            nil,
             NameFilter
         )
 
         local PendingTargets = State.BringPendingTargets
-        local RejectedUntil = State.BringRejectedUntil
-        local Now = os.clock()
-
-        -- Never freeze or submit a hit for a model whose Bring move is still
-        -- waiting for server reconciliation or has just been rejected.
         for Index = #Targets, 1, -1 do
             local Model = Targets[Index].Model
-            local RejectedAt = RejectedUntil and RejectedUntil[Model]
-            local IsPending = PendingTargets and PendingTargets[Model] == true
-            local IsRecentlyRejected = type(RejectedAt) == "number" and RejectedAt > Now
-
-            if IsPending or IsRecentlyRejected then
+            if PendingTargets and PendingTargets[Model] == true then
                 table.remove(Targets, Index)
-            elseif RejectedAt ~= nil and RejectedUntil then
-                RejectedUntil[Model] = nil
             end
+        end
+
+        -- Bring retry cooldowns do not block ordinary attacks.
+        for Index = #Targets, MAX_TARGETS_PER_HIT + 1, -1 do
+            table.remove(Targets, Index)
         end
 
         return Targets
