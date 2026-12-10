@@ -16,7 +16,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
-local MODULE_BUILD = "20261210-fast-auto-tween-29"
+local MODULE_BUILD = "20261210-fast-auto-tween-30"
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
