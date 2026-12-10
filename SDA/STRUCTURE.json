@@ -61,7 +61,7 @@
       },
       "ACTIVE": {
         "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active Auto Farm/physics movement work; Fast Attack is independent of Bring for hit submission, LOCK skips pending/recent rejects only, Bring uses direct PivotTo with a 1-second retry cooldown, and SeaUnlock handles the Level 700+ First-to-Second-Sea flow. Live quest/boss/teleport verification remains pending."
+          "auto-farm-level-rewrite.md": "Active Auto Farm speed and Bring stability work; FastAttack is target-name-driven, NPC immobilization was removed after user-confirmed visual desynchronization, Bring keeps position verification and retry cooldown, and SeaUnlock handles Level 700+ progression. Live gameplay verification remains pending."
         }
       }
     }
