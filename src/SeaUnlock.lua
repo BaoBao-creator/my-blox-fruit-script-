@@ -157,7 +157,7 @@ return function(Context)
 
         LastMoveTarget = Target
         NextMoveAt = Now + MOVE_RETRY_INTERVAL
-        local Success = Movement.MoveTo(Target, 160, true)
+        local Success = Movement.MoveTo(Target, 240, true)
         local UpdatedRoot = GetRoot()
         if Success and UpdatedRoot and (UpdatedRoot.Position - Target).Magnitude <= Radius + 4 then
             NextMoveAt = 0
