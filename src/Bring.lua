@@ -101,8 +101,12 @@ return function(Context)
             return false
         end
 
-        local CurrentAssemblyRoot = Root.AssemblyRootPart or Root
-        return CurrentAssemblyRoot == AssemblyRoot and HasFreshPhysicsSample()
+        local RootReadSuccess, CurrentAssemblyRoot = pcall(function()
+            return Root.AssemblyRootPart or Root
+        end)
+        return RootReadSuccess
+            and CurrentAssemblyRoot == AssemblyRoot
+            and HasFreshPhysicsSample()
     end
 
     local function IsAlive(Model, Name)
@@ -468,8 +472,6 @@ return function(Context)
 
         local RemainingDistance = (Root.Position - Pending.Destination).Magnitude
         local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
-        local Progress = Pending.StartTargetDistance - RemainingDistance
-        local MinimumProgress = math.min(8, Pending.StepDistance * 0.25)
         local ReturnedToSpawn = (Root.Position - Pending.SpawnOrigin).Magnitude
             <= SPAWN_ORIGIN_TOLERANCE
 
@@ -483,11 +485,6 @@ return function(Context)
             FailedUntil[Model] = Now + Cooldown
             RejectedBringUntil[Model] = Now + Cooldown
             ReleaseSlot(Model)
-
-            if not ReturnedToSpawn and Progress >= MinimumProgress then
-                return false
-            end
-
             return false
         end
 
