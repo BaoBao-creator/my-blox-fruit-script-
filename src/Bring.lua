@@ -8,8 +8,8 @@ return function(Context)
     local EnemyUtils = Context.EnemyUtils
 
     -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
-    local FIRST_SEEN_DELAY = 0.40
-    local BRING_INTERVAL = 0.40
+    local FIRST_SEEN_DELAY = 0.25
+    local BRING_INTERVAL = 0.25
     local VERIFY_DELAY = 0.65
     local BRING_RETRY_COOLDOWN = 1.0
     local MAX_MOVES_PER_PASS = 4
