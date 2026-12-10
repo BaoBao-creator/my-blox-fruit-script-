@@ -28,7 +28,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - The executor must expose both \`readfile\` and \`writefile\`; without them, features continue with in-memory/default settings.
 - Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring ON/OFF and Auto Haki are saved preferences; both default ON when no preference exists.
 - The user's LOCK preference persists. Auto Farm's LOCK is a temporary override and must not mutate \`Config.FreezeTargets\`.
-- Manual Fast Attack state and Auto Farm's temporary attack state are independent. Auto Farm filters hits to the active quest mob only.
+- Manual Fast Attack state and Auto Farm's temporary attack state are independent. Auto Farm filters hits to the active quest mob only and never automatically enables LOCK.
 
 ## Auto Farm behavior and constraints
 - Quest selection uses runtime game modules rather than a hardcoded level/coordinate table.
