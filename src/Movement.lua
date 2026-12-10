@@ -190,6 +190,10 @@ return function(Context)
             end)
             Travel.LinearVelocity = nil
         end
+        if Travel.AlignOrientation then
+            pcall(function() Travel.AlignOrientation:Destroy() end)
+            Travel.AlignOrientation = nil
+        end
         if Travel.Attachment then
             pcall(function() Travel.Attachment:Destroy() end)
             Travel.Attachment = nil
@@ -320,10 +324,31 @@ return function(Context)
         LinearVelocity.VectorVelocity = Root.AssemblyLinearVelocity
         LinearVelocity.Parent = Root
 
+        local AlignOrientation
+        if typeof(Target) == "CFrame" then
+            local OrientationMass = Root.AssemblyMass
+            if type(OrientationMass) ~= "number" or OrientationMass ~= OrientationMass or OrientationMass == math.huge then
+                OrientationMass = 70
+            end
+            OrientationMass = math.clamp(OrientationMass, 1, 1000)
+
+            AlignOrientation = Instance.new("AlignOrientation")
+            AlignOrientation.Name = "BFAutoFarmTravelOrientation"
+            AlignOrientation.Mode = Enum.OrientationAlignmentMode.OneAttachment
+            AlignOrientation.Attachment0 = Attachment
+            AlignOrientation.RigidityEnabled = false
+            AlignOrientation.MaxTorque = math.max(20000, OrientationMass * 10000)
+            AlignOrientation.MaxAngularVelocity = math.rad(120)
+            AlignOrientation.Responsiveness = 20
+            AlignOrientation.CFrame = Target.Rotation
+            AlignOrientation.Parent = Root
+        end
+
         local Travel = {
             Root = Root,
             Attachment = Attachment,
             LinearVelocity = LinearVelocity,
+            AlignOrientation = AlignOrientation,
             CommandVelocity = Root.AssemblyLinearVelocity,
             Direction = Vector3.zero,
             LastPosition = Root.Position,
@@ -685,6 +710,7 @@ return function(Context)
     end
 
     local function MoveTo(Target, Speed, HoldAfter)
+        local PreserveOrientation = typeof(Target) == "CFrame"
         if typeof(Target) == "Vector3" then
             Target = CFrame.new(Target)
         end
@@ -730,7 +756,8 @@ return function(Context)
             return true
         end
 
-        local Completed, FinalRoot = PhysicsMoveTo(Root, Target, Speed, Token)
+        local TravelTarget = PreserveOrientation and Target or Target.Position
+        local Completed, FinalRoot = PhysicsMoveTo(Root, TravelTarget, Speed, Token)
         Root = FinalRoot or GetRoot() or Root
 
         if Token ~= MovementToken or State.Generation ~= Generation then
