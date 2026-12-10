@@ -15,7 +15,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
-local MODULE_BUILD = "20261210-physics-movement-16"
+local MODULE_BUILD = "20261210-physics-fruit-gacha-17"
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
@@ -46,6 +46,7 @@ local WeaponUtilsFactory = LoadModule("WeaponUtils")
 local BringFactory = LoadModule("Bring")
 local SettingsFactory = LoadModule("Settings")
 local ShopFactory = LoadModule("Shop")
+local FruitFactory = LoadModule("Fruit")
 local AutoFarmFactory = LoadModule("AutoFarm")
 local AutoHakiFactory = LoadModule("AutoHaki")
 local MiscFactory = LoadModule("Misc")
@@ -84,7 +85,8 @@ AutoStatFactory(Context)
 MiscFactory(Context)
 SettingsFactory(Context)
 ShopFactory(Context)
+FruitFactory(Context)
 AutoFarmFactory(Context)
 AutoHakiFactory(Context)
 
-warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Auto Farm, Fast Attack, Misc, Shop, and Settings are ready.")
+warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Auto Farm, Fast Attack, Misc, Shop, Fruit, and Settings are ready.")

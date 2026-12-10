@@ -166,7 +166,7 @@ return function(Context)
     local function CreateTabButton(Text, Order)
         local Button = Create("TextButton", {
             LayoutOrder = Order,
-            Size = UDim2.new(0.2, -12, 0, 30),
+            Size = UDim2.new(1 / 6, -10, 0, 30),
             BackgroundColor3 = Colors.Panel,
             BorderSizePixel = 0,
             Text = Text,
@@ -183,7 +183,8 @@ return function(Context)
     local FastAttackTabButton = CreateTabButton("Attack", 2)
     local MiscTabButton = CreateTabButton("Misc", 3)
     local ShopTabButton = CreateTabButton("Shop", 4)
-    local SettingsTabButton = CreateTabButton("Settings", 5)
+    local FruitTabButton = CreateTabButton("Fruit", 5)
+    local SettingsTabButton = CreateTabButton("Settings", 6)
 
     local TabDivider = Create("Frame", {
         Position = UDim2.fromOffset(12, 80),
@@ -224,6 +225,7 @@ return function(Context)
     local FastAttackPage = CreatePage("FastAttackPage", true)
     local MiscPage = CreatePage("MiscPage", false)
     local ShopPage = CreatePage("ShopPage", false)
+    local FruitPage = CreatePage("FruitPage", false)
     local SettingsPage = CreatePage("SettingsPage", false)
 
     local ResizeHandle = Create("TextButton", {
@@ -267,6 +269,7 @@ return function(Context)
         FastAttack = FastAttackTabButton,
         Misc = MiscTabButton,
         Shop = ShopTabButton,
+        Fruit = FruitTabButton,
         Settings = SettingsTabButton,
     }
 
@@ -275,6 +278,7 @@ return function(Context)
         FastAttack = FastAttackPage,
         Misc = MiscPage,
         Shop = ShopPage,
+        Fruit = FruitPage,
         Settings = SettingsPage,
     }
 
@@ -386,6 +390,11 @@ return function(Context)
 
     ShopTabButton.MouseButton1Click:Connect(function()
         ActiveTab = "Shop"
+        RefreshTabs()
+    end)
+
+    FruitTabButton.MouseButton1Click:Connect(function()
+        ActiveTab = "Fruit"
         RefreshTabs()
     end)
 
@@ -557,6 +566,7 @@ return function(Context)
         FastAttackPage = FastAttackPage,
         MiscPage = MiscPage,
         ShopPage = ShopPage,
+        FruitPage = FruitPage,
         SettingsPage = SettingsPage,
         Colors = Colors,
         Create = Create,

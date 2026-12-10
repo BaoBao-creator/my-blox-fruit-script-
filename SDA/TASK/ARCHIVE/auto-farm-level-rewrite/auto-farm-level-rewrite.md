@@ -1,6 +1,6 @@
 # Auto Farm Level — rewrite from scratch
 
-Status: ACTIVE
+Status: PAUSED
 
 ## Goal
 Implement and stabilize the quest-driven Auto Farm Level feature as a modular runtime system integrated with current Fast Attack, LOCK, UI, and settings architecture.
@@ -212,9 +212,9 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Updated loader cache key and README/project/structure descriptions.
 - Static source checks: PASS — lexical block balance, no legacy TweenService/HRP CFrame movement path, LinearVelocity/AlignPosition/AlignOrientation lifecycle, PreSimulation/PostSimulation hooks, public Movement API, preserved entrance route names, loader cache-key consistency, and STRUCTURE JSON parsing. Auto Farm travel speed cap is 240 studs/s (raised from 180). Luau compiler: NOT RUN (no Luau compiler is available in the current environment). Live executor/game test: NOT RUN. Camera smoothness, achieved speed, server corrections, portal orientation, and hover stability still require a live Blox Fruits session.
 
-## Next step — live physics movement verification
+## Handoff — slower physics travel and scoped noclip (2026-12-10)
 
-- Load build `20261210-physics-movement-16` and test Travel with Auto Farm OFF over a short flat route, then a longer route with elevation change. Confirm the 240-stud/s cap does not cause overshoot or repeated corrections.
-- Check camera stability, acceleration/braking near the endpoint, and whether the player is moved backwards by the server.
-- Test mob approach, hover continuity after Travel, target changes, quest completion, cancellation, and character respawn.
-- If backwards correction is detected, keep the diagnostic and investigate the game's acceptance boundary; do not increase force blindly.
+- User's first live test confirmed the controller is smoother, but the 240-stud/s Auto Farm speed can still trigger backwards server correction. Reduced the farm cap to 160 studs/s, capped the movement primitive at 180, and softened acceleration/braking to 900 studs/s². The arrival radius is 2 studs and the stop threshold is 10 studs/s.
+- Added travel-scoped noclip: capture each character BasePart's original CanCollide value, keep it disabled while Travel is active, and restore all values on completion, correction, cancellation, or character teardown. CanTouch is unchanged to preserve physical portal triggers.
+- Static source checks must cover collision-state capture/restore, cleanup on every ReleaseTravel path, descendant additions, speed constants, and portal CanTouch preservation. Luau compilation and live retest remain NOT RUN at handoff.
+- Resume this paused task only if the slower speed, noclip, portal behavior, or Auto Farm travel needs further correction. First live test: short travel through a wall, then a longer route with a physical portal, cancellation, and respawn.

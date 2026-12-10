@@ -146,10 +146,10 @@ return function(Context)
     local HoverAlignPosition = nil
     local HoverTarget = nil
 
-    local TRAVEL_ACCELERATION = 1400
-    local TRAVEL_BRAKING = 1500
-    local TRAVEL_ARRIVAL_RADIUS = 1.5
-    local TRAVEL_STOP_SPEED = 8
+    local TRAVEL_ACCELERATION = 900
+    local TRAVEL_BRAKING = 900
+    local TRAVEL_ARRIVAL_RADIUS = 2
+    local TRAVEL_STOP_SPEED = 10
     local HOVER_ACCELERATION = 900
 
     local function GetRoot()
@@ -172,9 +172,58 @@ return function(Context)
         HoverRoot, HoverAttachment, HoverAlignPosition = nil, nil, nil
     end
 
+    -- Travel-only noclip. CanTouch remains unchanged so physical portals still fire.
+    -- Preserve every part's original collision state and restore it on every exit path.
+    local function EnableTravelNoclip(Travel, Character)
+        if not Character then return end
+
+        Travel.CollisionStates = {}
+        Travel.CollisionConnections = {}
+
+        local function DisablePartCollision(Instance)
+            if not Instance:IsA("BasePart") then return end
+            if Travel.CollisionStates[Instance] ~= nil then return end
+
+            Travel.CollisionStates[Instance] = Instance.CanCollide
+            if Instance.CanCollide then Instance.CanCollide = false end
+
+            local Connection = Instance:GetPropertyChangedSignal("CanCollide"):Connect(function()
+                if not Travel.Released and Instance.Parent and Instance.CanCollide then
+                    Instance.CanCollide = false
+                end
+            end)
+            table.insert(Travel.CollisionConnections, Connection)
+        end
+
+        for _, Descendant in ipairs(Character:GetDescendants()) do
+            DisablePartCollision(Descendant)
+        end
+        Travel.DescendantAddedConnection = Character.DescendantAdded:Connect(DisablePartCollision)
+    end
+
+    local function RestoreTravelNoclip(Travel)
+        if Travel.DescendantAddedConnection then
+            Travel.DescendantAddedConnection:Disconnect()
+            Travel.DescendantAddedConnection = nil
+        end
+
+        for _, Connection in ipairs(Travel.CollisionConnections or {}) do
+            pcall(function() Connection:Disconnect() end)
+        end
+        Travel.CollisionConnections = nil
+
+        for Part, OriginalCanCollide in pairs(Travel.CollisionStates or {}) do
+            if Part and Part.Parent then
+                pcall(function() Part.CanCollide = OriginalCanCollide end)
+            end
+        end
+        Travel.CollisionStates = nil
+    end
+
     local function ReleaseTravel(Travel, StopVelocity)
         if not Travel or Travel.Released then return end
         Travel.Released = true
+        RestoreTravelNoclip(Travel)
         if Travel.PreSimulationConnection then
             Travel.PreSimulationConnection:Disconnect()
             Travel.PreSimulationConnection = nil
@@ -292,7 +341,7 @@ return function(Context)
     -- ArrivalCheck lets a physical portal interrupt the approach travel if teleport occurs
     -- before the tween reaches its exact endpoint.
     -- Physics travel: acceleration-limited velocity with distance-based braking.
-    -- This never writes HRP.CFrame or changes the character's facing direction.
+    -- This never writes HRP.CFrame. Scoped noclip disables CanCollide only while travelling; CanTouch stays intact.
     local function PhysicsMoveTo(Root, Target, Speed, Token, ArrivalCheck)
         local TargetPosition
         if typeof(Target) == "CFrame" then
@@ -306,7 +355,7 @@ return function(Context)
 
         local InitialDistance = (Root.Position - TargetPosition).Magnitude
         if InitialDistance <= 0.05 then return true, Root, false end
-        local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
+        local MoveSpeed = math.clamp(tonumber(Speed) or 160, 40, 180)
         local Timeout = math.clamp(InitialDistance / MoveSpeed * 2.5 + 8, 10, 90)
 
         local Attachment = Instance.new("Attachment")
@@ -356,6 +405,7 @@ return function(Context)
             CorrectionDetected = false,
             StartedAt = os.clock(),
         }
+        EnableTravelNoclip(Travel, Root.Parent)
         ActiveTravel = Travel
 
         Travel.PreSimulationConnection = RunService.PreSimulation:Connect(function(DeltaTime)

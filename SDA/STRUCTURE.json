@@ -14,27 +14,29 @@
       "SDA/TASK/ARCHIVE": "LOW_PRIORITY",
       "src/Shop.lua": "CORE",
       "src/Misc.lua": "CORE",
-      "src/WeaponUtils.lua": "CORE"
+      "src/WeaponUtils.lua": "CORE",
+      "src/Fruit.lua": "CORE"
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Settings, and supporting services with the current cache build ID.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-physics-fruit-gacha-17.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Loads and clamps saved settings, including AttackSpeed 0.12-0.14s and AttackRange 55-60 studs, and persists Bring/LOCK preferences.",
-    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
+    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
-    "Movement.lua": "Owns cancellable LinearVelocity travel with acceleration/braking and backwards-correction detection, source-aware entrance routing, and soft mass-scaled AlignPosition hover.",
+    "Movement.lua": "Owns cancellable LinearVelocity travel with a 160-stud/s Auto Farm speed cap, soft acceleration/braking, travel-only CanCollide suppression with state restoration, backwards-correction detection, source-aware entrance routing, and soft mass-scaled AlignPosition hover.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; caches spawn floors and caps destination-ground probes before exact 3D validation.",
     "FastAttack.lua": "Batches up to 10 living targets inside the configured attack range; exposes narrow interval/range sliders around known-good defaults and reversible LOCK.",
-    "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, travels at a 240-stud/s cap through the physics Movement controller, maintains safe hover, and coordinates filtered attack/LOCK/Bring.",
+    "AutoFarm.lua": "Selects/accepts regular level quests, scores dense NPC clusters, travels at a 160-stud/s cap through the physics Movement controller, maintains safe hover, and coordinates filtered attack/LOCK/Bring.",
     "Settings.lua": "Provides the farm weapon category and Bring Distance controls.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
     "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote.",
     "Misc.lua": "Hosts Auto Haki and Walk on Water toggles; creates and cleans up a local invisible water platform, and suppresses it while Auto Farm is enabled.",
-    "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1."
+    "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
+    "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
@@ -49,11 +51,14 @@
         },
         "tween-entrance-shortcuts": {
           "tween-entrance-shortcuts.md": "Paused source-aware Sky 1/2 and Sea 1/2/3 entrance routing; M1 click input and fallback recorded, live portal verification remains pending."
+        },
+        "auto-farm-level-rewrite": {
+          "auto-farm-level-rewrite.md": "Paused Auto Farm/physics movement task; 160-stud/s speed tuning and travel-scoped noclip are implemented, with live retesting still required."
         }
       },
       "ACTIVE": {
-        "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active quest-driven Auto Farm implementation and verification; latest fix preserves all same-name quest giver Instances and selects the nearest using player position."
+        "fruit-auto-random": {
+          "fruit-auto-random.md": "Active Fruit tab and Zioles Gacha automation; server result shape and live cooldown/purchase behavior still require verification."
         }
       }
     }
