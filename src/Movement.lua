@@ -210,7 +210,9 @@ return function(Context)
 
             HoverRoot = Root
         else
-            HoverAlignPosition.Position = Position
+            if (HoverAlignPosition.Position - Position).Magnitude > 0.01 then
+                HoverAlignPosition.Position = Position
+            end
         end
     end
 
@@ -229,12 +231,6 @@ return function(Context)
 
         HoverTarget = Position
         EnsureHover(Root, Position)
-
-        -- Correct vertical drift immediately; Heartbeat repeats this while hover is active.
-        local Velocity = Root.AssemblyLinearVelocity
-        if math.abs(Velocity.Y) > 1 then
-            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
-        end
 
         return true
     end
@@ -277,27 +273,35 @@ return function(Context)
     -- ArrivalCheck lets a physical portal interrupt the approach tween if teleport occurs
     -- before the tween reaches its exact endpoint.
     local function TweenTo(Root, Target, Speed, Token, ArrivalCheck)
-        if typeof(Target) == "Vector3" then
-            Target = CFrame.new(Target)
-        end
+        local PositionOnly = typeof(Target) == "Vector3"
+        local TargetPosition = PositionOnly
+            and Target
+            or (typeof(Target) == "CFrame" and Target.Position or nil)
 
-        if typeof(Target) ~= "CFrame" or not Root or not Root.Parent then
+        if not TargetPosition or not Root or not Root.Parent then
             return false, GetRoot() or Root, false
         end
 
-        local Distance = (Root.Position - Target.Position).Magnitude
+        local Distance = (Root.Position - TargetPosition).Magnitude
         if Distance <= 0.05 then
-            -- Preserve a measured portal-facing direction when already at the source.
-            Root.CFrame = Target
+            -- Position-only travel must not reset the character's facing direction.
+            if not PositionOnly then
+                Root.CFrame = Target
+            end
             return true, Root, false
         end
 
         local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
         local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
+        -- Vector3 travel preserves yaw/camera orientation; measured route CFrames may
+        -- still set orientation when a portal explicitly requires it.
+        local TweenProperties = PositionOnly
+            and { Position = TargetPosition }
+            or { CFrame = Target }
         local Tween = TweenService:Create(
             Root,
             TweenInfo.new(Duration, Enum.EasingStyle.Linear),
-            { CFrame = Target }
+            TweenProperties
         )
 
         ActiveTween = Tween
@@ -608,11 +612,11 @@ return function(Context)
     end
 
     local function MoveTo(Target, Speed, HoldAfter)
-        if typeof(Target) == "Vector3" then
-            Target = CFrame.new(Target)
-        end
+        local TargetPosition = typeof(Target) == "Vector3"
+            and Target
+            or (typeof(Target) == "CFrame" and Target.Position or nil)
 
-        if typeof(Target) ~= "CFrame" then
+        if not TargetPosition then
             return false, "Invalid destination"
         end
 
@@ -634,7 +638,7 @@ return function(Context)
 
         -- Try a source-aware entrance first; failed or rejected routes fall back to direct Tween.
         local RoutedRoot, _, WasCancelled =
-            TryEntranceShortcut(Root, Target.Position, Token, Speed)
+            TryEntranceShortcut(Root, TargetPosition, Token, Speed)
 
         if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
             return false, "Cancelled"
@@ -645,7 +649,7 @@ return function(Context)
             return false, "Character unavailable"
         end
 
-        local Distance = (Root.Position - Target.Position).Magnitude
+        local Distance = (Root.Position - TargetPosition).Magnitude
         if Distance <= 0.05 then
             if HoldAfter == true then
                 HoldPosition(Target)
@@ -681,15 +685,8 @@ return function(Context)
         -- Recreate the constraint if the character root changed or the instance was removed.
         EnsureHover(Root, HoverTarget)
 
-        -- Keep the target enforced continuously instead of relying on the 0.2s farm loop.
-        if HoverAlignPosition then
-            HoverAlignPosition.Position = HoverTarget
-        end
-
-        local Velocity = Root.AssemblyLinearVelocity
-        if math.abs(Velocity.Y) > 1 then
-            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
-        end
+        -- EnsureHover changes the constraint target only when it actually moved.
+        -- AlignPosition itself holds the player between Auto Farm updates.
     end)
 
     local CharacterConnection = LocalPlayer.CharacterAdded:Connect(Stop)

@@ -330,3 +330,11 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Static readback: PASS — FastAttack has no freeze button/helpers/force writes; Bring has no lock-only pending/rejected maps; AutoFarm has no lock state; Config ignores and omits the retired preference while accepting saved settings versions 1–4; the loader and STRUCTURE build IDs match `20261210-no-lock-31`. The upgrade path restores prior saved Humanoid movement values and removes the old `BF_FastAttackFreeze` force if present.
 - Lexical block balance: PASS — FastAttack.lua (35 opens / 35 closes), Bring.lua (84 / 84), Config.lua (52 / 52), and AutoFarm.lua (100 / 100). STRUCTURE.json parse: PASS.
 - Luau compilation: NOT RUN. Live test: NOT RUN. Verify ordinary NPC movement, no visual ghosting, continued hit submission, and Bring verification/retry behavior with the feature absent.
+
+
+## 2026-12-10 — Stable travel and continuous hover
+- Root cause: Vector3 destinations were converted to `CFrame.new(position)` and tweened through `HumanoidRootPart.CFrame`, which unnecessarily reset character orientation during travel and could make the camera appear to twitch. Position-only travel now tweens `HumanoidRootPart.Position`; explicit CFrames are retained only for routes that need a measured facing direction.
+- Hover previously rewrote vertical assembly velocity from both `HoldPosition` and every Heartbeat while a rigid AlignPosition was already controlling the root. Those repeated writes are removed; the constraint target updates only when it meaningfully changes.
+- Auto Farm now keeps hover through quest waits, quest switches, and empty-spawn waits. It rises to higher targets immediately and rate-limits descent toward lower anchors/spawns at 48 studs/s, avoiding sudden altitude snaps.
+- Removed repeated work: cache the selected quest by level, retry unavailable quest data on a slower interval, cache the equipped tool, skip unchanged attack/target state writes, and run the farm controller at 0.1s. FastAttack timing and Bring implementation are unchanged.
+- Static review only: live Roblox camera smoothness, vertical transitions, server movement acceptance, and measured farm throughput still require an in-game test.

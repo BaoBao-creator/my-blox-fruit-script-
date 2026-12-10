@@ -24,6 +24,11 @@ return function(Context)
     local SaveSettings = Context.SaveSettings
     local FARM_MOVE_SPEED = 240
     local FARM_ANCHOR_CLUSTER_RADIUS = 200
+    local FARM_STEP_INTERVAL = 0.1
+    local FARM_HOVER_OFFSET = 22
+    local FARM_HOVER_DESCENT_SPEED = 48
+    local FARM_QUEST_RETRY_INTERVAL = 0.5
+    local FARM_TOOL_RETRY_INTERVAL = 0.5
 
     local function GetWorldPosition(Value)
         local ValueType = typeof(Value)
@@ -228,13 +233,42 @@ return function(Context)
 
     local ActiveAnchor = nil
     local ActiveHoverY = nil
+    local LastHoverAltitudeUpdateAt = os.clock()
     local ActiveFarmQuestKey = nil
     local PendingQuestKey = nil
     local PendingQuestAt = 0
     local NextQuestAttemptAt = 0
     local LastQuestRefreshAt = 0
+    local CachedQuestLevel = nil
+    local CachedQuestTarget = nil
+    local NextQuestSelectionAt = 0
     local ActiveQuestSnapshot = nil
     local SeaUnlockWasActive = false
+
+    local function SetHoverAltitude(Height)
+        if type(Height) == "number" then
+            ActiveHoverY = Height
+            LastHoverAltitudeUpdateAt = os.clock()
+        end
+    end
+
+    local function UpdateHoverAltitude(MinimumHeight)
+        local Now = os.clock()
+        local Elapsed = math.clamp(Now - LastHoverAltitudeUpdateAt, 0, 0.25)
+        LastHoverAltitudeUpdateAt = Now
+
+        if ActiveHoverY == nil or MinimumHeight > ActiveHoverY then
+            ActiveHoverY = MinimumHeight
+        else
+            -- Descend toward lower targets gradually; never snap down to the ground.
+            ActiveHoverY = math.max(
+                MinimumHeight,
+                ActiveHoverY - FARM_HOVER_DESCENT_SPEED * Elapsed
+            )
+        end
+
+        return ActiveHoverY
+    end
 
     local function HoldCurrentHover()
         local Root = Movement.GetRoot()
@@ -242,7 +276,10 @@ return function(Context)
             return false
         end
 
-        ActiveHoverY = ActiveHoverY or Root.Position.Y
+        if ActiveHoverY == nil then
+            SetHoverAltitude(Root.Position.Y)
+        end
+
         return Movement.HoldPosition(Vector3.new(
             Root.Position.X,
             ActiveHoverY,
@@ -251,20 +288,33 @@ return function(Context)
     end
 
     local function SetFarmTargetName(MobName)
+        local TargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
+        if State.AutoFarmTargetName == TargetName then
+            return
+        end
+
         if type(State.SetAutoFarmTargetName) == "function" then
-            State.SetAutoFarmTargetName(MobName)
+            State.SetAutoFarmTargetName(TargetName)
         else
-            State.AutoFarmTargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
+            State.AutoFarmTargetName = TargetName
         end
     end
 
     local function SetFarmAttack(Enabled, MobName)
+        local TargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
+        local EnabledState = Enabled == true
+        local TargetChanged = TargetName ~= nil and State.AutoFarmTargetName ~= TargetName
+
+        if State.AutoFarmAttackEnabled == EnabledState and not TargetChanged then
+            return
+        end
+
         if type(State.SetAutoFarmAttack) == "function" then
-            State.SetAutoFarmAttack(Enabled == true, MobName)
+            State.SetAutoFarmAttack(EnabledState, MobName)
         else
-            State.AutoFarmAttackEnabled = Enabled == true
-            if type(MobName) == "string" and MobName ~= "" then
-                State.AutoFarmTargetName = MobName
+            State.AutoFarmAttackEnabled = EnabledState
+            if TargetName then
+                State.AutoFarmTargetName = TargetName
             end
         end
     end
@@ -273,6 +323,7 @@ return function(Context)
         Movement.Stop()
         ActiveAnchor = nil
         ActiveHoverY = nil
+        LastHoverAltitudeUpdateAt = os.clock()
         SetFarmAttack(false)
         SetFarmTargetName(nil)
     end
@@ -423,8 +474,9 @@ return function(Context)
 
         if (Root.Position - DestinationPosition).Magnitude > 12 then
             SetStatus("MOVING TO QUEST GIVER")
-            local Moved = Movement.MoveTo(DestinationPosition, FARM_MOVE_SPEED)
+            local Moved = Movement.MoveTo(DestinationPosition, FARM_MOVE_SPEED, true)
             if not Moved and Config.AutoFarmEnabled then
+                HoldCurrentHover()
                 SetStatus("QUEST GIVER MOVEMENT FAILED", true)
                 return false
             end
@@ -436,9 +488,14 @@ return function(Context)
 
         Root = Movement.GetRoot()
         if not Root or (Root.Position - DestinationPosition).Magnitude > 24 then
+            HoldCurrentHover()
             SetStatus("QUEST GIVER OUT OF REACH", true)
             return false
         end
+
+        -- Hold the arrival position while StartQuest is pending.
+        SetHoverAltitude(Root.Position.Y)
+        Movement.HoldPosition(Root.Position)
 
         if os.clock() < NextQuestAttemptAt then
             return false
@@ -468,8 +525,11 @@ return function(Context)
     end
 
     local function AbandonCurrentQuest()
-        StopFarmMotion()
+        SetFarmAttack(false)
+        SetFarmTargetName(nil)
+        ActiveAnchor = nil
         PendingQuestKey = nil
+        HoldCurrentHover()
 
         pcall(function()
             CommF:InvokeServer("AbandonQuest")
@@ -551,15 +611,54 @@ return function(Context)
         return Best
     end
 
+    local CachedFarmTool = nil
+    local CachedFarmToolCategory = nil
+    local CachedFarmToolCharacter = nil
+    local NextFarmToolAttemptAt = 0
+
     local function EquipSelectedWeapon()
-        return WeaponUtils
-            and WeaponUtils.Equip(Config.FarmWeapon or "Melee") ~= nil
+        if not WeaponUtils then
+            return false
+        end
+
+        local Character = LocalPlayer.Character
+        local Category = Config.FarmWeapon or "Melee"
+
+        if CachedFarmToolCategory ~= Category or CachedFarmToolCharacter ~= Character then
+            CachedFarmTool = nil
+            CachedFarmToolCategory = Category
+            CachedFarmToolCharacter = Character
+            NextFarmToolAttemptAt = 0
+        end
+
+        if CachedFarmTool and CachedFarmTool.Parent == Character then
+            return true
+        end
+
+        local Now = os.clock()
+        if Now < NextFarmToolAttemptAt then
+            return false
+        end
+
+        NextFarmToolAttemptAt = Now + FARM_TOOL_RETRY_INTERVAL
+        local Tool = WeaponUtils.Equip(Category)
+        if Tool and Tool.Parent == Character then
+            CachedFarmTool = Tool
+            NextFarmToolAttemptAt = 0
+            return true
+        end
+
+        CachedFarmTool = nil
+        return false
     end
 
     local function RunFarmStep()
         local Level = GetLevel()
         if not Level then
-            StopFarmMotion()
+            SetFarmAttack(false)
+            SetFarmTargetName(nil)
+            ActiveAnchor = nil
+            HoldCurrentHover()
             SetStatus("WAITING FOR LEVEL DATA")
             SetQuestLabel(nil)
             return
@@ -593,19 +692,36 @@ return function(Context)
             SetFarmTargetName(nil)
         end
 
-        if os.clock() - LastQuestRefreshAt >= 5 then
-            LastQuestRefreshAt = os.clock()
+        local Now = os.clock()
+        if not QuestData.IsReady() and Now - LastQuestRefreshAt >= 5 then
+            LastQuestRefreshAt = Now
             QuestData.Refresh()
+            CachedQuestTarget = nil
+            NextQuestSelectionAt = 0
         end
 
         local PlayerRoot = Movement.GetRoot()
-        local Target = QuestData.GetBestQuest(
-            Level,
-            PlayerRoot and PlayerRoot.Position
-        )
+        if CachedQuestLevel ~= Level then
+            CachedQuestLevel = Level
+            CachedQuestTarget = nil
+            NextQuestSelectionAt = 0
+        end
+
+        if not CachedQuestTarget and Now >= NextQuestSelectionAt then
+            CachedQuestTarget = QuestData.GetBestQuest(
+                Level,
+                PlayerRoot and PlayerRoot.Position
+            )
+            NextQuestSelectionAt = Now + FARM_QUEST_RETRY_INTERVAL
+        end
+
+        local Target = CachedQuestTarget
 
         if not Target then
-            StopFarmMotion()
+            SetFarmAttack(false)
+            SetFarmTargetName(nil)
+            ActiveAnchor = nil
+            HoldCurrentHover()
             SetStatus(QuestData.GetError() or "NO REGULAR QUEST", true)
             SetQuestLabel(nil)
             return
@@ -621,7 +737,7 @@ return function(Context)
             PendingQuestAt = 0
             NextQuestAttemptAt = 0
             ActiveAnchor = nil
-            ActiveHoverY = nil
+            HoldCurrentHover()
         end
 
         local ActiveQuest, HasActiveQuest = ReadActiveQuest()
@@ -679,16 +795,7 @@ return function(Context)
             or AnchorHumanoid.Health <= 0
             or not AnchorRoot
             or ActiveAnchor.Name ~= Target.Mob then
-            local PreviousAnchor = ActiveAnchor
             ActiveAnchor = FindBestAnchor(Target.Mob, Root.Position)
-
-            if ActiveAnchor and ActiveAnchor ~= PreviousAnchor then
-                local NewAnchorRoot = EnemyUtils.GetRoot(ActiveAnchor)
-                if NewAnchorRoot then
-                    -- Rebase the hover target to the new anchor's actual height.
-                    ActiveHoverY = NewAnchorRoot.Position.Y + 22
-                end
-            end
         end
 
         local Mob = ActiveAnchor
@@ -700,11 +807,10 @@ return function(Context)
 
             local SpawnPosition = GetNearestSpawn(Target.Mob, Root.Position)
             if SpawnPosition then
-                ActiveHoverY = ActiveHoverY or (SpawnPosition.Y + 22)
-
+                local SpawnHoverY = UpdateHoverAltitude(SpawnPosition.Y + FARM_HOVER_OFFSET)
                 local SpawnTarget = Vector3.new(
                     SpawnPosition.X,
-                    ActiveHoverY,
+                    SpawnHoverY,
                     SpawnPosition.Z
                 )
                 local HorizontalOffset = Vector3.new(
@@ -721,17 +827,17 @@ return function(Context)
                     Movement.HoldPosition(SpawnTarget)
                 end
             else
-                ActiveHoverY = ActiveHoverY or (Root.Position.Y + 22)
+                if ActiveHoverY == nil then
+                    SetHoverAltitude(Root.Position.Y + FARM_HOVER_OFFSET)
+                end
                 Movement.HoldAltitude(ActiveHoverY)
                 SetStatus("WAITING FOR MOB SPAWN")
             end
             return
         end
 
-        local MinimumHoverY = MobRoot.Position.Y + 22
-        if ActiveHoverY == nil or MinimumHoverY > ActiveHoverY then
-            ActiveHoverY = MinimumHoverY
-        end
+        local MinimumHoverY = MobRoot.Position.Y + FARM_HOVER_OFFSET
+        ActiveHoverY = UpdateHoverAltitude(MinimumHoverY)
 
         local HoverPosition = Vector3.new(
             MobRoot.Position.X,
@@ -798,7 +904,7 @@ return function(Context)
                 warn("[BF Control] Auto Farm error:\n" .. tostring(ErrorMessage))
                 task.wait(0.75)
             else
-                task.wait(0.05)
+                task.wait(FARM_STEP_INTERVAL)
             end
         end
 
