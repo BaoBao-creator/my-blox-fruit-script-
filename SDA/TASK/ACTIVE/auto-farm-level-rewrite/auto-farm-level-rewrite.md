@@ -338,3 +338,11 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Auto Farm now keeps hover through quest waits, quest switches, and empty-spawn waits. It rises to higher targets immediately and rate-limits descent toward lower anchors/spawns at 48 studs/s, avoiding sudden altitude snaps.
 - Removed repeated work: cache the selected quest by level, retry unavailable quest data on a slower interval, cache the equipped tool, skip unchanged attack/target state writes, and run the farm controller at 0.1s. FastAttack timing and Bring implementation are unchanged.
 - Static review only: live Roblox camera smoothness, vertical transitions, server movement acceptance, and measured farm throughput still require an in-game test.
+
+
+## 2026-12-10 — Correct tween property and rollback recovery
+- The previous stable-flight patch changed ordinary travel to tween `BasePart.Position`. This was not the right replication choice for character movement: Roblox's BasePart reference marks `Position` as hidden/not replicated, while `CFrame` is the transform property used by the common Blox Fruits tween implementations inspected.
+- Ordinary Vector3 targets now tween `HumanoidRootPart.CFrame` while retaining the root's starting rotation, avoiding the default `CFrame.new(position)` yaw reset that could disturb camera orientation. Explicit CFrame targets continue to preserve measured portal facing.
+- Auto Farm travel baseline increased from 240 to 300 studs/s, consistent with the 250–300 studs/s examples found in public Blox Fruits scripts. Movement now detects a material backward correction during travel or shortly after local tween completion, then retries from the latest root position with speed reduced by 20%, up to three retries and a 150 studs/s floor.
+- The retry logic is recovery, not a server-authority bypass. If the game rejects client movement, no client tween implementation can guarantee that the server will accept it.
+- Static review only; verify in a live game whether the new CFrame tween replicates reliably and whether rollback detection fires under actual server latency.

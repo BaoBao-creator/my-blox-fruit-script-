@@ -22,7 +22,7 @@ return function(Context)
     local QuestData = Context.QuestData
     local SeaUnlock = Context.SeaUnlock
     local SaveSettings = Context.SaveSettings
-    local FARM_MOVE_SPEED = 240
+    local FARM_MOVE_SPEED = 300
     local FARM_ANCHOR_CLUSTER_RADIUS = 200
     local FARM_STEP_INTERVAL = 0.1
     local FARM_HOVER_OFFSET = 22

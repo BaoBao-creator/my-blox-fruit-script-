@@ -282,77 +282,137 @@ return function(Context)
             return false, GetRoot() or Root, false
         end
 
-        local Distance = (Root.Position - TargetPosition).Magnitude
-        if Distance <= 0.05 then
-            -- Position-only travel must not reset the character's facing direction.
-            if not PositionOnly then
-                Root.CFrame = Target
-            end
-            return true, Root, false
-        end
-
         local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
-        local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
-        -- Vector3 travel preserves yaw/camera orientation; measured route CFrames may
-        -- still set orientation when a portal explicitly requires it.
-        local TweenProperties = PositionOnly
-            and { Position = TargetPosition }
-            or { CFrame = Target }
-        local Tween = TweenService:Create(
-            Root,
-            TweenInfo.new(Duration, Enum.EasingStyle.Linear),
-            TweenProperties
-        )
+        local CorrectionRetries = 0
+        local MAX_CORRECTION_RETRIES = 3
+        local MIN_CORRECTED_SPEED = 150
+        local CORRECTION_TOLERANCE = 12
 
-        ActiveTween = Tween
-        local PlaybackState
-        local EarlyArrival = false
-        local CompletedConnection = Tween.Completed:Connect(function(Result)
-            PlaybackState = Result
-        end)
-
-        local StartedAt = os.clock()
-        Tween:Play()
-
-        while Token == MovementToken
-            and State.Generation == Generation
-            and Root.Parent
-            and PlaybackState == nil do
-
-            task.wait(0.05)
-
-            local CurrentRoot = GetRoot() or Root
-            if ArrivalCheck and ArrivalCheck(CurrentRoot) then
-                EarlyArrival = true
-                pcall(function()
-                    Tween:Cancel()
-                end)
-                break
+        while Token == MovementToken and State.Generation == Generation do
+            Root = GetRoot() or Root
+            if not Root or not Root.Parent then
+                return false, GetRoot() or Root, false
             end
 
-            if os.clock() - StartedAt > Duration + 3 then
-                pcall(function()
-                    Tween:Cancel()
-                end)
-                break
+            local StartPosition = Root.Position
+            local Delta = TargetPosition - StartPosition
+            local Distance = Delta.Magnitude
+            if Distance <= 0.05 then
+                if not PositionOnly then
+                    Root.CFrame = Target
+                end
+                return true, Root, false
+            end
+
+            local Direction = Delta.Unit
+            -- A plain Vector3 target must not reset the character's camera-facing yaw.
+            -- Keep the start rotation while tweening the replicated CFrame property.
+            local TargetCFrame = PositionOnly
+                and (CFrame.new(TargetPosition) * (Root.CFrame - Root.Position))
+                or Target
+
+            local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
+            local Tween = TweenService:Create(
+                Root,
+                TweenInfo.new(Duration, Enum.EasingStyle.Linear),
+                { CFrame = TargetCFrame }
+            )
+
+            ActiveTween = Tween
+            local PlaybackState
+            local EarlyArrival = false
+            local ServerCorrection = false
+            local TimedOut = false
+            local BestProgress = 0
+            local CompletedConnection = Tween.Completed:Connect(function(Result)
+                PlaybackState = Result
+            end)
+
+            local StartedAt = os.clock()
+            Tween:Play()
+
+            while Token == MovementToken
+                and State.Generation == Generation
+                and Root.Parent
+                and PlaybackState == nil do
+
+                task.wait(0.05)
+
+                local CurrentRoot = GetRoot() or Root
+                if ArrivalCheck and ArrivalCheck(CurrentRoot) then
+                    EarlyArrival = true
+                    pcall(function()
+                        Tween:Cancel()
+                    end)
+                    break
+                end
+
+                -- Detect the characteristic rollback: the root had made progress toward
+                -- the destination, then its replicated position moved materially backward.
+                local Progress = (CurrentRoot.Position - StartPosition):Dot(Direction)
+                if Progress > BestProgress then
+                    BestProgress = Progress
+                elseif BestProgress > 20
+                    and BestProgress - Progress > math.max(CORRECTION_TOLERANCE, MoveSpeed * 0.05) then
+                    ServerCorrection = true
+                    pcall(function()
+                        Tween:Cancel()
+                    end)
+                    break
+                end
+
+                if os.clock() - StartedAt > Duration + 3 then
+                    TimedOut = true
+                    pcall(function()
+                        Tween:Cancel()
+                    end)
+                    break
+                end
+            end
+
+            CompletedConnection:Disconnect()
+
+            if ActiveTween == Tween then
+                ActiveTween = nil
+            end
+
+            if Token ~= MovementToken or State.Generation ~= Generation then
+                return false, GetRoot() or Root, false
+            end
+
+            if EarlyArrival then
+                return true, GetRoot() or Root, true
+            end
+
+            if PlaybackState == Enum.PlaybackState.Completed then
+                -- Allow one network/physics update before accepting completion. A server
+                -- correction can arrive just after the local tween reaches its endpoint.
+                task.wait(0.12)
+                Root = GetRoot() or Root
+                if not Root or not Root.Parent then
+                    return false, GetRoot() or Root, false
+                end
+
+                local RemainingDistance = (Root.Position - TargetPosition).Magnitude
+                if RemainingDistance <= CORRECTION_TOLERANCE then
+                    return true, Root, false
+                end
+
+                ServerCorrection = true
+            end
+
+            if ServerCorrection and not TimedOut and CorrectionRetries < MAX_CORRECTION_RETRIES then
+                CorrectionRetries = CorrectionRetries + 1
+                MoveSpeed = math.max(MIN_CORRECTED_SPEED, MoveSpeed * 0.8)
+                task.wait(0.08)
+                Root = GetRoot() or Root
+                -- Rebuild the next tween from the latest server-reconciled root position.
+            else
+                return false, GetRoot() or Root, false
             end
         end
 
-        CompletedConnection:Disconnect()
-
-        if ActiveTween == Tween then
-            ActiveTween = nil
-        end
-
-        if Token ~= MovementToken or State.Generation ~= Generation then
-            return false, GetRoot() or Root, false
-        end
-
-        if EarlyArrival then
-            return true, GetRoot() or Root, true
-        end
-
-        return PlaybackState == Enum.PlaybackState.Completed, GetRoot() or Root, false
+        return false, GetRoot() or Root, false
     end
 
     local function SelectEntranceRoute(SourcePosition, TargetPosition)
