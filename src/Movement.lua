@@ -932,6 +932,7 @@ return function(Context)
         HoldAltitude = HoldAltitude,
         ReleaseHover = ReleaseHover,
         GetRoot = GetRoot,
+        GetSeaId = function() return SeaByPlaceId[game.PlaceId] end,
         IsMoving = IsMoving,
     }
 end
