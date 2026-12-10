@@ -282,7 +282,7 @@ return function(Context)
 
         local Queue = Env.queue_on_teleport or Env.queueonteleport
         if type(Queue) == "function" then
-            local Loader = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"))()'
+            local Loader = 'local E=(type(getgenv)=="function" and getgenv()) or _G; E.BloxFruitResumeAutoFarmAfterSea2=true; loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"))()'
             pcall(Queue, Loader)
         end
     end
