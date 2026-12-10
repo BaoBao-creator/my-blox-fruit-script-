@@ -15,7 +15,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
-local MODULE_BUILD = "20261210-fastattack-direct-bring-26"
+local MODULE_BUILD = "20261210-auto-sea2-unlock-27"
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
@@ -47,6 +47,7 @@ local BringFactory = LoadModule("Bring")
 local SettingsFactory = LoadModule("Settings")
 local ShopFactory = LoadModule("Shop")
 local FruitFactory = LoadModule("Fruit")
+local SeaUnlockFactory = LoadModule("SeaUnlock")
 local AutoFarmFactory = LoadModule("AutoFarm")
 local AutoHakiFactory = LoadModule("AutoHaki")
 local MiscFactory = LoadModule("Misc")
@@ -56,6 +57,7 @@ local Shared = ConfigFactory(Env)
 local Context = {
     Config = Shared.Config,
     State = Shared.State,
+    Env = Env,
     Generation = Shared.Generation,
     StatOptions = Shared.StatOptions,
     StatLabels = Shared.StatLabels,
@@ -79,6 +81,7 @@ Context.WeaponUtils = WeaponUtilsFactory(Context)
 Context.Movement = MovementFactory(Context)
 Context.QuestData = QuestDataFactory(Context)
 Context.Bring = BringFactory(Context)
+Context.SeaUnlock = SeaUnlockFactory(Context)
 
 FastAttackFactory(Context)
 AutoStatFactory(Context)
