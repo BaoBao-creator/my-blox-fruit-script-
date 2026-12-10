@@ -433,7 +433,6 @@ return function(Context)
         local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
 
         -- A failed server reconciliation blocks only another Bring attempt.
-        -- cannot hide the server-corrected position.
         if not ReachedStep then
             FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
             ReleaseSlot(Model)
