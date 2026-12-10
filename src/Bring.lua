@@ -628,7 +628,7 @@ return function(Context)
 
                             if IsAssemblyMovable(Root) then
                                 -- Pending status excludes LOCK only, never hit submission.
-                                PendingBringTargets[Model] = true
+                                PendingBringTargets[Model] = os.clock() + VERIFY_DELAY + BRING_INTERVAL + 0.25
 
                                 local Success = pcall(function()
                                     Model:PivotTo(Model:GetPivot() + MoveDelta)
@@ -642,7 +642,7 @@ return function(Context)
 
                                 if Success then
                                     local MovedAt = os.clock()
-                                    PendingBringTargets[Model] = true
+                                    PendingBringTargets[Model] = MovedAt + VERIFY_DELAY + BRING_INTERVAL + 0.25
                                     PendingMoves[Model] = {
                                         At = MovedAt,
                                         SpawnOrigin = SpawnOrigin,
