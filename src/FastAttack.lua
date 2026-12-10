@@ -422,6 +422,12 @@ return function(Context)
     end
 
     local function RunAttackCycle()
+        -- Restore old standalone LOCK before reading positions. Otherwise this
+        -- cycle can still select targets using a stale client-frozen pose.
+        if Config.Enabled then
+            RestoreAllFrozen()
+        end
+
         local Targets = GetTargets()
 
         if not Config.Enabled then
@@ -433,10 +439,6 @@ return function(Context)
             State.TargetCount = 0
             return
         end
-
-        -- Entering an attack cycle always releases any prior standalone LOCK
-        -- before reading/attacking the live NPC positions.
-        RestoreAllFrozen()
 
         local HitTargets = {}
         for _, Target in ipairs(Targets) do

@@ -266,3 +266,5 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Auto Farm no longer forces LOCK. Manual LOCK is paused while hit submission is active and remains available as a standalone action. Its freeze implementation now changes Humanoid movement properties only; it no longer writes assembly velocities or creates BodyVelocity. Legacy force instances are still removed during restore.
 - Build ID: `20261210-lock-sync-anchor-23`; README and STRUCTURE synchronized. README launch URL uses the plain `main.lua` path without a `?build` query; internal module cache versioning remains in the loader.
 - Static verification and lexical block-balance: PASS after final readback. Luau compiler: NOT RUN. Live Blox Fruits damage/XP test of anchor promotion, LOCK pause, Bring verification, and normal NPC movement: NOT RUN.
+
+- Final ordering fix: when hit submission is active, `RunAttackCycle` restores any prior standalone LOCK before `GetTargets()` reads NPC positions; this prevents a stale frozen pose from entering the current hit batch. Build ID advanced to `20261210-lock-sync-anchor-24`.

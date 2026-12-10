@@ -27,7 +27,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - Settings version 4 reads versions 1, 2, and 3; Walk on Water defaults OFF when no saved preference exists. A legacy 300-stud default migrates to 200 while other custom distances remain unchanged; Bring defaults ON when no saved preference exists.
 - The executor must expose both \`readfile\` and \`writefile\`; without them, features continue with in-memory/default settings.
 - Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring ON/OFF and Auto Haki are saved preferences; both default ON when no preference exists.
-- The user's LOCK preference persists. Auto Farm's LOCK is a temporary override and must not mutate \`Config.FreezeTargets\`.
+- The user's manual LOCK preference persists. Auto Farm never forces LOCK. Manual LOCK is paused whenever Fast Attack is submitting hits, and any previously frozen NPCs are restored before the next attack target scan.
 - Manual Fast Attack state and Auto Farm's temporary attack state are independent. Auto Farm filters hits to the active quest mob only and never automatically enables LOCK.
 
 ## Auto Farm behavior and constraints
