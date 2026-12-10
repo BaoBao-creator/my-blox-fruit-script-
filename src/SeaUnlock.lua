@@ -228,6 +228,7 @@ return function(Context)
             pcall(function()
                 OnTalkToNPC:FireServer(NPC)
             end)
+            task.wait(0.15)
         end
         return true
     end
@@ -385,8 +386,12 @@ return function(Context)
             return true, "SEA 2: WAITING FOR EXPERIENCED CAPTAIN", nil
         end
 
-        if not TalkedToCaptain and TalkToNPC(Captain) then
-            TalkedToCaptain = true
+        if not TalkedToCaptain then
+            if TalkToNPC(Captain) then
+                TalkedToCaptain = true
+                return true, "SEA 2: SPEAKING WITH EXPERIENCED CAPTAIN", nil
+            end
+            return true, "SEA 2: WAITING TO SPEAK WITH EXPERIENCED CAPTAIN", nil
         end
 
         if os.clock() >= NextTravelAt then
