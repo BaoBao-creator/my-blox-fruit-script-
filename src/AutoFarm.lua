@@ -57,7 +57,6 @@ return function(Context)
     end
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
-    State.AutoFarmLockEnabled = false
 
     local FarmCard = Create("Frame", {
         Position = UDim2.fromOffset(12, 12),
@@ -267,7 +266,6 @@ return function(Context)
             if type(MobName) == "string" and MobName ~= "" then
                 State.AutoFarmTargetName = MobName
             end
-            State.AutoFarmLockEnabled = false
         end
     end
 
