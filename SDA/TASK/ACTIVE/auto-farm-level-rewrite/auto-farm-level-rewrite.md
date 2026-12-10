@@ -1,6 +1,6 @@
 # Auto Farm Level — rewrite from scratch
 
-Status: PAUSED
+Status: ACTIVE
 
 ## Goal
 Implement and stabilize the quest-driven Auto Farm Level feature as a modular runtime system integrated with current Fast Attack, LOCK, UI, and settings architecture.
@@ -218,3 +218,12 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Added travel-scoped noclip: capture each character BasePart's original CanCollide value, keep it disabled while Travel is active, and restore all values on completion, correction, cancellation, or character teardown. CanTouch is unchanged to preserve physical portal triggers.
 - Static source checks must cover collision-state capture/restore, cleanup on every ReleaseTravel path, descendant additions, speed constants, and portal CanTouch preservation. Luau compilation and live retest remain NOT RUN at handoff.
 - Resume this paused task only if the slower speed, noclip, portal behavior, or Auto Farm travel needs further correction. First live test: short travel through a wall, then a longer route with a physical portal, cancellation, and respawn.
+
+## Noclip interruption diagnosis — 2026-12-10
+
+- User confirmed the first noclip build lets the character pass through walls for one segment, then collision returns temporarily before noclip works again. The same runtime also logged `Travel timed out (remaining 267.4 studs)`.
+- Root cause verified in code: the previous noclip session was stored on each `PhysicsMoveTo` Travel object and restored by `ReleaseTravel`. `TryEntranceShortcut` can finish a source approach and then wait for a physical portal (up to 8 seconds), clear the Sky cloud gate (up to 25 seconds), or wait for a remote landing. During these internal phases, `MoveTo` had not finished but noclip had already been restored. This matches the observed intermittent collision window.
+- Fix: manage one collision session at the public `MoveTo` scope. Keep `CanCollide=false` across internal travel legs and portal waits; enforce it in `PreSimulation` and for newly added character parts. Restore original `CanCollide` values once `MoveTo` returns, errors, is cancelled, or the character respawns. `CanTouch` remains unchanged.
+- User confirmed the Fruit tab's Random Fruit feature works; that feature task was marked complete and archived. The Fruit implementation itself is unchanged in this follow-up.
+- Static verification: pending. Luau compiler and live retest remain NOT RUN until the user tests the new build.
+- Next live test: repeat the same wall/long travel path that showed intermittent noclip, confirm there is no collision gap between route legs or portal waits, then test cancellation/respawn restoration and check whether the 267.4-stud timeout still reproduces.

@@ -1,6 +1,6 @@
 # Fruit Gacha automation
 
-Status: ACTIVE
+Status: COMPLETED
 
 ## Goal
 Add a dedicated Fruit tab and a cooldown-aware Auto Random Fruit feature using the current Zioles Gacha RemoteFunction contract.
@@ -17,3 +17,9 @@ Add a dedicated Fruit tab and a cooldown-aware Auto Random Fruit feature using t
 - Pending implementation on `feature/physics-movement-controller`.
 - Live RemoteFunction result shape is not established by the supplied inspector output; show the returned value and avoid claiming the roll succeeded.
 - Luau compilation and live executor tests remain outstanding.
+
+## Completion — 2026-12-10
+
+- User confirmed the Random Fruit feature works in a live Blox Fruits session.
+- The Fruit tab, manual roll, Auto Random toggle, observed GachaNetworkRF payloads, cooldown guard, and loader wiring are implemented.
+- The implementation remains on the active PR branch; the module is unchanged in this movement follow-up.

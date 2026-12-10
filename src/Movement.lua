@@ -140,6 +140,7 @@ return function(Context)
     local Workspace = Context.Workspace or workspace
 
     local ActiveTravel = nil
+    local ActiveNoclip = nil
     local MovementToken = 0
     local HoverRoot = nil
     local HoverAttachment = nil
@@ -172,58 +173,78 @@ return function(Context)
         HoverRoot, HoverAttachment, HoverAlignPosition = nil, nil, nil
     end
 
-    -- Travel-only noclip. CanTouch remains unchanged so physical portals still fire.
-    -- Preserve every part's original collision state and restore it on every exit path.
-    local function EnableTravelNoclip(Travel, Character)
-        if not Character then return end
-
-        Travel.CollisionStates = {}
-        Travel.CollisionConnections = {}
-
-        local function DisablePartCollision(Instance)
-            if not Instance:IsA("BasePart") then return end
-            if Travel.CollisionStates[Instance] ~= nil then return end
-
-            Travel.CollisionStates[Instance] = Instance.CanCollide
-            if Instance.CanCollide then Instance.CanCollide = false end
-
-            local Connection = Instance:GetPropertyChangedSignal("CanCollide"):Connect(function()
-                if not Travel.Released and Instance.Parent and Instance.CanCollide then
-                    Instance.CanCollide = false
-                end
-            end)
-            table.insert(Travel.CollisionConnections, Connection)
+    local function RestoreTravelNoclip(Session)
+        if not Session or Session.Released then return end
+        Session.Released = true
+        if Session.PreSimulationConnection then
+            Session.PreSimulationConnection:Disconnect()
+            Session.PreSimulationConnection = nil
         end
-
-        for _, Descendant in ipairs(Character:GetDescendants()) do
-            DisablePartCollision(Descendant)
+        if Session.DescendantAddedConnection then
+            Session.DescendantAddedConnection:Disconnect()
+            Session.DescendantAddedConnection = nil
         end
-        Travel.DescendantAddedConnection = Character.DescendantAdded:Connect(DisablePartCollision)
-    end
-
-    local function RestoreTravelNoclip(Travel)
-        if Travel.DescendantAddedConnection then
-            Travel.DescendantAddedConnection:Disconnect()
-            Travel.DescendantAddedConnection = nil
-        end
-
-        for _, Connection in ipairs(Travel.CollisionConnections or {}) do
+        for _, Connection in ipairs(Session.CollisionConnections or {}) do
             pcall(function() Connection:Disconnect() end)
         end
-        Travel.CollisionConnections = nil
-
-        for Part, OriginalCanCollide in pairs(Travel.CollisionStates or {}) do
+        Session.CollisionConnections = nil
+        for Part, OriginalCanCollide in pairs(Session.CollisionStates or {}) do
             if Part and Part.Parent then
                 pcall(function() Part.CanCollide = OriginalCanCollide end)
             end
         end
-        Travel.CollisionStates = nil
+        Session.CollisionStates = nil
+        if ActiveNoclip == Session then ActiveNoclip = nil end
+    end
+
+    -- Keep noclip active for the entire public MoveTo call, including gate waits.
+    local function EnableTravelNoclip(Character)
+        if not Character or not Character.Parent then return nil end
+        if ActiveNoclip and not ActiveNoclip.Released then
+            RestoreTravelNoclip(ActiveNoclip)
+        end
+        local Session = {
+            Character = Character,
+            CollisionStates = {},
+            CollisionConnections = {},
+            Released = false,
+        }
+        local function DisablePartCollision(Instance)
+            if not Instance:IsA("BasePart") then return end
+            if Session.CollisionStates[Instance] ~= nil then return end
+            Session.CollisionStates[Instance] = Instance.CanCollide
+            if Instance.CanCollide then Instance.CanCollide = false end
+            local Connection = Instance:GetPropertyChangedSignal("CanCollide"):Connect(function()
+                if not Session.Released and Instance.Parent and Instance.CanCollide then
+                    Instance.CanCollide = false
+                end
+            end)
+            table.insert(Session.CollisionConnections, Connection)
+        end
+        for _, Descendant in ipairs(Character:GetDescendants()) do
+            DisablePartCollision(Descendant)
+        end
+        Session.DescendantAddedConnection = Character.DescendantAdded:Connect(DisablePartCollision)
+        -- Reassert before every physics step in case another client script toggles collisions.
+        Session.PreSimulationConnection = RunService.PreSimulation:Connect(function()
+            if Session.Released then return end
+            if not Character.Parent or LocalPlayer.Character ~= Character then
+                RestoreTravelNoclip(Session)
+                return
+            end
+            for Part in pairs(Session.CollisionStates) do
+                if Part and Part.Parent and Part.CanCollide then
+                    Part.CanCollide = false
+                end
+            end
+        end)
+        ActiveNoclip = Session
+        return Session
     end
 
     local function ReleaseTravel(Travel, StopVelocity)
         if not Travel or Travel.Released then return end
         Travel.Released = true
-        RestoreTravelNoclip(Travel)
         if Travel.PreSimulationConnection then
             Travel.PreSimulationConnection:Disconnect()
             Travel.PreSimulationConnection = nil
@@ -256,6 +277,7 @@ return function(Context)
     local function CancelTravel()
         MovementToken = MovementToken + 1
         if ActiveTravel then ReleaseTravel(ActiveTravel, true) end
+        RestoreTravelNoclip(ActiveNoclip)
     end
 
     local function Stop()
@@ -405,7 +427,6 @@ return function(Context)
             CorrectionDetected = false,
             StartedAt = os.clock(),
         }
-        EnableTravelNoclip(Travel, Root.Parent)
         ActiveTravel = Travel
 
         Travel.PreSimulationConnection = RunService.PreSimulation:Connect(function(DeltaTime)
@@ -764,61 +785,57 @@ return function(Context)
         if typeof(Target) == "Vector3" then
             Target = CFrame.new(Target)
         end
-
-        if typeof(Target) ~= "CFrame" then
-            return false, "Invalid destination"
-        end
-
-        if State.Generation ~= Generation then
-            return false, "Stale generation"
-        end
-
+        if typeof(Target) ~= "CFrame" then return false, "Invalid destination" end
+        if State.Generation ~= Generation then return false, "Stale generation" end
         local Root = GetRoot()
-        if not Root then
-            return false, "Character unavailable"
-        end
+        if not Root then return false, "Character unavailable" end
 
         CancelTravel()
         local Token = MovementToken
-
-        -- Disable hover while either the portal approach or destination travel controls the root.
         HoverTarget = nil
         ReleaseHover()
 
-        -- Try a source-aware entrance first; failed or rejected routes fall back to direct travel.
-        local RoutedRoot, _, WasCancelled =
-            TryEntranceShortcut(Root, Target.Position, Token, Speed)
+        local NoclipSession = EnableTravelNoclip(Root.Parent)
+        local Success, Result, Detail = xpcall(function()
+            -- Keep one session across route approach, gate activation, and final travel.
+            local RoutedRoot, _, WasCancelled =
+                TryEntranceShortcut(Root, Target.Position, Token, Speed)
+            if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
+                return false, "Cancelled"
+            end
+            Root = RoutedRoot or GetRoot() or Root
+            if not Root or not Root.Parent then return false, "Character unavailable" end
 
-        if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
-            return false, "Cancelled"
-        end
+            local Distance = (Root.Position - Target.Position).Magnitude
+            if Distance <= 0.05 then
+                if HoldAfter == true then HoldPosition(Target) end
+                return true
+            end
 
-        Root = RoutedRoot or GetRoot() or Root
-        if not Root or not Root.Parent then
-            return false, "Character unavailable"
-        end
-
-        local Distance = (Root.Position - Target.Position).Magnitude
-        if Distance <= 0.05 then
-            if HoldAfter == true then
+            local TravelTarget = PreserveOrientation and Target or Target.Position
+            local Completed, FinalRoot = PhysicsMoveTo(Root, TravelTarget, Speed, Token)
+            Root = FinalRoot or GetRoot() or Root
+            if Token ~= MovementToken or State.Generation ~= Generation then
+                return false, "Cancelled"
+            end
+            if Completed and HoldAfter == true and Root and Root.Parent then
                 HoldPosition(Target)
             end
-            return true
+            return Completed
+        end, function(Error)
+            if debug and type(debug.traceback) == "function" then
+                return debug.traceback(tostring(Error), 2)
+            end
+            return tostring(Error)
+        end)
+
+        if not Success and ActiveTravel then ReleaseTravel(ActiveTravel, true) end
+        RestoreTravelNoclip(NoclipSession)
+        if not Success then
+            warn("[BF Control] MoveTo failed:\\n" .. tostring(Result))
+            return false, "Movement error"
         end
-
-        local TravelTarget = PreserveOrientation and Target or Target.Position
-        local Completed, FinalRoot = PhysicsMoveTo(Root, TravelTarget, Speed, Token)
-        Root = FinalRoot or GetRoot() or Root
-
-        if Token ~= MovementToken or State.Generation ~= Generation then
-            return false, "Cancelled"
-        end
-
-        if Completed and HoldAfter == true and Root and Root.Parent then
-            HoldPosition(Target)
-        end
-
-        return Completed
+        return Result, Detail
     end
 
     local HoverConnection = RunService.PreSimulation:Connect(function()
