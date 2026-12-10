@@ -16,8 +16,6 @@ return function(Context)
     local Page = UI.FastAttackPage
 
     local MAX_TARGETS_PER_HIT = 10
-    local FREEZE_FORCE_NAME = "BF_FastAttackFreeze"
-
     local function HasAutoFarmTarget()
         return type(State.AutoFarmTargetName) == "string"
             and State.AutoFarmTargetName ~= ""
@@ -27,116 +25,10 @@ return function(Context)
         return Config.Enabled == true or HasAutoFarmTarget()
     end
 
-    State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
-    State.AutoFarmLockEnabled = false
-
     State.ManualFastAttackEnabled = false
-    Config.FreezeTargets = Config.FreezeTargets == true
     Config.Enabled = false
-
-    local function RestoreFrozenTarget(Model)
-        local Saved = State.FrozenNPCs[Model]
-        if not Saved then
-            return
-        end
-
-        local Humanoid = Saved.Humanoid
-        if Humanoid and Humanoid.Parent then
-            pcall(function()
-                Humanoid.WalkSpeed = Saved.WalkSpeed
-                Humanoid.JumpPower = Saved.JumpPower
-                Humanoid.JumpHeight = Saved.JumpHeight
-                Humanoid.AutoRotate = Saved.AutoRotate
-            end)
-        end
-
-        local RootPart = Saved.RootPart
-        if RootPart and RootPart.Parent then
-            local Force = RootPart:FindFirstChild(FREEZE_FORCE_NAME)
-            if Force then
-                pcall(function()
-                    Force:Destroy()
-                end)
-            end
-        end
-
-        State.FrozenNPCs[Model] = nil
-    end
-
-    local function RestoreAllFrozen()
-        for Model in pairs(State.FrozenNPCs) do
-            RestoreFrozenTarget(Model)
-        end
-    end
-
-    local function FreezeTarget(Target)
-        local Model = Target.Model
-        local Humanoid = Target.Humanoid
-        local RootPart = Target.RootPart
-
-        if not (Model and Humanoid and RootPart) then
-            return
-        end
-
-        local Saved = State.FrozenNPCs[Model]
-        if not Saved then
-            Saved = {
-                Humanoid = Humanoid,
-                RootPart = RootPart,
-                WalkSpeed = Humanoid.WalkSpeed,
-                JumpPower = Humanoid.JumpPower,
-                JumpHeight = Humanoid.JumpHeight,
-                AutoRotate = Humanoid.AutoRotate,
-            }
-            State.FrozenNPCs[Model] = Saved
-        end
-
-        pcall(function()
-            if Humanoid.WalkSpeed > 0 then
-                Saved.WalkSpeed = Humanoid.WalkSpeed
-            end
-            if Humanoid.JumpPower > 0 then
-                Saved.JumpPower = Humanoid.JumpPower
-            end
-            if Humanoid.JumpHeight > 0 then
-                Saved.JumpHeight = Humanoid.JumpHeight
-            end
-
-            Humanoid.WalkSpeed = 0
-            Humanoid.JumpPower = 0
-            Humanoid.JumpHeight = 0
-            Humanoid.AutoRotate = false
-
-            -- LOCK is a soft Humanoid setting only. Do not zero assembly
-            -- velocity or attach a BodyVelocity: a client-side force can hold
-            -- a stale local pose while the server owns/simulates the NPC.
-            local LegacyForce = RootPart:FindFirstChild(FREEZE_FORCE_NAME)
-            if LegacyForce then
-                LegacyForce:Destroy()
-            end
-        end)
-    end
-
-    local function ApplyFreeze(Targets)
-        local ActiveTargets = {}
-
-        for _, Target in ipairs(Targets) do
-            if Target.Model and Target.Humanoid and Target.RootPart then
-                ActiveTargets[Target.Model] = true
-                FreezeTarget(Target)
-            end
-        end
-
-        for Model in pairs(State.FrozenNPCs) do
-            if not ActiveTargets[Model] then
-                RestoreFrozenTarget(Model)
-            end
-        end
-    end
-
-    RestoreAllFrozen()
 
     local ToggleCard = Create("Frame", {
         Position = UDim2.fromOffset(12, 12),
@@ -148,7 +40,7 @@ return function(Context)
 
     Create("TextLabel", {
         Position = UDim2.fromOffset(12, 18),
-        Size = UDim2.new(1, -154, 0, 22),
+        Size = UDim2.new(1, -100, 0, 22),
         BackgroundTransparency = 1,
         Text = "Fast Attack",
         TextColor3 = Colors.Text,
@@ -170,19 +62,6 @@ return function(Context)
     }, ToggleCard)
     AddCorner(ToggleButton, 5)
 
-    local FreezeButton = Create("TextButton", {
-        Position = UDim2.new(1, -140, 0.5, -14),
-        Size = UDim2.fromOffset(60, 28),
-        BackgroundColor3 = Colors.PanelHover,
-        BorderSizePixel = 0,
-        Text = "LOCK OFF",
-        TextColor3 = Colors.Muted,
-        TextSize = 8,
-        Font = Enum.Font.GothamSemibold,
-        AutoButtonColor = true,
-    }, ToggleCard)
-    AddCorner(FreezeButton, 5)
-
     local function RefreshToggle()
         if State.ManualFastAttackEnabled then
             ToggleButton.Text = "ON"
@@ -199,33 +78,9 @@ return function(Context)
         end
     end
 
-    local function RefreshFreezeToggle()
-        local IsManualLock = Config.FreezeTargets == true
-        local IsFarmLock = State.AutoFarmLockEnabled == true
-
-        if IsManualLock and IsAttackActive() then
-            FreezeButton.Text = "LOCK PAUSED"
-            FreezeButton.TextColor3 = Colors.Muted
-            FreezeButton.BackgroundColor3 = Colors.PanelHover
-        elseif IsManualLock then
-            FreezeButton.Text = "LOCK ON"
-            FreezeButton.TextColor3 = Colors.Text
-            FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
-        elseif IsFarmLock then
-            FreezeButton.Text = "AUTO LOCK"
-            FreezeButton.TextColor3 = Colors.Text
-            FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
-        else
-            FreezeButton.Text = "LOCK OFF"
-            FreezeButton.TextColor3 = Colors.Muted
-            FreezeButton.BackgroundColor3 = Colors.PanelHover
-        end
-    end
-
     State.SetAutoFarmTargetName = function(MobName)
         State.AutoFarmTargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
         RefreshToggle()
-        RefreshFreezeToggle()
     end
 
     local function ApplyFastAttackState()
@@ -234,7 +89,6 @@ return function(Context)
         Config.Enabled = State.ManualFastAttackEnabled == true
 
         RefreshToggle()
-        RefreshFreezeToggle()
     end
 
     State.SetFastAttackEnabled = function(Enabled)
@@ -247,27 +101,11 @@ return function(Context)
         if type(MobName) == "string" and MobName ~= "" then
             State.SetAutoFarmTargetName(MobName)
         end
-        -- Auto Farm must never force local NPC freezing while validating hits.
-        State.AutoFarmLockEnabled = false
         ApplyFastAttackState()
     end
 
     ToggleButton.MouseButton1Click:Connect(function()
         State.SetFastAttackEnabled(not State.ManualFastAttackEnabled)
-    end)
-
-    FreezeButton.MouseButton1Click:Connect(function()
-        Config.FreezeTargets = not Config.FreezeTargets
-
-        if not Config.FreezeTargets and not State.AutoFarmLockEnabled then
-            RestoreAllFrozen()
-        end
-
-        if type(SaveSettings) == "function" then
-            SaveSettings()
-        end
-
-        RefreshFreezeToggle()
     end)
 
     local function MakeSlider(Y, Title, ConfigKey, Minimum, Maximum, Step, Formatter)
@@ -389,7 +227,6 @@ return function(Context)
     end)
 
     RefreshToggle()
-    RefreshFreezeToggle()
 
     local function GetTargets()
         local Character = LocalPlayer.Character
@@ -402,9 +239,7 @@ return function(Context)
         -- even during travel / quest waits when the attack toggle is temporarily off.
         local NameFilter = State.AutoFarmTargetName
 
-        -- Bring state never filters hit submission. Ghost/local-predicted, moving,
-        -- pending, and server-rejected NPCs are all attempted normally; the server
-        -- decides which registered hits it accepts.
+        -- Bring movement/reconciliation state never filters hit submission.
         local Targets = EnemyUtils.GetTargets(
             Root.Position,
             Config.AttackRange,
@@ -419,64 +254,13 @@ return function(Context)
         return Targets
     end
 
-    local function IsFreezeEnabled()
-        return Config.FreezeTargets == true
-    end
-
-    local function GetLockTargets(Targets)
-        local LockTargets = {}
-        local PendingTargets = State.BringPendingTargets
-        local RejectedTargets = State.BringRejectedTargets
-        local Now = os.clock()
-
-        for _, Target in ipairs(Targets) do
-            local Model = Target.Model
-            local PendingUntil = PendingTargets and PendingTargets[Model]
-            local IsPending = type(PendingUntil) == "number" and PendingUntil > Now
-            local RejectedUntil = RejectedTargets and RejectedTargets[Model]
-            local IsRecentlyRejected = type(RejectedUntil) == "number" and RejectedUntil > Now
-
-            if PendingUntil ~= nil and not IsPending and PendingTargets then
-                PendingTargets[Model] = nil
-            end
-
-            if RejectedUntil ~= nil and not IsRecentlyRejected and RejectedTargets then
-                RejectedTargets[Model] = nil
-            end
-
-            if IsPending or IsRecentlyRejected then
-                -- Do not lock a target while Bring is reconciling it or just after
-                -- the server has corrected its position. It remains hittable.
-                RestoreFrozenTarget(Model)
-            else
-                LockTargets[#LockTargets + 1] = Target
-            end
-        end
-
-        return LockTargets
-    end
-
     local function RunAttackCycle()
-        local AttackActive = IsAttackActive()
-
-        -- Never scan from a client-frozen pose while automatic or manual hits run.
-        if AttackActive then
-            RestoreAllFrozen()
-        end
-
-        local Targets = GetTargets()
-
-        if IsFreezeEnabled() and not AttackActive then
-            ApplyFreeze(GetLockTargets(Targets))
-        else
-            RestoreAllFrozen()
-        end
-
-        if not AttackActive then
+        if not IsAttackActive() then
             State.TargetCount = 0
             return
         end
 
+        local Targets = GetTargets()
         local HitTargets = {}
         for _, Target in ipairs(Targets) do
             if Target.Model.Parent
@@ -499,11 +283,9 @@ return function(Context)
     task.spawn(function()
         while State.Generation == Generation do
             local AttackEnabled = IsAttackActive()
-            local FreezeEnabled = IsFreezeEnabled()
 
-            if not AttackEnabled and not FreezeEnabled then
+            if not AttackEnabled then
                 State.TargetCount = 0
-                RestoreAllFrozen()
                 task.wait(0.05)
                 continue
             end
@@ -515,9 +297,8 @@ return function(Context)
                 break
             end
 
-            if not IsAttackActive() and not IsFreezeEnabled() then
+            if not IsAttackActive() then
                 State.TargetCount = 0
-                RestoreAllFrozen()
                 continue
             end
 
@@ -529,6 +310,5 @@ return function(Context)
             end
         end
 
-        RestoreAllFrozen()
     end)
 end
