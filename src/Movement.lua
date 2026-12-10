@@ -1,7 +1,6 @@
 -- Blox Fruits | Character Movement and Stable Hover
 
 return function(Context)
-    local TweenService = Context.TweenService
     local LocalPlayer = Context.LocalPlayer
     local State = Context.State
     local Generation = Context.Generation
@@ -137,49 +136,77 @@ return function(Context)
         },
     }
 
-    local ActiveTween = nil
+    local RunService = Context.RunService or game:GetService("RunService")
+    local Workspace = Context.Workspace or workspace
+
+    local ActiveTravel = nil
     local MovementToken = 0
     local HoverRoot = nil
     local HoverAttachment = nil
     local HoverAlignPosition = nil
     local HoverTarget = nil
 
+    local TRAVEL_ACCELERATION = 1400
+    local TRAVEL_BRAKING = 1500
+    local TRAVEL_ARRIVAL_RADIUS = 1.5
+    local TRAVEL_STOP_SPEED = 8
+    local HOVER_ACCELERATION = 900
+
     local function GetRoot()
         local Character = LocalPlayer.Character
         return Character and Character:FindFirstChild("HumanoidRootPart") or nil
     end
 
-    local function ReleaseHover()
-        if HoverAlignPosition then
-            pcall(function()
-                HoverAlignPosition:Destroy()
-            end)
+    local function GetMassScaledForce(Root, Acceleration)
+        local Mass = Root.AssemblyMass
+        if type(Mass) ~= "number" or Mass ~= Mass or Mass == math.huge or Mass <= 0 then
+            Mass = 70
         end
-        if HoverAttachment then
-            pcall(function()
-                HoverAttachment:Destroy()
-            end)
-        end
-
-        HoverRoot = nil
-        HoverAttachment = nil
-        HoverAlignPosition = nil
+        Mass = math.clamp(Mass, 1, 1000)
+        return math.max(50000, Mass * (Workspace.Gravity + Acceleration) * 1.5)
     end
 
-    local function CancelTween()
-        MovementToken = MovementToken + 1
+    local function ReleaseHover()
+        if HoverAlignPosition then pcall(function() HoverAlignPosition:Destroy() end) end
+        if HoverAttachment then pcall(function() HoverAttachment:Destroy() end) end
+        HoverRoot, HoverAttachment, HoverAlignPosition = nil, nil, nil
+    end
 
-        if ActiveTween then
-            pcall(function()
-                ActiveTween:Cancel()
-            end)
+    local function ReleaseTravel(Travel, StopVelocity)
+        if not Travel or Travel.Released then return end
+        Travel.Released = true
+        if Travel.PreSimulationConnection then
+            Travel.PreSimulationConnection:Disconnect()
+            Travel.PreSimulationConnection = nil
         end
+        if Travel.PostSimulationConnection then
+            Travel.PostSimulationConnection:Disconnect()
+            Travel.PostSimulationConnection = nil
+        end
+        if Travel.LinearVelocity then
+            pcall(function()
+                Travel.LinearVelocity.VectorVelocity = Vector3.zero
+                Travel.LinearVelocity:Destroy()
+            end)
+            Travel.LinearVelocity = nil
+        end
+        if Travel.Attachment then
+            pcall(function() Travel.Attachment:Destroy() end)
+            Travel.Attachment = nil
+        end
+        if StopVelocity and Travel.Root and Travel.Root.Parent then
+            pcall(function() Travel.Root.AssemblyLinearVelocity = Vector3.zero end)
+        end
+        if ActiveTravel == Travel then ActiveTravel = nil end
+    end
 
-        ActiveTween = nil
+    local function CancelTravel()
+        MovementToken = MovementToken + 1
+        if ActiveTravel then ReleaseTravel(ActiveTravel, true) end
     end
 
     local function Stop()
-        CancelTween()
+        CancelTravel()
         HoverTarget = nil
         ReleaseHover()
     end
@@ -191,7 +218,6 @@ return function(Context)
             or not HoverAttachment
             or not HoverAttachment.Parent then
             ReleaseHover()
-
             HoverAttachment = Instance.new("Attachment")
             HoverAttachment.Name = "BFAutoFarmHoverAttachment"
             HoverAttachment.Parent = Root
@@ -201,13 +227,12 @@ return function(Context)
             HoverAlignPosition.Mode = Enum.PositionAlignmentMode.OneAttachment
             HoverAlignPosition.Attachment0 = HoverAttachment
             HoverAlignPosition.ApplyAtCenterOfMass = true
-            HoverAlignPosition.MaxForce = 1000000000
-            HoverAlignPosition.MaxVelocity = 200
-            HoverAlignPosition.Responsiveness = 200
-            HoverAlignPosition.RigidityEnabled = true
+            HoverAlignPosition.RigidityEnabled = false
+            HoverAlignPosition.MaxForce = GetMassScaledForce(Root, HOVER_ACCELERATION)
+            HoverAlignPosition.MaxVelocity = 140
+            HoverAlignPosition.Responsiveness = 75
             HoverAlignPosition.Position = Position
             HoverAlignPosition.Parent = Root
-
             HoverRoot = Root
         else
             HoverAlignPosition.Position = Position
@@ -221,35 +246,21 @@ return function(Context)
         elseif typeof(Target) == "Vector3" then
             Position = Target
         end
-
         local Root = GetRoot()
-        if not Position or not Root or State.Generation ~= Generation then
-            return false
-        end
-
+        if not Position or not Root or State.Generation ~= Generation then return false end
         HoverTarget = Position
         EnsureHover(Root, Position)
-
-        -- Correct vertical drift immediately; Heartbeat repeats this while hover is active.
-        local Velocity = Root.AssemblyLinearVelocity
-        if math.abs(Velocity.Y) > 1 then
-            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
-        end
-
         return true
     end
 
     local function HoldAltitude(Height)
         local Root = GetRoot()
-        if not Root or type(Height) ~= "number" then
-            return false
-        end
-
+        if not Root or type(Height) ~= "number" then return false end
         return HoldPosition(Vector3.new(Root.Position.X, Height, Root.Position.Z))
     end
 
     local function IsMoving()
-        return ActiveTween ~= nil
+        return ActiveTravel ~= nil
     end
 
     local function IsAtRouteArrival(Route, OriginPosition)
@@ -274,81 +285,147 @@ return function(Context)
     end
 
     -- Shared cancellable Tween primitive used for both portal approach and final travel.
-    -- ArrivalCheck lets a physical portal interrupt the approach tween if teleport occurs
+    -- ArrivalCheck lets a physical portal interrupt the approach travel if teleport occurs
     -- before the tween reaches its exact endpoint.
-    local function TweenTo(Root, Target, Speed, Token, ArrivalCheck)
-        if typeof(Target) == "Vector3" then
-            Target = CFrame.new(Target)
+    -- Physics travel: acceleration-limited velocity with distance-based braking.
+    -- This never writes HRP.CFrame or changes the character's facing direction.
+    local function PhysicsMoveTo(Root, Target, Speed, Token, ArrivalCheck)
+        local TargetPosition
+        if typeof(Target) == "CFrame" then
+            TargetPosition = Target.Position
+        elseif typeof(Target) == "Vector3" then
+            TargetPosition = Target
         end
-
-        if typeof(Target) ~= "CFrame" or not Root or not Root.Parent then
+        if typeof(TargetPosition) ~= "Vector3" or not Root or not Root.Parent then
             return false, GetRoot() or Root, false
         end
 
-        local Distance = (Root.Position - Target.Position).Magnitude
-        if Distance <= 0.05 then
-            -- Preserve a measured portal-facing direction when already at the source.
-            Root.CFrame = Target
-            return true, Root, false
-        end
-
+        local InitialDistance = (Root.Position - TargetPosition).Magnitude
+        if InitialDistance <= 0.05 then return true, Root, false end
         local MoveSpeed = math.clamp(tonumber(Speed) or 180, 40, 350)
-        local Duration = math.clamp(Distance / MoveSpeed, 0.08, 45)
-        local Tween = TweenService:Create(
-            Root,
-            TweenInfo.new(Duration, Enum.EasingStyle.Linear),
-            { CFrame = Target }
-        )
+        local Timeout = math.clamp(InitialDistance / MoveSpeed * 2.5 + 8, 10, 90)
 
-        ActiveTween = Tween
-        local PlaybackState
-        local EarlyArrival = false
-        local CompletedConnection = Tween.Completed:Connect(function(Result)
-            PlaybackState = Result
+        local Attachment = Instance.new("Attachment")
+        Attachment.Name = "BFAutoFarmTravelAttachment"
+        Attachment.Parent = Root
+
+        local LinearVelocity = Instance.new("LinearVelocity")
+        LinearVelocity.Name = "BFAutoFarmTravelVelocity"
+        LinearVelocity.Attachment0 = Attachment
+        LinearVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+        LinearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+        LinearVelocity.ForceLimitsEnabled = true
+        LinearVelocity.ForceLimitMode = Enum.ForceLimitMode.Magnitude
+        LinearVelocity.MaxForce = GetMassScaledForce(Root, TRAVEL_ACCELERATION)
+        LinearVelocity.VectorVelocity = Root.AssemblyLinearVelocity
+        LinearVelocity.Parent = Root
+
+        local Travel = {
+            Root = Root,
+            Attachment = Attachment,
+            LinearVelocity = LinearVelocity,
+            CommandVelocity = Root.AssemblyLinearVelocity,
+            Direction = Vector3.zero,
+            LastPosition = Root.Position,
+            CorrectionSamples = 0,
+            CorrectionDetected = false,
+            StartedAt = os.clock(),
+        }
+        ActiveTravel = Travel
+
+        Travel.PreSimulationConnection = RunService.PreSimulation:Connect(function(DeltaTime)
+            if Token ~= MovementToken
+                or State.Generation ~= Generation
+                or ActiveTravel ~= Travel
+                or Travel.Released
+                or not Root.Parent then
+                return
+            end
+
+            local Offset = TargetPosition - Root.Position
+            local Distance = Offset.Magnitude
+            local DesiredVelocity = Vector3.zero
+            local Direction = Vector3.zero
+
+            if Distance > TRAVEL_ARRIVAL_RADIUS then
+                Direction = Offset.Unit
+                local BrakingDistance = math.max(0, Distance - TRAVEL_ARRIVAL_RADIUS)
+                local DesiredSpeed = math.min(MoveSpeed, math.sqrt(2 * TRAVEL_BRAKING * BrakingDistance))
+                DesiredVelocity = Direction * DesiredSpeed
+            end
+
+            local DeltaVelocity = DesiredVelocity - Travel.CommandVelocity
+            local MaxDelta = TRAVEL_ACCELERATION * math.max(DeltaTime, 1 / 240)
+            if DeltaVelocity.Magnitude > MaxDelta then
+                Travel.CommandVelocity = Travel.CommandVelocity + DeltaVelocity.Unit * MaxDelta
+            else
+                Travel.CommandVelocity = DesiredVelocity
+            end
+            Travel.Direction = Direction
+            LinearVelocity.VectorVelocity = Travel.CommandVelocity
         end)
 
-        local StartedAt = os.clock()
-        Tween:Play()
+        -- Inspect actual displacement after physics; do not keep fighting a clear correction.
+        Travel.PostSimulationConnection = RunService.PostSimulation:Connect(function(DeltaTime)
+            if ActiveTravel ~= Travel or Travel.Released or not Root.Parent then return end
+            local CurrentPosition = Root.Position
+            local Displacement = CurrentPosition - Travel.LastPosition
+            local Direction = Travel.Direction
+            local CommandedForwardSpeed = Travel.CommandVelocity:Dot(Direction)
 
+            if Direction.Magnitude > 0.5 and CommandedForwardSpeed > 20 then
+                local BackwardThreshold = math.max(1.5, DeltaTime * 15)
+                if Displacement:Dot(Direction) < -BackwardThreshold then
+                    Travel.CorrectionSamples = Travel.CorrectionSamples + 1
+                else
+                    Travel.CorrectionSamples = math.max(0, Travel.CorrectionSamples - 1)
+                end
+                if Travel.CorrectionSamples >= 2 then Travel.CorrectionDetected = true end
+            else
+                Travel.CorrectionSamples = 0
+            end
+            Travel.LastPosition = CurrentPosition
+        end)
+
+        local Completed, EarlyArrival, InvalidCharacter = false, false, false
         while Token == MovementToken
             and State.Generation == Generation
-            and Root.Parent
-            and PlaybackState == nil do
-
-            task.wait(0.05)
+            and ActiveTravel == Travel
+            and not Travel.Released do
+            task.wait()
 
             local CurrentRoot = GetRoot() or Root
+            if not Root.Parent or CurrentRoot ~= Root then
+                InvalidCharacter = true
+                break
+            end
             if ArrivalCheck and ArrivalCheck(CurrentRoot) then
                 EarlyArrival = true
-                pcall(function()
-                    Tween:Cancel()
-                end)
+                break
+            end
+            if Travel.CorrectionDetected then
+                warn("[BF Control] Travel stopped: backwards position correction detected.")
                 break
             end
 
-            if os.clock() - StartedAt > Duration + 3 then
-                pcall(function()
-                    Tween:Cancel()
-                end)
+            local RemainingDistance = (TargetPosition - Root.Position).Magnitude
+            local ActualSpeed = Root.AssemblyLinearVelocity.Magnitude
+            if RemainingDistance <= TRAVEL_ARRIVAL_RADIUS + 0.5 and ActualSpeed <= TRAVEL_STOP_SPEED then
+                Completed = true
+                break
+            end
+            if os.clock() - Travel.StartedAt > Timeout then
+                warn(string.format("[BF Control] Travel timed out (remaining %.1f studs).", RemainingDistance))
                 break
             end
         end
 
-        CompletedConnection:Disconnect()
-
-        if ActiveTween == Tween then
-            ActiveTween = nil
-        end
-
-        if Token ~= MovementToken or State.Generation ~= Generation then
-            return false, GetRoot() or Root, false
-        end
-
-        if EarlyArrival then
-            return true, GetRoot() or Root, true
-        end
-
-        return PlaybackState == Enum.PlaybackState.Completed, GetRoot() or Root, false
+        local FinalRoot = GetRoot() or Root
+        local WasCancelled = Token ~= MovementToken or State.Generation ~= Generation
+        ReleaseTravel(Travel, not EarlyArrival)
+        if WasCancelled or InvalidCharacter then return false, GetRoot() or FinalRoot, false end
+        if EarlyArrival then return true, GetRoot() or FinalRoot, true end
+        return Completed, GetRoot() or FinalRoot, false
     end
 
     local function SelectEntranceRoute(SourcePosition, TargetPosition)
@@ -426,7 +503,7 @@ return function(Context)
                 end
 
                 local ReachedSource, NewRoot, ArrivedDuringApproach =
-                    TweenTo(Root, Route.SourceCFrame or CFrame.new(Route.Source), Speed, Token, ArrivalCheck)
+                    PhysicsMoveTo(Root, Route.SourceCFrame or CFrame.new(Route.Source), Speed, Token, ArrivalCheck)
 
                 Root = NewRoot or GetRoot() or Root
 
@@ -445,7 +522,7 @@ return function(Context)
                 return Root, false, false
             end
 
-            -- The portal can fire just after the approach tween completes.
+            -- The portal can fire just after the approach travel completes.
             -- Check for that race before requiring the root to remain at Source.
             if Route.Mode == "Touch" or Route.Mode == "MeleePortal" then
                 local AlreadyArrived = IsAtRouteArrival(Route, RouteOrigin)
@@ -457,7 +534,7 @@ return function(Context)
             local RemainingToSource = (Root.Position - Route.Source).Magnitude
             if RemainingToSource > (Route.SourceTolerance or 20) then
                 warn(string.format(
-                    "[BF Control] %s source approach rejected (%.1f studs); using direct Tween",
+                    "[BF Control] %s source approach rejected (%.1f studs); using direct travel",
                     Route.Name,
                     RemainingToSource
                 ))
@@ -536,7 +613,7 @@ return function(Context)
             end
 
             warn(string.format(
-                "[BF Control] Sky 1 -> Sky 2 cloud gate did not teleport within %.1fs; using direct Tween",
+                "[BF Control] Sky 1 -> Sky 2 cloud gate did not teleport within %.1fs; using direct travel",
                 Route.ActivationTimeout or 25
             ))
             return GetRoot() or Root, false, false
@@ -559,7 +636,7 @@ return function(Context)
 
             if not WasCancelled then
                 warn(string.format(
-                    "[BF Control] %s did not activate within %.1fs; using direct Tween",
+                    "[BF Control] %s did not activate within %.1fs; using direct travel",
                     Route.Name,
                     Route.ActivationTimeout or 8
                 ))
@@ -597,7 +674,7 @@ return function(Context)
 
         if not Arrived and not WasCancelled then
             warn(string.format(
-                "[BF Control] requestEntrance %s failed landing validation (direct %.1f, route %.1f); using direct Tween",
+                "[BF Control] requestEntrance %s failed landing validation (direct %.1f, route %.1f); using direct travel",
                 Route.Name,
                 DirectDistance,
                 RouteCost
@@ -625,14 +702,14 @@ return function(Context)
             return false, "Character unavailable"
         end
 
-        CancelTween()
+        CancelTravel()
         local Token = MovementToken
 
-        -- Disable hover while either the portal approach or destination tween controls the root.
+        -- Disable hover while either the portal approach or destination travel controls the root.
         HoverTarget = nil
         ReleaseHover()
 
-        -- Try a source-aware entrance first; failed or rejected routes fall back to direct Tween.
+        -- Try a source-aware entrance first; failed or rejected routes fall back to direct travel.
         local RoutedRoot, _, WasCancelled =
             TryEntranceShortcut(Root, Target.Position, Token, Speed)
 
@@ -653,7 +730,7 @@ return function(Context)
             return true
         end
 
-        local Completed, FinalRoot = TweenTo(Root, Target, Speed, Token)
+        local Completed, FinalRoot = PhysicsMoveTo(Root, Target, Speed, Token)
         Root = FinalRoot or GetRoot() or Root
 
         if Token ~= MovementToken or State.Generation ~= Generation then
@@ -667,29 +744,12 @@ return function(Context)
         return Completed
     end
 
-    local RunService = Context.RunService or game:GetService("RunService")
-    local HoverConnection = RunService.Heartbeat:Connect(function()
-        if State.Generation ~= Generation or not HoverTarget then
-            return
-        end
-
+    local HoverConnection = RunService.PreSimulation:Connect(function()
+        if State.Generation ~= Generation or not HoverTarget then return end
         local Root = GetRoot()
-        if not Root then
-            return
-        end
-
-        -- Recreate the constraint if the character root changed or the instance was removed.
+        if not Root then return end
         EnsureHover(Root, HoverTarget)
-
-        -- Keep the target enforced continuously instead of relying on the 0.2s farm loop.
-        if HoverAlignPosition then
-            HoverAlignPosition.Position = HoverTarget
-        end
-
-        local Velocity = Root.AssemblyLinearVelocity
-        if math.abs(Velocity.Y) > 1 then
-            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
-        end
+        if HoverAlignPosition then HoverAlignPosition.Position = HoverTarget end
     end)
 
     local CharacterConnection = LocalPlayer.CharacterAdded:Connect(Stop)
