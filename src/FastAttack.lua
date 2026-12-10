@@ -99,23 +99,13 @@ return function(Context)
             Humanoid.JumpHeight = 0
             Humanoid.AutoRotate = false
 
-            RootPart.AssemblyLinearVelocity = Vector3.zero
-            RootPart.AssemblyAngularVelocity = Vector3.zero
-
-            local Force = RootPart:FindFirstChild(FREEZE_FORCE_NAME)
-            if not (Force and Force:IsA("BodyVelocity")) then
-                if Force then
-                    Force:Destroy()
-                end
-
-                Force = Instance.new("BodyVelocity")
-                Force.Name = FREEZE_FORCE_NAME
-                Force.Parent = RootPart
+            -- LOCK is a soft Humanoid setting only. Do not zero assembly
+            -- velocity or attach a BodyVelocity: a client-side force can hold
+            -- a stale local pose while the server owns/simulates the NPC.
+            local LegacyForce = RootPart:FindFirstChild(FREEZE_FORCE_NAME)
+            if LegacyForce then
+                LegacyForce:Destroy()
             end
-
-            Force.MaxForce = Vector3.new(100000, 100000, 100000)
-            Force.P = 1000
-            Force.Velocity = Vector3.zero
         end)
     end
 
@@ -203,7 +193,11 @@ return function(Context)
         local IsManualLock = Config.FreezeTargets == true
         local IsFarmLock = State.AutoFarmLockEnabled == true
 
-        if IsManualLock then
+        if IsManualLock and Config.Enabled then
+            FreezeButton.Text = "PAUSED"
+            FreezeButton.TextColor3 = Colors.Muted
+            FreezeButton.BackgroundColor3 = Colors.PanelHover
+        elseif IsManualLock then
             FreezeButton.Text = "LOCK ON"
             FreezeButton.TextColor3 = Colors.Text
             FreezeButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
@@ -234,7 +228,8 @@ return function(Context)
     State.SetAutoFarmAttack = function(Enabled, MobName)
         State.AutoFarmAttackEnabled = Enabled == true
         State.AutoFarmTargetName = State.AutoFarmAttackEnabled and MobName or nil
-        State.AutoFarmLockEnabled = State.AutoFarmAttackEnabled
+        -- Auto Farm must never force local NPC freezing while validating hits.
+        State.AutoFarmLockEnabled = false
         ApplyFastAttackState()
     end
 
@@ -415,20 +410,20 @@ return function(Context)
     end
 
     local function IsFreezeEnabled()
-        return Config.FreezeTargets == true or State.AutoFarmLockEnabled == true
+        -- Freeze only as a standalone manual action. During Fast Attack/Auto Farm,
+        -- keep NPC physics free so local LOCK cannot mask a server position correction.
+        return Config.FreezeTargets == true and not Config.Enabled
     end
 
     local function RunAttackCycle()
         local Targets = GetTargets()
 
-        -- Farm LOCK is a temporary override; it never changes the saved user preference.
-        if IsFreezeEnabled() then
-            ApplyFreeze(Targets)
-        else
-            RestoreAllFrozen()
-        end
-
         if not Config.Enabled then
+            if IsFreezeEnabled() then
+                ApplyFreeze(Targets)
+            else
+                RestoreAllFrozen()
+            end
             State.TargetCount = 0
             return
         end
@@ -450,6 +445,9 @@ return function(Context)
 
         RegisterAttack:FireServer(0.1)
         RegisterHit:FireServer(HitTargets[1][2], HitTargets)
+
+        -- Never apply manual LOCK to targets while this attack controller is active.
+        RestoreAllFrozen()
     end
 
     task.spawn(function()

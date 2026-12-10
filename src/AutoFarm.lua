@@ -249,7 +249,7 @@ return function(Context)
         else
             State.AutoFarmAttackEnabled = Enabled == true
             State.AutoFarmTargetName = Enabled and MobName or nil
-            State.AutoFarmLockEnabled = Enabled == true
+            State.AutoFarmLockEnabled = false
         end
     end
 

@@ -255,3 +255,14 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Fix: FastAttack now collects the full sorted in-range list, excludes only models whose Bring move is still pending reconciliation, then trims the remaining list to 10. Bring retry cooldown remains solely inside Bring candidate scheduling; it no longer affects LOCK or hit submission. Rejected NPCs may be attacked normally at their current observed position.
 - Build ID: `20261210-fastattack-refill-21`; README launch URL synchronized.
 - Static verification and lexical block-balance: pending. Luau compiler/live test: NOT RUN.
+
+
+## Anchor pending-gate and Auto Farm LOCK desynchronization — 2026-12-10
+
+- User described that brought NPCs appeared valid, but the selected overhead/anchor NPC did not receive hits; suspected LOCK was keeping NPCs locally fixed while the server position remained elsewhere.
+- Confirmed anchor promotion bug: `Bring` cleared `PendingMoves[Anchor]` but failed to clear `PendingBringTargets[Anchor]`. If a previously moved NPC became the active anchor, FastAttack continued filtering it out indefinitely. It now clears both records when selected as anchor.
+- Changed the pending attack gate from an unbounded boolean to an expiry timestamp (`VERIFY_DELAY + BRING_INTERVAL + 0.20s`). It is cleared when verification completes, when the model becomes anchor, or when the expiry is observed by FastAttack; stopping Bring cannot leave an NPC permanently excluded.
+- Confirmed Auto Farm automatically set `AutoFarmLockEnabled = true` for every active farm attack. The old FreezeTarget also zeroed assembly linear/angular velocity and attached a 100,000-force `BodyVelocity`, which could hold a client-local pose while the server owns/simulates the assembly.
+- Auto Farm no longer forces LOCK. Manual LOCK is paused while hit submission is active and remains available as a standalone action. Its freeze implementation now changes Humanoid movement properties only; it no longer writes assembly velocities or creates BodyVelocity. Legacy force instances are still removed during restore.
+- Build ID: `20261210-lock-sync-anchor-22`; README and STRUCTURE synchronized.
+- Static verification and lexical block-balance: pending. Luau compiler and live Blox Fruits damage/XP test: NOT RUN.

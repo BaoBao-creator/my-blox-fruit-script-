@@ -11,6 +11,7 @@ return function(Context)
     local FIRST_SEEN_DELAY = 0.40
     local BRING_INTERVAL = 0.40
     local VERIFY_DELAY = 0.65
+    local PENDING_ATTACK_GATE_SECONDS = VERIFY_DELAY + BRING_INTERVAL + 0.20
     local NETWORK_OWNERSHIP_SAMPLE_DELAY = 0.08
     local NETWORK_OWNERSHIP_MAX_RECEIVE_AGE = 0.01
     local NETWORK_OWNERSHIP_RETRY_COOLDOWN = 1.5
@@ -547,7 +548,11 @@ return function(Context)
 
         -- The anchor remains the first attack target. Other NPCs are spread
         -- around the player inside the actual attack sphere.
+        -- A former Bring candidate can become the selected farm anchor.
+        -- Clear both records, otherwise FastAttack keeps excluding it even
+        -- after it is now the primary target above the player.
         PendingMoves[Anchor] = nil
+        PendingBringTargets[Anchor] = nil
         ReleaseSlot(Anchor)
         CleanupSlots(Name)
 
@@ -679,7 +684,7 @@ return function(Context)
                             if HasStableLocalNetworkOwnership(Root) then
                                 -- Set the gate before PivotTo so FastAttack cannot
                                 -- observe the local pose between movement and bookkeeping.
-                                PendingBringTargets[Model] = true
+                                PendingBringTargets[Model] = math.huge
 
                                 local Success = pcall(function()
                                     Model:PivotTo(Model:GetPivot() + MoveDelta)
@@ -693,6 +698,7 @@ return function(Context)
 
                                 if Success then
                                     local MovedAt = os.clock()
+                                    PendingBringTargets[Model] = MovedAt + PENDING_ATTACK_GATE_SECONDS
                                     StepDestination = StartPosition + MoveDelta
                                     PendingMoves[Model] = {
                                         At = MovedAt,
