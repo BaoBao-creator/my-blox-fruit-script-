@@ -394,10 +394,16 @@ return function(Context)
         )
 
         local PendingTargets = State.BringPendingTargets
+        local Now = os.clock()
         for Index = #Targets, 1, -1 do
             local Model = Targets[Index].Model
-            if PendingTargets and PendingTargets[Model] == true then
+            local PendingUntil = PendingTargets and PendingTargets[Model]
+
+            if type(PendingUntil) == "number" and PendingUntil > Now then
                 table.remove(Targets, Index)
+            elseif PendingUntil ~= nil and PendingTargets then
+                -- Expired gates self-clean even if Bring was turned off.
+                PendingTargets[Model] = nil
             end
         end
 
@@ -428,6 +434,10 @@ return function(Context)
             return
         end
 
+        -- Entering an attack cycle always releases any prior standalone LOCK
+        -- before reading/attacking the live NPC positions.
+        RestoreAllFrozen()
+
         local HitTargets = {}
         for _, Target in ipairs(Targets) do
             if Target.Model.Parent
@@ -445,9 +455,6 @@ return function(Context)
 
         RegisterAttack:FireServer(0.1)
         RegisterHit:FireServer(HitTargets[1][2], HitTargets)
-
-        -- Never apply manual LOCK to targets while this attack controller is active.
-        RestoreAllFrozen()
     end
 
     task.spawn(function()

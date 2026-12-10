@@ -684,7 +684,7 @@ return function(Context)
                             if HasStableLocalNetworkOwnership(Root) then
                                 -- Set the gate before PivotTo so FastAttack cannot
                                 -- observe the local pose between movement and bookkeeping.
-                                PendingBringTargets[Model] = math.huge
+                                PendingBringTargets[Model] = os.clock() + PENDING_ATTACK_GATE_SECONDS
 
                                 local Success = pcall(function()
                                     Model:PivotTo(Model:GetPivot() + MoveDelta)
