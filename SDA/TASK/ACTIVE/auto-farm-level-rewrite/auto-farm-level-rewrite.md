@@ -210,11 +210,11 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Hover remains `AlignPosition`, but is now non-rigid with mass-scaled force and bounded velocity/responsiveness. Removed the per-frame Y-velocity overwrite that could fight the physics solver.
 - Entrance route selection, source/arrival validation, portal M1 action, remote arguments, and the public Movement API remain unchanged. Portal source CFrames retain their measured orientation through soft `AlignOrientation`; ordinary Vector3 Auto Farm targets leave facing unchanged.
 - Updated loader cache key and README/project/structure descriptions.
-- Static source checks: pending. Luau compiler and live executor/game test: NOT RUN. The user's camera smoothness, travel speed, server correction behavior, and hover stability must be confirmed in a live Blox Fruits session before marking this complete.
+- Static source checks: PASS — lexical block balance, no legacy TweenService/HRP CFrame movement path, LinearVelocity/AlignPosition/AlignOrientation lifecycle, PreSimulation/PostSimulation hooks, public Movement API, preserved entrance route names, loader cache-key consistency, and STRUCTURE JSON parsing. Auto Farm travel speed cap is 240 studs/s (raised from 180). Luau compiler: NOT RUN (no Luau compiler is available in the current environment). Live executor/game test: NOT RUN. Camera smoothness, achieved speed, server corrections, portal orientation, and hover stability still require a live Blox Fruits session.
 
 ## Next step — live physics movement verification
 
-- Load build `20261210-physics-movement-16` and test Travel with Auto Farm OFF over a short flat route, then a longer route with elevation change.
+- Load build `20261210-physics-movement-16` and test Travel with Auto Farm OFF over a short flat route, then a longer route with elevation change. Confirm the 240-stud/s cap does not cause overshoot or repeated corrections.
 - Check camera stability, acceleration/braking near the endpoint, and whether the player is moved backwards by the server.
 - Test mob approach, hover continuity after Travel, target changes, quest completion, cancellation, and character respawn.
 - If backwards correction is detected, keep the diagnostic and investigate the game's acceptance boundary; do not increase force blindly.
