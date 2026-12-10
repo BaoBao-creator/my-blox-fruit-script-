@@ -208,7 +208,7 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Replaced the HRP CFrame Tween backend in `Movement.lua` with a `LinearVelocity` controller updated during `PreSimulation`. Target velocity is acceleration-limited, uses remaining-distance braking, and scales maximum force to character assembly mass plus gravity.
 - Travel leaves character CFrame/orientation untouched. `PostSimulation` checks actual displacement and stops travel after repeated clear backwards corrections instead of indefinitely pushing against them.
 - Hover remains `AlignPosition`, but is now non-rigid with mass-scaled force and bounded velocity/responsiveness. Removed the per-frame Y-velocity overwrite that could fight the physics solver.
-- Entrance route selection, source/arrival validation, portal M1 action, remote arguments, and the public Movement API remain unchanged. Portal source CFrames now contribute position only; their rotation is not imposed on the character.
+- Entrance route selection, source/arrival validation, portal M1 action, remote arguments, and the public Movement API remain unchanged. Portal source CFrames retain their measured orientation through soft `AlignOrientation`; ordinary Vector3 Auto Farm targets leave facing unchanged.
 - Updated loader cache key and README/project/structure descriptions.
 - Static source checks: pending. Luau compiler and live executor/game test: NOT RUN. The user's camera smoothness, travel speed, server correction behavior, and hover stability must be confirmed in a live Blox Fruits session before marking this complete.
 
