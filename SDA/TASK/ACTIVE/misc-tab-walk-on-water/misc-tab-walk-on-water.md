@@ -65,3 +65,12 @@ Verify the new build in the executor: entering water, walking across it, reachin
 - Restored stationary-platform behavior: keep the 18×18 Part fixed while the player walks on it and recenter only when the player is 5 studs from its center, keeping a margin before reaching the edge.
 - Increased loader cache build to `20261211-single-water-platform-41`.
 - Live integration remains NOT RUN. Static checks to confirm one Part and no support pad remain necessary.
+
+
+## Fixed sea-level platform — 2026-12-11
+- User clarified the required behavior: always create one Part to prevent falling into the sea; sea-surface height is approximately world Y=0.
+- Simplified the feature to one invisible, anchored, collidable 100×1×100 local Part. Its top face is fixed at Y=0 (center Y=-0.5).
+- The Part is created immediately whenever the Walk on Water toggle is ON, without waiting for Swimming. No raycasts, FloorMaterial checks, support pad, weld, or character lift.
+- Keep the Part at a fixed Y and recenter only horizontally when the player approaches its edge. Remove it when disabled/reloading or the character root is unavailable; recreate after respawn.
+- Loader cache build updated to `20261211-water-surface-y0-42`.
+- Live executor verification remains pending.
