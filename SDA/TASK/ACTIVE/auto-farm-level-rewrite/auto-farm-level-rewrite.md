@@ -366,3 +366,12 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Explicit Misc teardown destroys the water platform, restores original character `CanCollide` values, and disconnects its Heartbeat/Stepped workers. Movement teardown cancels Tween/hover and removes the anti-gravity force.
 - Reload does not change the game server. Session-only Auto Farm, Auto Stat, Fast Attack, and Auto Random Fruit are not automatically resumed; persistent preferences are preserved. Sea 2 teleport resume remains supported.
 - Static verification: PASS — re-fetched main.lua, Config.lua, Misc.lua, README, PROJECT, STRUCTURE, and active task from `main`; confirmed fresh cache-key reload URL, loader-token increment before module downloads and latest-token guard before initialization, single-flight reload API, failure callback/UI retry, settings flush before disk read, generation invalidation before cleanup, explicit water/Noclip/movement cleanup, registered-connection teardown, single generation increment, and valid STRUCTURE.json with module-key paths and matching build ID. Luau compiler: NOT RUN. Live same-server executor reload test: NOT RUN.
+
+
+## Movement altitude and Walk on Water adjustment
+
+- Movement now clamps all managed Vector3/CFrame travel targets and persistent hover targets to world Y >= 10; CFrame orientation is preserved when the target is raised.
+- Walk on Water now creates an invisible anchored 100x100x1 platform at world Y=5 when the current Humanoid enters Swimming. The platform follows the active root on X/Z every Heartbeat and raises a submerged root onto its top.
+- Platform ownership is tied to the active Character/Humanoid. It is destroyed on Humanoid.Died, CharacterRemoving/CharacterAdded, disabling the toggle, dry-ground detection, Auto Farm activation, and loader cleanup. A respawned character can create a new platform when it enters water.
+- Updated module cache build to `20261211-water-platform-36`.
+- Static source/structure checks: pending final pass. Live executor/gameplay behavior, including whether the client-only platform fully prevents server-credited Devil Fruit water damage, remains unverified.
