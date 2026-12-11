@@ -51,3 +51,10 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - Keep module paths and filenames aligned with \`main.lua\`; update this document and \`STRUCTURE.json\` when module responsibilities or paths change.
 
 - Normal Zioles Gacha automation is session-only, requires level 50+, spends Beli, and locally waits two hours between attempts; the server remains authoritative for the actual cooldown and purchase result.
+
+
+## Loader lifecycle and safe reload
+- `main.lua` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
+- Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
+- `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
+- Reload remains in the current game server. Session-only Auto Farm, Auto Stat, Fast Attack, and Auto Random Fruit are not automatically resumed; a Sea 2 teleport resume flag remains supported. Saved preferences are retained.
