@@ -281,36 +281,46 @@ return function(Context)
                 if Character and Humanoid and Humanoid.Health > 0 and Root then
                     local WorldDistance = (Root.Position - SourcePosition).Magnitude
                     if WorldDistance <= MAX_SORU_DISTANCE then
-                        local CandidateParts = {
-                            Character:FindFirstChild("Head"),
-                            Character:FindFirstChild("UpperTorso"),
-                            Character:FindFirstChild("Torso"),
-                            Root,
-                        }
+                        local CandidateParts = {}
+                        for _, PartName in ipairs({ "Head", "UpperTorso", "Torso" }) do
+                            local Part = Character:FindFirstChild(PartName)
+                            if Part and Part:IsA("BasePart") then
+                                table.insert(CandidateParts, Part)
+                            end
+                        end
+                        table.insert(CandidateParts, Root)
+
+                        local PlayerBestPart = nil
+                        local PlayerBestScreenDistance = FovRadius + 0.001
 
                         for _, Part in ipairs(CandidateParts) do
-                            if Part and Part:IsA("BasePart") then
-                                local ScreenPosition, OnScreen = Camera:WorldToViewportPoint(Part.Position)
-                                if OnScreen and ScreenPosition.Z > 0 then
-                                    local Delta = Vector2.new(ScreenPosition.X, ScreenPosition.Y) - MouseViewport
-                                    local ScreenDistance = Delta.Magnitude
+                            local ScreenPosition, OnScreen = Camera:WorldToViewportPoint(Part.Position)
+                            if OnScreen and ScreenPosition.Z > 0 then
+                                local Delta = Vector2.new(ScreenPosition.X, ScreenPosition.Y) - MouseViewport
+                                local ScreenDistance = Delta.Magnitude
 
-                                    if ScreenDistance <= BestScreenDistance then
-                                        BestPlayer = Player
-                                        BestCharacter = Character
-                                        BestRoot = Root
-                                        BestPart = Part
-                                        BestScreenDistance = ScreenDistance
-                                    end
+                                if ScreenDistance <= PlayerBestScreenDistance then
+                                    PlayerBestPart = Part
+                                    PlayerBestScreenDistance = ScreenDistance
                                 end
                             end
+                        end
+
+                        if PlayerBestPart
+                            and PlayerBestScreenDistance < BestScreenDistance
+                            and HasLineOfSight(Camera, PlayerBestPart, Character) then
+                            BestPlayer = Player
+                            BestCharacter = Character
+                            BestRoot = Root
+                            BestPart = PlayerBestPart
+                            BestScreenDistance = PlayerBestScreenDistance
                         end
                     end
                 end
             end
         end
 
-        if BestPlayer and BestPart and HasLineOfSight(Camera, BestPart, BestCharacter) then
+        if BestPlayer and BestPart then
             local WorldDistance = (BestRoot.Position - SourcePosition).Magnitude
             return BestPlayer, BestRoot, WorldDistance, BestScreenDistance
         end
