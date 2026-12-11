@@ -21,7 +21,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, SeaUnlock, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261210-cframe-adaptive-33.",
+  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, SeaUnlock, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261211-antigravity-noclip-34.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Reads settings versions 1–4 and writes version 5 without the retired freeze preference; restores legacy frozen NPC properties once during upgrade and persists remaining preferences.",
@@ -39,7 +39,11 @@
     "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote.",
     "Misc.lua": "Hosts Auto Haki and Walk on Water toggles; creates and cleans up a local invisible water platform, and suppresses it while Auto Farm is enabled.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
-    "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls."
+    "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
+    "Config": "Reads settings versions 1–5 and writes version 6 without the retired freeze preference; restores legacy frozen NPC properties once during upgrade and persists the manual Noclip preference.",
+    "Movement": "Owns cancellable 300-stud/s linear CFrame travel with rollback recovery, character-only anti-gravity during Auto Farm, persistent rigid AlignPosition arrival holds, and source-aware portal alignment; failed HoldAfter moves pin the character at the actual stop position.",
+    "AutoFarm": "Caches quest selection and equipped weapon, keeps hover continuous through quest/anchor/spawn waits, enables character anti-gravity and forced Noclip for the entire Auto Farm session, drives target-name-based FastAttack, uses rollback-aware CFrame travel, and delegates Level 700+ Sea 1 progression to SeaUnlock.",
+    "Misc": "Hosts Auto Haki, Walk on Water, and manual Noclip toggles; preserves/restores each character part's original collision state and forces Noclip on during Auto Farm."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
