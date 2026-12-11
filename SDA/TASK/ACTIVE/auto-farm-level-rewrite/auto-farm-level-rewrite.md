@@ -393,7 +393,7 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - The platform updates from `RunService.PreSimulation` (Heartbeat fallback) and remains stationary while the player is within its central 30-stud radius. It only recenters near the edge of its 100x100 surface, reducing platform/character feedback.
 - Restored Noclip's normal toggle/AutoFarm behavior; no global Noclip suspension remains.
 - Updated module build to `20261211-water-platform-38`.
-- Static and live verification: pending.
+- Static verification: PASS (17/17 targeted assertions covering platform/support collision setup, weld, Noclip exemption, PreSimulation edge recentering, removal of ocean-floor raycast deletion, dry-ground debounce, death/respawn cleanup, documentation, and build alignment). Luau compiler and live executor/gameplay verification: NOT RUN.
 
 
 ## Walk on Water follow-up — foot geometry and land cleanup
