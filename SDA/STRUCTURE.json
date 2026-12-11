@@ -21,7 +21,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261211-water-surface-y0-42; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
+  "main.lua": "Modular loader build 20261211-shop-fighting-styles-43; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
