@@ -21,10 +21,10 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Active modular loader; initializes shared context and loads Auto Farm, SeaUnlock, Fast Attack, Auto Stat, Shop, Fruit Gacha, Settings, and supporting services with build ID 20261211-antigravity-noclip-34.",
+  "main.lua": "Modular loader with cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Reads settings versions 1–4 and writes version 5 without the retired freeze preference; restores legacy frozen NPC properties once during upgrade and persists remaining preferences.",
+    "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, and Settings tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
@@ -37,13 +37,9 @@
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
     "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote.",
-    "Misc.lua": "Hosts Auto Haki and Walk on Water toggles; creates and cleans up a local invisible water platform, and suppresses it while Auto Farm is enabled.",
+    "Misc.lua": "Hosts Auto Haki, Walk on Water, Noclip, and Reload Script controls; explicit teardown restores auxiliary parts and character collision states.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
-    "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "Config": "Reads settings versions 1–5 and writes version 6 without the retired freeze preference; restores legacy frozen NPC properties once during upgrade and persists the manual Noclip preference.",
-    "Movement": "Owns cancellable 300-stud/s linear CFrame travel with rollback recovery, character-only anti-gravity during Auto Farm, persistent rigid AlignPosition arrival holds, and source-aware portal alignment; failed HoldAfter moves pin the character at the actual stop position.",
-    "AutoFarm": "Caches quest selection and equipped weapon, keeps hover continuous through quest/anchor/spawn waits, enables character anti-gravity and forced Noclip for the entire Auto Farm session, drives target-name-based FastAttack, uses rollback-aware CFrame travel, and delegates Level 700+ Sea 1 progression to SeaUnlock.",
-    "Misc": "Hosts Auto Haki, Walk on Water, and manual Noclip toggles; preserves/restores each character part's original collision state and forces Noclip on during Auto Farm."
+    "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
