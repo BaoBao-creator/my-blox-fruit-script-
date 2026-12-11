@@ -173,10 +173,14 @@ return function(Env)
     if type(State.StopNoclip) == "function" then
         pcall(State.StopNoclip)
     end
+    if type(State.StopPvp) == "function" then
+        pcall(State.StopPvp)
+    end
 
     State.StopMisc = nil
     State.StopMovement = nil
     State.StopNoclip = nil
+    State.StopPvp = nil
     State.FlushSettings = nil
 
     -- One-time compatibility cleanup: restore properties saved by older freeze
