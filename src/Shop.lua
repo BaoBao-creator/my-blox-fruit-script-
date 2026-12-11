@@ -1,8 +1,12 @@
 -- Blox Fruits | Shop
--- Add future shop categories by appending another group to ShopGroups.
+-- Purchases follow the current NPC dialogue flow: open the seller interaction,
+-- run the style's status/prerequisite check, then submit the purchase request.
+-- A successful InvokeServer call is not treated as a purchase unless the server returns success.
 
 return function(Context)
     local CommF = Context.CommF
+    local ReplicatedStorage = Context.ReplicatedStorage
+    local Workspace = Context.Workspace
 
     local UI = Context.UI
     local Create = UI.Create
@@ -10,6 +14,234 @@ return function(Context)
     local AddStroke = UI.AddStroke
     local Colors = UI.Colors
     local Page = UI.ShopPage
+
+    local NetAPI
+    local function GetNetAPI()
+        if NetAPI then
+            return NetAPI
+        end
+
+        local Success, Result = pcall(function()
+            return require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net"))
+        end)
+        if Success then
+            NetAPI = Result
+            return NetAPI
+        end
+
+        return nil, tostring(Result)
+    end
+
+    local function InvokeCommF(...)
+        local Success, Result = pcall(function()
+            return CommF:InvokeServer(...)
+        end)
+        if not Success then
+            return nil, tostring(Result)
+        end
+        return Result, nil
+    end
+
+    local function MakeResult(Kind, Message, ServerValue)
+        return {
+            Kind = Kind,
+            Message = Message,
+            ServerValue = ServerValue,
+        }
+    end
+
+    local function ServerValueText(Value)
+        if Value == nil then
+            return "Server returned no result"
+        end
+        if type(Value) == "string" then
+            return Value
+        end
+        return "Server response: " .. tostring(Value)
+    end
+
+    local function PrepareNPC(Item)
+        if not Item.NPC then
+            return true
+        end
+
+        local NPCFolder = Workspace:FindFirstChild("NPCs")
+        local NPC = NPCFolder and NPCFolder:FindFirstChild(Item.NPC)
+        if not NPC then
+            return false, Item.NPC .. " is not loaded in this sea."
+        end
+
+        local Character = Context.LocalPlayer.Character
+        local PlayerRoot = Character and Character:FindFirstChild("HumanoidRootPart")
+        local NPCRoot = NPC:FindFirstChild("HumanoidRootPart")
+            or NPC.PrimaryPart
+            or NPC:FindFirstChildWhichIsA("BasePart", true)
+
+        if PlayerRoot and NPCRoot and (PlayerRoot.Position - NPCRoot.Position).Magnitude > 24 then
+            return false, "Move within 24 studs of " .. Item.NPC .. " first."
+        end
+
+        local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        local OnTalkToNPC = Remotes and Remotes:FindFirstChild("OnTalkToNPC")
+        if not OnTalkToNPC or not OnTalkToNPC:IsA("RemoteEvent") then
+            return false, "OnTalkToNPC remote is unavailable."
+        end
+
+        -- Match the game's own NPC interaction event observed in Remote Inspector.
+        OnTalkToNPC:FireServer(NPC)
+        task.wait(0.15)
+
+        if Item.GuideId then
+            local API, APIError = GetNetAPI()
+            if API then
+                pcall(function()
+                    API:RemoteFunction("BonusMomentsGuide"):InvokeServer(
+                        "InteractQuestGiver",
+                        Item.GuideId
+                    )
+                end)
+            else
+                warn("[BF Control] BonusMomentsGuide unavailable: " .. tostring(APIError))
+            end
+        end
+
+        if Item.DragonQuestHandshake then
+            local API, APIError = GetNetAPI()
+            if not API then
+                return false, "Dragon quest handshake unavailable: " .. tostring(APIError)
+            end
+
+            local Success, ErrorMessage = pcall(function()
+                API:RemoteFunction("InteractDragonQuest"):InvokeServer({
+                    NPC = "Uzoth",
+                    Command = "Speak",
+                })
+            end)
+            if not Success then
+                return false, "Uzoth interaction failed: " .. tostring(ErrorMessage)
+            end
+            task.wait(0.1)
+        end
+
+        return true
+    end
+
+    local function InterpretPurchase(Item, Value)
+        if Value == 1 or Value == true then
+            return MakeResult("success", Item.Name .. " purchase accepted by server.", Value)
+        end
+
+        local Message = Item.ResultMessages and Item.ResultMessages[Value]
+        if Message then
+            return MakeResult("blocked", Message, Value)
+        end
+
+        return MakeResult("unknown", ServerValueText(Value), Value)
+    end
+
+    local function BuyStyle(Item)
+        local Ready, PrepareError = PrepareNPC(Item)
+        if not Ready then
+            return MakeResult("blocked", PrepareError)
+        end
+
+        if Item.Command == "BuyElectro" then
+            local QuestState, QuestError = InvokeCommF("ElectroQuestState")
+            if QuestError then
+                return MakeResult("error", "Electro quest check failed: " .. QuestError)
+            end
+
+            if QuestState == 0 or QuestState == 5 then
+                local Accepted, AcceptError = InvokeCommF("AcceptElectroQuest")
+                if AcceptError then
+                    return MakeResult("error", "Could not accept Electro quest: " .. AcceptError)
+                end
+                if Accepted == 1 then
+                    return MakeResult(
+                        "blocked",
+                        "Electro quest accepted. Find a Lightning Bolt in a dark cloud and return to Mad Scientist.",
+                        Accepted
+                    )
+                end
+                return MakeResult("blocked", "Electro quest was not accepted: " .. ServerValueText(Accepted), Accepted)
+            elseif QuestState == 1 then
+                return MakeResult(
+                    "blocked",
+                    "Electro quest is active: obtain the Lightning Bolt from a dark cloud, then return to Mad Scientist.",
+                    QuestState
+                )
+            elseif QuestState == 3 then
+                local Delivered, DeliverError = InvokeCommF("DeliverLightningBolt")
+                if DeliverError then
+                    return MakeResult("error", "Lightning Bolt delivery failed: " .. DeliverError)
+                end
+                if Delivered == 1 then
+                    return MakeResult(
+                        "blocked",
+                        "Lightning Bolt delivered. Click Buy Electro again after speaking to Mad Scientist.",
+                        Delivered
+                    )
+                end
+                return MakeResult("blocked", "Could not deliver Lightning Bolt: " .. ServerValueText(Delivered), Delivered)
+            elseif QuestState == 4 then
+                local Delivered, DeliverError = InvokeCommF("DeliverLightningBolt")
+                if DeliverError then
+                    return MakeResult("error", "Lightning Bolt delivery failed: " .. DeliverError)
+                end
+                return MakeResult(
+                    "blocked",
+                    Delivered == 1 and "You already own Electro; the Lightning Bolt was delivered." or ServerValueText(Delivered),
+                    Delivered
+                )
+            end
+        end
+
+        if Item.AccessCheck then
+            local Access, AccessError = InvokeCommF(Item.AccessCheck)
+            if AccessError then
+                return MakeResult("error", "Access check failed: " .. AccessError)
+            end
+            if not Access then
+                return MakeResult("blocked", "The server has not unlocked this teacher for your character yet.", Access)
+            end
+        end
+
+        local CheckValue, CheckError = InvokeCommF(Item.Command, true)
+        if CheckError then
+            return MakeResult("error", "Purchase check failed: " .. CheckError)
+        end
+
+        if type(CheckValue) == "string" and CheckValue ~= "" then
+            return MakeResult("blocked", CheckValue, CheckValue)
+        end
+
+        if Item.TrialStart and CheckValue == 4 then
+            local Started, StartError = InvokeCommF(Item.Command, "Start")
+            if StartError then
+                return MakeResult("error", "Could not start the trial: " .. StartError)
+            end
+            return MakeResult(
+                "blocked",
+                Started == nil and "Trial start sent. Reach the Mansion within 30 seconds." or "Trial started. Reach the Mansion within 30 seconds.",
+                Started
+            )
+        end
+
+        if Item.BlockOnCheckThree and CheckValue == 3 then
+            return MakeResult(
+                "blocked",
+                Item.RequirementMessage or "The server says the fighting-style requirements are not met yet.",
+                CheckValue
+            )
+        end
+
+        local Purchased, PurchaseError = InvokeCommF(Item.Command)
+        if PurchaseError then
+            return MakeResult("error", "Purchase request failed: " .. PurchaseError)
+        end
+
+        return InterpretPurchase(Item, Purchased)
+    end
 
     local ShopGroups = {
         {
@@ -19,94 +251,173 @@ return function(Context)
                 {
                     Name = "Geppo",
                     Request = function()
-                        return CommF:InvokeServer("BuyHaki", "Geppo")
+                        local Value, ErrorMessage = InvokeCommF("BuyHaki", "Geppo")
+                        if ErrorMessage then return MakeResult("error", ErrorMessage) end
+                        return InterpretPurchase({Name = "Geppo"}, Value)
                     end,
                 },
                 {
                     Name = "Buso",
                     Request = function()
-                        return CommF:InvokeServer("BuyHaki", "Buso")
+                        local Value, ErrorMessage = InvokeCommF("BuyHaki", "Buso")
+                        if ErrorMessage then return MakeResult("error", ErrorMessage) end
+                        return InterpretPurchase({Name = "Buso"}, Value)
                     end,
                 },
                 {
                     Name = "Soru",
                     Request = function()
-                        return CommF:InvokeServer("BuyHaki", "Soru")
+                        local Value, ErrorMessage = InvokeCommF("BuyHaki", "Soru")
+                        if ErrorMessage then return MakeResult("error", ErrorMessage) end
+                        return InterpretPurchase({Name = "Soru"}, Value)
                     end,
                 },
             },
         },
         {
             Name = "Fighting Styles",
-            Subtitle = "Purchase all 11 fighting styles",
+            Subtitle = "Server-checked purchase requests",
             Items = {
                 {
                     Name = "Dark Step",
-                    Request = function()
-                        return CommF:InvokeServer("BuyBlackLeg")
-                    end,
+                    Command = "BuyBlackLeg",
+                    NPC = "Dark Step Teacher",
+                    ResultMessages = {
+                        [0] = "Not enough Beli for Dark Step.",
+                        [2] = "You already own Dark Step.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Electro",
-                    Request = function()
-                        return CommF:InvokeServer("BuyElectro")
-                    end,
+                    Command = "BuyElectro",
+                    NPC = "Mad Scientist",
+                    GuideId = "SkyElectroTeacher",
+                    ResultMessages = {
+                        [0] = "You need a Lightning Bolt.",
+                        [2] = "You already know Electro.",
+                        [3] = "Not enough Beli for Electro.",
+                        [4] = "You are still in combat.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Water Kung Fu",
-                    Request = function()
-                        return CommF:InvokeServer("BuyFishmanKarate")
-                    end,
+                    Command = "BuyFishmanKarate",
+                    NPC = "Water Kung-fu Teacher",
+                    GuideId = "FishmanKarateTeacher",
+                    AccessCheck = "CheckFishmanKarate",
+                    ResultMessages = {
+                        [0] = "Not enough Beli for Water Kung Fu.",
+                        [2] = "You already own Water Kung Fu.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Dragon Claw",
                     Request = function()
-                        CommF:InvokeServer("BlackbeardReward", "DragonClaw", "1")
-                        return CommF:InvokeServer("BlackbeardReward", "DragonClaw", "2")
+                        local First, FirstError = InvokeCommF("BlackbeardReward", "DragonClaw", "1")
+                        if FirstError then return MakeResult("error", FirstError) end
+                        task.wait(0.15)
+                        local Second, SecondError = InvokeCommF("BlackbeardReward", "DragonClaw", "2")
+                        if SecondError then return MakeResult("error", SecondError) end
+                        if Second == 1 or Second == true then
+                            return MakeResult("success", "Dragon Claw purchase accepted by server.", Second)
+                        end
+                        return MakeResult("unknown", "Dragon Claw: " .. ServerValueText(Second), Second)
                     end,
                 },
                 {
                     Name = "Superhuman",
-                    Request = function()
-                        return CommF:InvokeServer("BuySuperhuman")
-                    end,
+                    Command = "BuySuperhuman",
+                    NPC = "Martial Arts Master",
+                    BlockOnCheckThree = true,
+                    RequirementMessage = "Superhuman requirements are not met. Check mastery on the four basic fighting styles.",
+                    ResultMessages = {
+                        [0] = "Not enough Beli for Superhuman.",
+                        [2] = "You already own Superhuman.",
+                        [3] = "You do not meet the Superhuman requirements yet.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Death Step",
-                    Request = function()
-                        return CommF:InvokeServer("BuyDeathStep")
-                    end,
+                    Command = "BuyDeathStep",
+                    NPC = "Phoeyu, the Reformed",
+                    BlockOnCheckThree = true,
+                    RequirementMessage = "Death Step requirements are not met. Check the Library Key, mastery, and currency requirements.",
+                    ResultMessages = {
+                        [0] = "Not enough Beli or Fragments for Death Step.",
+                        [2] = "You already own Death Step.",
+                        [3] = "You do not meet the Death Step requirements yet.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Sharkman Karate",
-                    Request = function()
-                        return CommF:InvokeServer("BuySharkmanKarate")
-                    end,
+                    Command = "BuySharkmanKarate",
+                    NPC = "Sharkman Teacher",
+                    BlockOnCheckThree = true,
+                    RequirementMessage = "Sharkman Karate requirements are not met. Check the Water Key and mastery requirements.",
+                    ResultMessages = {
+                        [0] = "Not enough Beli or Fragments for Sharkman Karate.",
+                        [2] = "You already own Sharkman Karate.",
+                        [3] = "You do not meet the Sharkman Karate requirements yet.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Electric Claw",
-                    Request = function()
-                        return CommF:InvokeServer("BuyElectricClaw")
-                    end,
+                    Command = "BuyElectricClaw",
+                    NPC = "Previous Hero",
+                    BlockOnCheckThree = true,
+                    TrialStart = true,
+                    RequirementMessage = "Electric Claw requirements are not met yet.",
+                    ResultMessages = {
+                        [0] = "Not enough Beli or Fragments for Electric Claw.",
+                        [2] = "You already own Electric Claw.",
+                        [3] = "You do not meet the Electric Claw requirements yet.",
+                        [4] = "Electric Claw trial is required.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Dragon Talon",
-                    Request = function()
-                        return CommF:InvokeServer("BuyDragonTalon")
-                    end,
+                    Command = "BuyDragonTalon",
+                    NPC = "Uzoth",
+                    DragonQuestHandshake = true,
+                    BlockOnCheckThree = true,
+                    RequirementMessage = "Dragon Talon requirements are not met. Check the Fire Essence and mastery requirements.",
+                    ResultMessages = {
+                        [0] = "Not enough Beli or Fragments for Dragon Talon.",
+                        [2] = "You already own Dragon Talon.",
+                        [3] = "You do not meet the Dragon Talon requirements yet.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Godhuman",
-                    Request = function()
-                        return CommF:InvokeServer("BuyGodhuman")
-                    end,
+                    Command = "BuyGodhuman",
+                    NPC = "Ancient Monk",
+                    BlockOnCheckThree = true,
+                    RequirementMessage = "Godhuman requirements are not met. Check mastery on the required fighting styles and materials.",
+                    ResultMessages = {
+                        [0] = "Not enough Beli or Fragments for Godhuman.",
+                        [2] = "You already own Godhuman.",
+                        [3] = "You do not meet the Godhuman requirements yet.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
                 {
                     Name = "Sanguine Art",
-                    Request = function()
-                        CommF:InvokeServer("BuySanguineArt", true)
-                        return CommF:InvokeServer("BuySanguineArt")
-                    end,
+                    Command = "BuySanguineArt",
+                    NPC = "Shafi",
+                    ResultMessages = {
+                        [0] = "Not enough Beli or Fragments for Sanguine Art.",
+                        [2] = "You already own Sanguine Art.",
+                        [3] = "You do not meet the Sanguine Art requirements yet.",
+                    },
+                    Request = function(Item) return BuyStyle(Item) end,
                 },
             },
         },
@@ -137,8 +448,8 @@ return function(Context)
     }, Scroll)
 
     local HEADER_HEIGHT = 44
-    local ROW_HEIGHT = 34
-    local ROW_BUTTON_HEIGHT = 30
+    local ROW_HEIGHT = 46
+    local ROW_BUTTON_HEIGHT = 42
 
     local function CreateShopGroup(GroupData, GroupIndex)
         local Items = GroupData.Items or {}
@@ -231,7 +542,8 @@ return function(Context)
                 BorderSizePixel = 0,
                 Text = DefaultText,
                 TextColor3 = Colors.Text,
-                TextSize = 10,
+                TextSize = 9,
+                TextWrapped = true,
                 Font = Enum.Font.GothamSemibold,
                 AutoButtonColor = true,
             }, ItemsFrame)
@@ -245,28 +557,33 @@ return function(Context)
                 end
 
                 Requesting = true
-                OptionButton.Text = "Sending..."
+                OptionButton.Text = "Checking..."
                 OptionButton.AutoButtonColor = false
 
                 task.spawn(function()
-                    local Success, RequestError = pcall(Item.Request)
-                    if Success then
-                        -- This confirms the remote call returned without a local error,
-                        -- not that the game server accepted or completed the purchase.
-                        OptionButton.Text = "Sent"
+                    local Success, Result = pcall(Item.Request, Item)
+                    local Message
+                    local Kind
+
+                    if not Success then
+                        Message = "Local error: " .. tostring(Result)
+                        Kind = "error"
+                        warn("[BF Control] Shop request failed for " .. Item.Name .. ": " .. tostring(Result))
+                    elseif type(Result) == "table" and Result.Message then
+                        Message = Result.Message
+                        Kind = Result.Kind
                     else
-                        OptionButton.Text = "Failed - retry"
-                        warn(
-                            "[BF Control] Shop request failed for "
-                                .. Item.Name
-                                .. ": "
-                                .. tostring(RequestError)
-                        )
+                        Message = ServerValueText(Result)
+                        Kind = "unknown"
                     end
 
-                    task.wait(1.2)
+                    OptionButton.Text = Message
+                    OptionButton.TextColor3 = Kind == "success" and Colors.Text or Colors.Muted
+
+                    task.wait(4)
                     if OptionButton.Parent then
                         OptionButton.Text = DefaultText
+                        OptionButton.TextColor3 = Colors.Text
                         OptionButton.AutoButtonColor = true
                     end
                     Requesting = false
