@@ -223,7 +223,9 @@ return function(Context)
             end
             return MakeResult(
                 "blocked",
-                Started == nil and "Trial start sent. Reach the Mansion within 30 seconds." or "Trial started. Reach the Mansion within 30 seconds.",
+                (Started == 1 or Started == true)
+                    and "Trial accepted. Reach the Mansion within 30 seconds."
+                    or ("Trial response: " .. ServerValueText(Started) .. "."),
                 Started
             )
         end
