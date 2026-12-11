@@ -325,42 +325,41 @@ return function(Context)
             local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
             local Root = Character and Character:FindFirstChild("HumanoidRootPart")
 
-                if Character and Humanoid and Humanoid.Health > 0 and Root then
-                    local WorldDistance = (Root.Position - SourcePosition).Magnitude
-                    if WorldDistance <= MAX_SORU_DISTANCE then
-                        local CandidateParts = {}
-                        for _, PartName in ipairs({ "Head", "UpperTorso", "Torso" }) do
-                            local Part = Character:FindFirstChild(PartName)
-                            if Part and Part:IsA("BasePart") then
-                                table.insert(CandidateParts, Part)
+            if Character and Humanoid and Humanoid.Health > 0 and Root then
+                local WorldDistance = (Root.Position - SourcePosition).Magnitude
+                if WorldDistance <= MAX_SORU_DISTANCE then
+                    local CandidateParts = {}
+                    for _, PartName in ipairs({ "Head", "UpperTorso", "Torso" }) do
+                        local Part = Character:FindFirstChild(PartName)
+                        if Part and Part:IsA("BasePart") then
+                            table.insert(CandidateParts, Part)
+                        end
+                    end
+                    table.insert(CandidateParts, Root)
+
+                    local PlayerBestPart = nil
+                    local PlayerBestScreenDistance = FovRadius + 0.001
+
+                    for _, Part in ipairs(CandidateParts) do
+                        local ScreenPosition, OnScreen = Camera:WorldToViewportPoint(Part.Position)
+                        if OnScreen and ScreenPosition.Z > 0 then
+                            local Delta = Vector2.new(ScreenPosition.X, ScreenPosition.Y) - MouseViewport
+                            local ScreenDistance = Delta.Magnitude
+
+                            if ScreenDistance <= PlayerBestScreenDistance then
+                                PlayerBestPart = Part
+                                PlayerBestScreenDistance = ScreenDistance
                             end
                         end
-                        table.insert(CandidateParts, Root)
+                    end
 
-                        local PlayerBestPart = nil
-                        local PlayerBestScreenDistance = FovRadius + 0.001
-
-                        for _, Part in ipairs(CandidateParts) do
-                            local ScreenPosition, OnScreen = Camera:WorldToViewportPoint(Part.Position)
-                            if OnScreen and ScreenPosition.Z > 0 then
-                                local Delta = Vector2.new(ScreenPosition.X, ScreenPosition.Y) - MouseViewport
-                                local ScreenDistance = Delta.Magnitude
-
-                                if ScreenDistance <= PlayerBestScreenDistance then
-                                    PlayerBestPart = Part
-                                    PlayerBestScreenDistance = ScreenDistance
-                                end
-                            end
-                        end
-
-                        if PlayerBestPart
-                            and PlayerBestScreenDistance < BestScreenDistance
-                            and HasLineOfSight(Camera, PlayerBestPart, Character) then
-                            BestPlayer = Player
-                            BestRoot = Root
-                            BestPart = PlayerBestPart
-                            BestScreenDistance = PlayerBestScreenDistance
-                        end
+                    if PlayerBestPart
+                        and PlayerBestScreenDistance < BestScreenDistance
+                        and HasLineOfSight(Camera, PlayerBestPart, Character) then
+                        BestPlayer = Player
+                        BestRoot = Root
+                        BestPart = PlayerBestPart
+                        BestScreenDistance = PlayerBestScreenDistance
                     end
                 end
             end
