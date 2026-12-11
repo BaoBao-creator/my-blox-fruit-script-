@@ -20,7 +20,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - \`src/Fruit.lua\` uses the observed \`RF/GachaNetworkRF\` Check/Purchase payloads for Zioles Gacha; Auto Random Fruit waits two hours between automatic attempts and leaves eligibility/payment decisions to the server.
 - \`src/AutoHaki.lua\` checks the active character's \`HasBuso\` marker and rate-limits \`CommF_:InvokeServer("Buso")\` activation requests.
 - \`src/AutoStat.lua\` handles stat batch sizing, priority selection, and allocation.
-- `src/Misc.lua` hosts Auto Haki, Walk on Water, and manual Noclip toggles; Walk on Water uses a local invisible 100×100 anchored platform at fixed world Y=5, plus a small welded collidable foot support pad for reliable character contact. The platform updates before physics and only recenters near its edge; the support pad is excluded from Noclip collision changes. All auxiliary instances/connections are cleaned up on death/respawn/reload.
+- `src/Misc.lua` hosts Auto Haki, Walk on Water, and manual Noclip toggles; Walk on Water uses a local invisible 100×100 anchored platform at fixed world Y=5, plus a small welded collidable foot support pad positioned from actual foot-part bounds when available. The platform updates before physics, only recenters near its edge, and is removed after sustained dry-land contact; the support pad is excluded from Noclip collision changes. All auxiliary instances/connections are cleaned up on death/respawn/reload.
 - `src/Config.lua` reads settings versions 1–5 and writes version 6, persisting manual Noclip without restoring the retired NPC-freeze preference.
 - \`logger.lua\` remains standalone. It observes client-visible Remote API calls; it is not a raw packet capture.
 
