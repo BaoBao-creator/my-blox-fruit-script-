@@ -394,3 +394,11 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Restored Noclip's normal toggle/AutoFarm behavior; no global Noclip suspension remains.
 - Updated module build to `20261211-water-platform-38`.
 - Static and live verification: pending.
+
+
+## Walk on Water follow-up — foot geometry and land cleanup
+
+- The welded support pad offset now uses the lowest actual LeftFoot/RightFoot or R6 Left Leg/Right Leg bounds, falling back to the Humanoid hip-height formula only if no foot parts are found.
+- A platform is no longer removed based on a downward raycast that can hit terrain under the sea. It is removed only after 0.35 seconds of sustained non-Air, non-Water, non-platform-floor contact while the Humanoid is not Swimming.
+- Updated module build to `20261211-water-platform-39`.
+- Static verification and live gameplay result: pending.
