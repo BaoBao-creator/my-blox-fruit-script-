@@ -32,7 +32,6 @@ Provide an optional PvP Soru Player mode. While enabled, pressing G directly sen
 - PASS: legacy hook dispatcher states are explicitly disabled on initialization.
 - PASS: static review confirms Workspace.Characters is scanned first and Player.Character remains a deduplicated fallback.
 - PASS: static review confirms cursor FOV uses raw GetMouseLocation coordinates with WorldToViewportPoint and does not apply an extra GUI-inset offset.
-- NOT RUN: live Roblox test to confirm Blox Fruits character models are resolved and the server accepts/executes the custom Soru request.
 - NOT RUN: Luau compilation in the target executor, live G-key interaction, Remote Inspector observation, server acceptance, cooldown behavior, and actual Soru landing.
 - Latest user test reported that the previous R-triggered version did not work, and the user could not confirm whether native Soru calls were blocked. This change removes that interception dependency; it does not establish server acceptance of the custom request.
 - Next: reload build 50, enable Soru Player, and press G with a visible player in FOV; verify the selected player is reported and test actual Soru landing. Keep Remote Inspector SEND ON if checking whether CommE receives the request.
