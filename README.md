@@ -4,11 +4,18 @@ Lightweight Roblox executor scripts with separate loadstrings. The main entry po
 
 ## Launch
 
-The loader version-tags its module URLs internally so executor HTTP caches do not serve stale modules. The normal launch URL does not need a query parameter.
+The loader version-tags its module URLs and uses a fresh query key when reloading `main.lua`.
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?reload=" .. tostring(os.time())))()
 ```
+
+After the first launch, reload in the same server using either:
+
+- Click **Misc → Reload Script**.
+- Run `getgenv().BloxFruitReload()` in the executor.
+
+Reload downloads the latest loader and all modules, invalidates the old generation, stops its workers, cancels movement, restores Noclip and auxiliary parts, flushes saved settings, disconnects registered connections, and then creates one new UI/runtime. Auto Farm and Auto Stat remain OFF after reload because they are session controls; saved preferences such as manual Noclip remain intact.
 
 ## 1. Auto Farm Level
 
@@ -55,6 +62,12 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - The Misc tab includes a manual Noclip toggle. It is OFF by default and its preference is saved.
 - Auto Farm Level forces Noclip ON for its entire active session, including quest travel, enemy travel, spawn waits, and Sea 2 unlock. When Auto Farm stops, Noclip returns to the manual toggle's saved state.
 - Noclip records each local character BasePart's original `CanCollide` value, disables collisions while active, and restores original values when disabled, on respawn, or during loader cleanup.
+
+### Reload Script
+
+- Reload is available from the bottom of the Misc tab and through `getgenv().BloxFruitReload()`.
+- The loader uses a generation token so an older concurrent download cannot initialize after a newer execution. The current generation is invalidated before teardown; worker loops check that generation and exit.
+- Reload flushes pending settings before re-reading the settings file, stops the Noclip/water/movement systems, disconnects registered events, and replaces the old UI. It does not rejoin or change the game server.
 
 ## 4. Settings
 
