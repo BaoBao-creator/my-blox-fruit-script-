@@ -57,6 +57,9 @@ return function(Context)
         and Movement.GetSeaId
         and Movement.GetSeaId() == 2
     Config.AutoFarmEnabled = ResumeAfterSea2 == true
+    if type(Movement.SetAutoFarmFlight) == "function" then
+        Movement.SetAutoFarmFlight(Config.AutoFarmEnabled)
+    end
     if ResumeAfterSea2 then
         State.ResumeAutoFarmAfterSea2 = nil
     end
@@ -330,6 +333,9 @@ return function(Context)
 
     FarmToggleButton.MouseButton1Click:Connect(function()
         Config.AutoFarmEnabled = not Config.AutoFarmEnabled
+        if type(Movement.SetAutoFarmFlight) == "function" then
+            Movement.SetAutoFarmFlight(Config.AutoFarmEnabled)
+        end
         RefreshFarmToggle()
 
         if not Config.AutoFarmEnabled then
@@ -882,6 +888,10 @@ return function(Context)
 
     task.spawn(function()
         while State.Generation == Generation and UI.ScreenGui.Parent do
+            if type(Movement.SetAutoFarmFlight) == "function" then
+                Movement.SetAutoFarmFlight(Config.AutoFarmEnabled)
+            end
+
             if not Config.AutoFarmEnabled then
                 SetFarmAttack(false)
                 task.wait(0.2)
@@ -909,5 +919,8 @@ return function(Context)
         end
 
         StopFarmMotion()
+        if type(Movement.SetAutoFarmFlight) == "function" then
+            Movement.SetAutoFarmFlight(false)
+        end
     end)
 end
