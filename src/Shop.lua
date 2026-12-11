@@ -362,13 +362,14 @@ return function(Context)
                     Name = "Dragon Claw",
                     ToolNames = {"Dragon Claw", "Dragon Breath"},
                     Request = function(Item)
+                        local HadStyleBefore = HasStyleTool(Item)
                         local First, FirstError = InvokeCommF("BlackbeardReward", "DragonClaw", "1")
                         if FirstError then return MakeResult("error", FirstError) end
                         task.wait(0.15)
                         local Second, SecondError = InvokeCommF("BlackbeardReward", "DragonClaw", "2")
                         if SecondError then return MakeResult("error", SecondError) end
                         task.wait(0.25)
-                        return InterpretPurchase(Item, Second, HasStyleTool(Item))
+                        return InterpretPurchase(Item, Second, HadStyleBefore)
                     end,
                 },
                 {
