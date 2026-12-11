@@ -189,9 +189,10 @@ This is a Roblox client-side Remote API inspector, **not** a raw network packet 
 
 ## PvP — Soru Player
 
-- The PvP tab adds an optional **Soru Player** toggle (OFF by default) and a cursor-centered FOV radius (default 120 px, adjustable from 30–300 px). The FOV outline is shown only while the feature is enabled.
-- When the game's normal Soru action sends `ReplicatedStorage.Remotes.CommE:FireServer("Soru", ...)`, the feature checks other living players using camera-to-screen projection, cursor distance, line of sight, and the observed 200-stud range measured from the outgoing source CFrame.
-- When a valid player is found, it rewrites only argument 3 (destination CFrame) to that player's HumanoidRootPart position, preserving the original destination rotation and all other arguments. It forwards the original call once; it does not drop the request and issue a duplicate.
-- When no valid player is found, the original arguments pass through unchanged, so normal Soru targeting remains in control for Parts, terrain, and other destinations.
-- The hook is installed once and its dispatcher is disabled during script reload. This requires executor support for `hookmetamethod`, `getnamecallmethod`, and `newcclosure`. If the Remote Inspector is running, keep SEND ON so its own hook does not suppress the call before Soru Player receives it.
-- Static source review cannot establish server acceptance or the actual landing point. Live testing in a Roblox session is still required.
+- The PvP tab adds an optional **Soru Player** toggle (OFF by default), an R hotkey, and a cursor-centered FOV radius (default 120 px, adjustable from 30–300 px). The FOV outline is shown only while the feature is enabled.
+- While enabled, a persistent namecall hook blocks every game-originated `ReplicatedStorage.Remotes.CommE:FireServer("Soru", ...)` request. Pressing **R** in the script's input handler selects the nearest living player by camera projection and cursor distance, with line-of-sight and a maximum 200-stud root-to-root range.
+- If a player is selected, the module sends one custom Soru request to that player's HumanoidRootPart. If no player qualifies, it raycasts through the cursor and sends Soru to the hit Part / surface only when the hit point is within 200 studs. If neither target exists, no request is sent.
+- The custom request uses the observed argument shape: action, source CFrame, destination CFrame, timestamp, and a newly generated integer token. The exact semantics of the fifth argument have not been confirmed from source; server acceptance must be checked in-game.
+- With the toggle OFF, the hook passes native calls through and the game's original Soru behavior is restored. The hook is installed once and disabled during reload. This requires executor support for `hookmetamethod`, `getnamecallmethod`, and `newcclosure`.
+- If Remote Inspector is running, keep SEND ON. SEND OFF can suppress the custom request even when Soru Player deliberately forwards it through its own hook.
+- Static source review cannot establish server acceptance, client-side effects, cooldown handling, or the actual landing point. Live Roblox verification is required.
