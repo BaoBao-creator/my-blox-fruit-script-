@@ -111,23 +111,17 @@ return function(Context)
     local LEGACY_SUPPORT_NAME = "BF_WaterWalkSupport"
     local PLATFORM_SIZE = Vector3.new(18, 1, 18)
     local PLATFORM_FOOT_OFFSET = 0.75
+    local PLATFORM_RECENTER_DISTANCE = 5
     local DRY_GROUND_CONFIRM_TIME = 0.35
-    local WATER_CHECK_INTERVAL = 0.2
 
     local Platform = nil
     local PlatformY = nil
     local DryGroundSince = nil
-    local LastWaterCheck = 0
-    local IsOverWater = true
     local PlatformCharacter = nil
     local HumanoidDiedConnection = nil
     local CharacterAddedConnection = nil
     local CharacterRemovingConnection = nil
     local WaterConnection = nil
-
-    local WaterRaycastParams = RaycastParams.new()
-    WaterRaycastParams.FilterType = Enum.RaycastFilterType.Exclude
-    WaterRaycastParams.IgnoreWater = false
 
     for _, ExistingPlatform in ipairs(Workspace:GetChildren()) do
         if ExistingPlatform.Name == PLATFORM_NAME then
@@ -169,8 +163,6 @@ return function(Context)
         PlatformY = nil
         PlatformCharacter = nil
         DryGroundSince = nil
-        LastWaterCheck = 0
-        IsOverWater = true
     end
 
     local function CreatePlatform(Character, Root, Humanoid)
@@ -194,29 +186,12 @@ return function(Context)
         Platform.Parent = Workspace
 
         PlatformCharacter = Character
-        IsOverWater = true
-        LastWaterCheck = 0
 
         HumanoidDiedConnection = Humanoid.Died:Connect(function()
             if PlatformCharacter == Character then
                 DestroyPlatform()
             end
         end)
-    end
-
-    local function IsWaterBelow(Character, Root)
-        WaterRaycastParams.FilterDescendantsInstances = { Character, Platform }
-
-        -- Start above the character so the ray can detect the water surface,
-        -- while excluding the local platform and character themselves.
-        local Origin = Root.Position + Vector3.new(0, 8, 0)
-        local Result = Workspace:Raycast(
-            Origin,
-            Vector3.new(0, -80, 0),
-            WaterRaycastParams
-        )
-
-        return Result ~= nil and Result.Material == Enum.Material.Water
     end
 
     local NoclipParts = setmetatable({}, { __mode = "k" })
@@ -312,31 +287,41 @@ return function(Context)
             DestroyPlatform()
         end
 
+        local FloorMaterial = Humanoid.FloorMaterial
         local IsSwimming = Humanoid:GetState() == Enum.HumanoidStateType.Swimming
+            or FloorMaterial == Enum.Material.Water
+
         if not Platform and IsSwimming then
             CreatePlatform(Character, Root, Humanoid)
         end
 
         if Platform then
-            local Now = os.clock()
-            if Now - LastWaterCheck >= WATER_CHECK_INTERVAL then
-                IsOverWater = IsWaterBelow(Character, Root)
-                LastWaterCheck = Now
-            end
+            -- Do not treat Air/unknown contacts or the platform itself as dry land.
+            local IsOnDryGround = not IsSwimming
+                and FloorMaterial ~= Enum.Material.Air
+                and FloorMaterial ~= Enum.Material.Water
+                and FloorMaterial ~= Enum.Material.ForceField
 
-            if IsOverWater then
-                DryGroundSince = nil
-            else
-                DryGroundSince = DryGroundSince or Now
-                if Now - DryGroundSince >= DRY_GROUND_CONFIRM_TIME then
+            if IsOnDryGround then
+                DryGroundSince = DryGroundSince or os.clock()
+                if os.clock() - DryGroundSince >= DRY_GROUND_CONFIRM_TIME then
                     DestroyPlatform()
                     return
                 end
+            else
+                DryGroundSince = nil
             end
 
-            -- Keep the single anchored part directly beneath the player.
-            -- Its Y coordinate stays fixed at the level calculated on water entry.
-            Platform.Position = Vector3.new(Root.Position.X, PlatformY, Root.Position.Z)
+            -- Keep the tested platform stationary while the player is on its surface.
+            -- Recenter only before the character can walk off the 18x18 platform.
+            local HorizontalOffset = Vector3.new(
+                Root.Position.X - Platform.Position.X,
+                0,
+                Root.Position.Z - Platform.Position.Z
+            )
+            if HorizontalOffset.Magnitude >= PLATFORM_RECENTER_DISTANCE then
+                Platform.Position = Vector3.new(Root.Position.X, PlatformY, Root.Position.Z)
+            end
         end
     end)
 
