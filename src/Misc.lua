@@ -113,8 +113,10 @@ return function(Context)
     local PLATFORM_SIZE = Vector3.new(100, 1, 100)
     local SUPPORT_SIZE = Vector3.new(3, 0.5, 3)
     local PLATFORM_RECENTER_DISTANCE = 30
+    local DRY_GROUND_CONFIRM_TIME = 0.35
 
     local Platform = nil
+    local DryGroundSince = nil
     local PlatformSupport = nil
     local PlatformCharacter = nil
     local HumanoidDiedConnection = nil
@@ -150,6 +152,24 @@ return function(Context)
         Platform = nil
         PlatformSupport = nil
         PlatformCharacter = nil
+        DryGroundSince = nil
+    end
+
+    local function GetRootToFeet(Character, Root, Humanoid)
+        local LowestFootBottom = nil
+        for _, PartName in ipairs({ "LeftFoot", "RightFoot", "Left Leg", "Right Leg" }) do
+            local Foot = Character:FindFirstChild(PartName)
+            if Foot and Foot:IsA("BasePart") then
+                local BottomY = Foot.Position.Y - (Foot.Size.Y * 0.5)
+                LowestFootBottom = LowestFootBottom and math.min(LowestFootBottom, BottomY) or BottomY
+            end
+        end
+
+        if LowestFootBottom then
+            return math.max(0.5, Root.Position.Y - LowestFootBottom)
+        end
+
+        return Humanoid.HipHeight + (Root.Size.Y * 0.5)
     end
 
     local function CreatePlatform(Character, Root, Humanoid)
@@ -171,7 +191,7 @@ return function(Context)
         PlatformCharacter = Character
 
         -- Add a dedicated collidable foot pad: some rigs have no collidable body parts.
-        local RootToFeet = Humanoid.HipHeight + (Root.Size.Y * 0.5)
+        local RootToFeet = GetRootToFeet(Character, Root, Humanoid)
         PlatformSupport = Instance.new("Part")
         PlatformSupport.Name = SUPPORT_NAME
         PlatformSupport.Size = SUPPORT_SIZE
@@ -311,9 +331,24 @@ return function(Context)
         end
 
         if Platform then
-            -- Do not raycast through water to the ocean floor, which can falsely classify
-            -- deep water as dry ground and delete the platform.
-            -- Recenter only when the player approaches the edge of the 100x100 surface.
+            -- FloorMaterial identifies the actual contact surface. Ignore Air/Water and
+            -- the platform's own SmoothPlastic; only remove after sustained contact with land.
+            local FloorMaterial = Humanoid.FloorMaterial
+            local IsOnDryGround = FloorMaterial ~= Enum.Material.Air
+                and FloorMaterial ~= Enum.Material.Water
+                and FloorMaterial ~= Platform.Material
+
+            if not IsSwimming and IsOnDryGround then
+                DryGroundSince = DryGroundSince or os.clock()
+                if os.clock() - DryGroundSince >= DRY_GROUND_CONFIRM_TIME then
+                    DestroyPlatform()
+                    return
+                end
+            else
+                DryGroundSince = nil
+            end
+
+            -- Recenter only near the edge of the 100x100 surface, before physics runs.
             local HorizontalOffset = Vector3.new(
                 Root.Position.X - Platform.Position.X,
                 0,
