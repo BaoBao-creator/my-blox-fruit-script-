@@ -384,3 +384,13 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Removed repeated per-frame root CFrame correction. The player is lifted once on platform creation using the current Humanoid HipHeight and root size, then natural collision physics should keep the player standing on the fixed-Y=5 platform.
 - Updated module cache build to `20261211-water-platform-37`.
 - Static verification: PASS (13/13 targeted assertions, including Noclip suspension, single initial lift, natural platform collision, death/respawn teardown, documentation, and build alignment). Luau compiler and live executor/gameplay result: NOT RUN; test the platform in a live server to confirm local collision and water-damage behavior.
+
+
+## Walk on Water — real collision surface revision
+
+- Removed the water raycast/dry-ground test from the active-platform loop. A raycast could hit terrain/ocean floor beneath the water and destroy the platform while the character was still over water.
+- Added a small invisible, massless collidable support pad welded to the active HumanoidRootPart. It is positioned below the feet and remains excluded from Noclip's collision suppression, so the avatar has an actual collidable body part to contact the platform.
+- The platform updates from `RunService.PreSimulation` (Heartbeat fallback) and remains stationary while the player is within its central 30-stud radius. It only recenters near the edge of its 100x100 surface, reducing platform/character feedback.
+- Restored Noclip's normal toggle/AutoFarm behavior; no global Noclip suspension remains.
+- Updated module build to `20261211-water-platform-38`.
+- Static and live verification: pending.
