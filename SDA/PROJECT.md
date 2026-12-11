@@ -20,7 +20,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - \`src/Fruit.lua\` uses the observed \`RF/GachaNetworkRF\` Check/Purchase payloads for Zioles Gacha; Auto Random Fruit waits two hours between automatic attempts and leaves eligibility/payment decisions to the server.
 - \`src/AutoHaki.lua\` checks the active character's \`HasBuso\` marker and rate-limits \`CommF_:InvokeServer("Buso")\` activation requests.
 - \`src/AutoStat.lua\` handles stat batch sizing, priority selection, and allocation.
-- `src/Misc.lua` hosts Auto Haki, Walk on Water, and manual Noclip toggles. Walk on Water creates exactly one invisible local anchored 18×1×18 Part using the tested foot-height offset, keeps it stationary while the player walks on it, recenters horizontally only near its edge, and keeps its initial Y coordinate. Dry-ground cleanup uses Humanoid.FloorMaterial while excluding Air/Water and the platform own ForceField material. No welded support pad is created; cleanup occurs on toggle-off, death, respawn, Auto Farm activation, and reload.
+`src/Misc.lua` hosts Auto Haki, Walk on Water, and manual Noclip toggles. When Walk on Water is enabled, it immediately maintains exactly one invisible local anchored 100×1×100 Part with its top face fixed at world Y=0. It recenters horizontally only near the platform edge; it does not wait for Swimming, inspect FloorMaterial, raycast, create support pads/welds, or move vertically with the player. The Part is removed when disabled, during reload, or while the character root is unavailable, and is recreated after respawn.
 - `src/Config.lua` reads settings versions 1–5 and writes version 6, persisting manual Noclip without restoring the retired NPC-freeze preference.
 - \`logger.lua\` remains standalone. It observes client-visible Remote API calls; it is not a raw packet capture.
 
@@ -54,7 +54,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 
 ## Loader lifecycle and safe reload
-- `main.lua` build `20261211-single-water-platform-40` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
+- `main.lua` build `20261211-water-surface-y0-42` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
 - `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
 - Reload remains in the current game server. Session-only Auto Farm, Auto Stat, Fast Attack, and Auto Random Fruit are not automatically resumed; a Sea 2 teleport resume flag remains supported. Saved preferences are retained.
