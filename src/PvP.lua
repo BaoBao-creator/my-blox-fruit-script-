@@ -453,7 +453,7 @@ return function(Context)
             CFrame.new(DestinationPosition) * SourceCFrame.Rotation
 
         -- The observed fifth argument is a changing nine-digit value; generate a fresh request token.
-        local RequestToken = RandomGenerator:NextInteger(1, 1000000000)
+        local RequestToken = RandomGenerator:NextInteger(100000000, 999999999)
         local RequestTimestamp = tick()
 
         -- The hook suppresses all other Soru calls while enabled. This scoped bypass permits only this send.
