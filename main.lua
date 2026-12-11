@@ -16,7 +16,36 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
-local MODULE_BUILD = "20261211-antigravity-noclip-34"
+local MAIN_URL = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"
+local MODULE_BUILD = "20261211-safe-reload-35"
+
+local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
+Env.BloxFruitLoaderToken = LoaderToken
+
+local function ReloadScript()
+    if Env.BloxFruitReloadBusy == true then
+        return false
+    end
+
+    Env.BloxFruitReloadBusy = true
+    task.spawn(function()
+        local Success, ErrorMessage = pcall(function()
+            local Source = game:HttpGet(MAIN_URL .. "?build=" .. MODULE_BUILD)
+            local Chunk, CompileError = loadstring(Source)
+            assert(Chunk, CompileError or "loader compile failed")
+            Chunk()
+        end)
+
+        Env.BloxFruitReloadBusy = false
+        if not Success then
+            warn("[BF Control] Reload failed: " .. tostring(ErrorMessage))
+        end
+    end)
+
+    return true
+end
+
+Env.BloxFruitReload = ReloadScript
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
@@ -53,6 +82,12 @@ local AutoFarmFactory = LoadModule("AutoFarm")
 local AutoHakiFactory = LoadModule("AutoHaki")
 local MiscFactory = LoadModule("Misc")
 
+-- Ignore an older loader invocation if another execution began while modules were downloading.
+if Env.BloxFruitLoaderToken ~= LoaderToken then
+    warn("[BF Control] Loader superseded by a newer execution; skipping initialization.")
+    return
+end
+
 local Shared = ConfigFactory(Env)
 if Env.BloxFruitResumeAutoFarmAfterSea2 == true then
     Shared.State.ResumeAutoFarmAfterSea2 = true
@@ -68,6 +103,7 @@ local Context = {
     StatLabels = Shared.StatLabels,
     KeepUIConnection = Shared.KeepUIConnection,
     SaveSettings = Shared.SaveSettings,
+    ReloadScript = ReloadScript,
 
     LocalPlayer = LocalPlayer,
     CoreGui = CoreGui,
@@ -98,4 +134,5 @@ FruitFactory(Context)
 AutoFarmFactory(Context)
 AutoHakiFactory(Context)
 
-warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Auto Farm, Fast Attack, Misc, Shop, Fruit, and Settings are ready.")
+Env.BloxFruitActiveBuild = MODULE_BUILD
+warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Use getgenv().BloxFruitReload() or Misc > Reload Script to update in the same server.")
