@@ -375,3 +375,12 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Platform ownership is tied to the active Character/Humanoid. It is destroyed on Humanoid.Died, CharacterRemoving/CharacterAdded, disabling the toggle, dry-ground detection, Auto Farm activation, and loader cleanup. A respawned character can create a new platform when it enters water.
 - Updated module cache build to `20261211-water-platform-36`.
 - Static source/structure checks: PASS (17/17 targeted assertions, including valid STRUCTURE.json and loader build alignment). Luau compiler/executor tests were not run. Live executor/gameplay behavior, including whether the client-only platform fully prevents server-credited Devil Fruit water damage, remains unverified.
+
+
+## Walk on Water jitter fix
+
+- Root cause confirmed in current code: the Noclip Stepped worker disabled collision on every character BasePart even while Walk on Water was active; meanwhile `HoldAbovePlatform` repeatedly teleported the root upward each Heartbeat. These mechanisms could fight the Humanoid swimming/physics controller and produce a fall/warp loop.
+- `WaterPlatformActive` now temporarily suspends Noclip while the platform exists. The UI shows `PAUSED` if a configured Noclip mode is suspended; the user's manual preference is retained and re-applied after platform cleanup.
+- Removed repeated per-frame root CFrame correction. The player is lifted once on platform creation using the current Humanoid HipHeight and root size, then natural collision physics should keep the player standing on the fixed-Y=5 platform.
+- Updated module cache build to `20261211-water-platform-37`.
+- Static verification and live executor result: pending.
