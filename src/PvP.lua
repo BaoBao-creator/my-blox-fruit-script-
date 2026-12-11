@@ -399,7 +399,8 @@ return function(Context)
 
                 if HookState.enabled
                     and Method == "FireServer"
-                    and Self == CommE then
+                    and Self == CommE
+                    and HookState.remote == CommE then
                     local IsExecutorCall = false
                     if type(checkcaller) == "function" then
                         local CheckSuccess, CheckResult = pcall(checkcaller)
