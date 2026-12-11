@@ -380,7 +380,8 @@ return function(Context)
     end
 
     local function InstallHook()
-        if HookState.installed then
+        -- A place/character transition can replace CommE; install for the new RemoteEvent only then.
+        if HookState.installed and HookState.remote == CommE then
             return true
         end
 
@@ -428,6 +429,7 @@ return function(Context)
 
         if Success then
             HookState.installed = true
+            HookState.remote = CommE
             HookState.error = nil
             return true
         end
