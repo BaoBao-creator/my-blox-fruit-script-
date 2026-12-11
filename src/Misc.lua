@@ -73,16 +73,12 @@ return function(Context)
             or Colors.PanelHover
     end
 
-    local WaterPlatformActive = false
-
     local function RefreshNoclipToggle(Button)
         local ManualEnabled = Config.NoclipEnabled == true
         local FarmForced = Config.AutoFarmEnabled == true
         local IsActive = ManualEnabled or FarmForced
-        local SuspendedForWater = WaterPlatformActive and IsActive
 
-        Button.Text = SuspendedForWater and "PAUSED"
-            or (ManualEnabled and "ON" or (FarmForced and "AUTO" or "OFF"))
+        Button.Text = ManualEnabled and "ON" or (FarmForced and "AUTO" or "OFF")
         Button.TextColor3 = IsActive and Colors.Text or Colors.Muted
         Button.BackgroundColor3 = IsActive
             and Color3.fromRGB(70, 73, 80)
@@ -112,11 +108,14 @@ return function(Context)
     RefreshNoclipToggle(NoclipButton)
 
     local PLATFORM_NAME = "BF_WaterWalkPlatform"
+    local SUPPORT_NAME = "BF_WaterWalkSupport"
     local PLATFORM_Y = 5
     local PLATFORM_SIZE = Vector3.new(100, 1, 100)
-    local PLATFORM_ROOT_OFFSET = 3
+    local SUPPORT_SIZE = Vector3.new(3, 0.5, 3)
+    local PLATFORM_RECENTER_DISTANCE = 30
 
     local Platform = nil
+    local PlatformSupport = nil
     local PlatformCharacter = nil
     local HumanoidDiedConnection = nil
     local CharacterAddedConnection = nil
@@ -136,6 +135,12 @@ return function(Context)
             HumanoidDiedConnection = nil
         end
 
+        if PlatformSupport then
+            pcall(function()
+                PlatformSupport:Destroy()
+            end)
+        end
+
         if Platform then
             pcall(function()
                 Platform:Destroy()
@@ -143,31 +148,8 @@ return function(Context)
         end
 
         Platform = nil
+        PlatformSupport = nil
         PlatformCharacter = nil
-        WaterPlatformActive = false
-        RefreshNoclipToggle(NoclipButton)
-    end
-
-    local function GetSurfaceBelow(Character, Root)
-        local Params = RaycastParams.new()
-        Params.FilterType = Enum.RaycastFilterType.Exclude
-        Params.IgnoreWater = false
-
-        local Exclusions = { Character }
-        if Platform then
-            Exclusions[#Exclusions + 1] = Platform
-        end
-        Params.FilterDescendantsInstances = Exclusions
-
-        local Success, Result = pcall(function()
-            return Workspace:Raycast(
-                Root.Position + Vector3.new(0, 6, 0),
-                Vector3.new(0, -48, 0),
-                Params
-            )
-        end)
-
-        return Success and Result or nil
     end
 
     local function CreatePlatform(Character, Root, Humanoid)
@@ -178,16 +160,35 @@ return function(Context)
         Platform.Size = PLATFORM_SIZE
         Platform.Anchored = true
         Platform.CanCollide = true
-        Platform.CanTouch = false
-        Platform.CanQuery = false
+        Platform.CanTouch = true
+        Platform.CanQuery = true
         Platform.CastShadow = false
         Platform.Transparency = 1
         Platform.Material = Enum.Material.SmoothPlastic
         Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
+        Platform.CollisionGroup = Root.CollisionGroup
         Platform.Parent = Workspace
         PlatformCharacter = Character
-        WaterPlatformActive = true
-        RefreshNoclipToggle(NoclipButton)
+
+        -- Add a dedicated collidable foot pad: some rigs have no collidable body parts.
+        local RootToFeet = Humanoid.HipHeight + (Root.Size.Y * 0.5)
+        PlatformSupport = Instance.new("Part")
+        PlatformSupport.Name = SUPPORT_NAME
+        PlatformSupport.Size = SUPPORT_SIZE
+        PlatformSupport.Transparency = 1
+        PlatformSupport.Anchored = false
+        PlatformSupport.Massless = true
+        PlatformSupport.CanCollide = true
+        PlatformSupport.CanTouch = false
+        PlatformSupport.CanQuery = false
+        PlatformSupport.CollisionGroup = Root.CollisionGroup
+        PlatformSupport.CFrame = Root.CFrame * CFrame.new(0, -RootToFeet, 0)
+        PlatformSupport.Parent = Character
+
+        local SupportWeld = Instance.new("WeldConstraint")
+        SupportWeld.Part0 = Root
+        SupportWeld.Part1 = PlatformSupport
+        SupportWeld.Parent = PlatformSupport
 
         HumanoidDiedConnection = Humanoid.Died:Connect(function()
             if PlatformCharacter == Character then
@@ -195,13 +196,11 @@ return function(Context)
             end
         end)
 
-        -- Lift only once when creating the platform. Repeated CFrame corrections
-        -- fight the Humanoid swimming controller and cause visible vertical jitter.
-        local RootToFeet = Humanoid.HipHeight + (Root.Size.Y * 0.5)
-        local StandingRootY = PLATFORM_Y + (PLATFORM_SIZE.Y * 0.5) + RootToFeet
+        -- Lift once so the support pad rests on the platform.
+        local PlatformTop = PLATFORM_Y + (PLATFORM_SIZE.Y * 0.5)
+        local StandingRootY = PlatformTop + (SUPPORT_SIZE.Y * 0.5) + RootToFeet
         if Root.Position.Y < StandingRootY then
             Root.CFrame = Root.CFrame + Vector3.new(0, StandingRootY - Root.Position.Y, 0)
-
             local Velocity = Root.AssemblyLinearVelocity
             if Velocity.Y < 0 then
                 Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
@@ -220,7 +219,7 @@ return function(Context)
     local NoclipConnection = nil
 
     local function TrackNoclipPart(Part)
-        if not Part:IsA("BasePart") then
+        if not Part:IsA("BasePart") or Part.Name == SUPPORT_NAME then
             return
         end
 
@@ -278,7 +277,8 @@ return function(Context)
 
     State.StopNoclip = StopNoclip
 
-    WaterConnection = RunService.Heartbeat:Connect(function()
+    local WaterStepSignal = RunService.PreSimulation or RunService.Heartbeat
+    WaterConnection = WaterStepSignal:Connect(function()
         if State.Generation ~= Generation or not UI.ScreenGui.Parent then
             DestroyPlatform()
             if WaterConnection then
@@ -306,21 +306,21 @@ return function(Context)
         end
 
         local IsSwimming = Humanoid:GetState() == Enum.HumanoidStateType.Swimming
-        local Surface = GetSurfaceBelow(Character, Root)
-        local IsWaterBelow = Surface and Surface.Material == Enum.Material.Water
-
-        -- Create immediately on the first swimming frame; the platform is above sea level.
         if not Platform and IsSwimming then
             CreatePlatform(Character, Root, Humanoid)
         end
 
         if Platform then
-            if IsSwimming or IsWaterBelow or Surface == nil then
-                -- Move only the platform. The character is no longer teleported every frame;
-                -- normal collision physics keeps it standing on the platform.
+            -- Do not raycast through water to the ocean floor, which can falsely classify
+            -- deep water as dry ground and delete the platform.
+            -- Recenter only when the player approaches the edge of the 100x100 surface.
+            local HorizontalOffset = Vector3.new(
+                Root.Position.X - Platform.Position.X,
+                0,
+                Root.Position.Z - Platform.Position.Z
+            )
+            if HorizontalOffset.Magnitude >= PLATFORM_RECENTER_DISTANCE then
                 Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
-            else
-                DestroyPlatform()
             end
         end
     end)
@@ -376,11 +376,8 @@ return function(Context)
             RefreshNoclipToggle(NoclipButton)
         end
 
-        -- Walk on Water requires normal character collision against its local platform.
-        -- Suspend manual/AutoFarm Noclip while the platform exists, then restore it after cleanup.
-        local ShouldEnable = (Config.NoclipEnabled == true or AutoFarmEnabled)
-            and not WaterPlatformActive
-        if NoclipActive and (NoclipCharacter ~= Character or not ShouldEnable) then
+        local ShouldEnable = Config.NoclipEnabled == true or AutoFarmEnabled
+        if NoclipActive and NoclipCharacter ~= Character then
             RestoreNoclip()
         end
 
