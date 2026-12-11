@@ -58,3 +58,9 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
 - `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
 - Reload remains in the current game server. Session-only Auto Farm, Auto Stat, Fast Attack, and Auto Random Fruit are not automatically resumed; a Sea 2 teleport resume flag remains supported. Saved preferences are retained.
+
+
+## PvP Soru Player
+- `src/PvP.lua` adds the optional PvP tab feature. It intercepts only the game's `CommE:FireServer("Soru", ...)` call while enabled, selects the nearest visible player inside the cursor-centered screen-space FOV and 200-stud range, and rewrites destination CFrame argument 3 to the target HumanoidRootPart while preserving rotation and remaining arguments.
+- With no valid player, the original Soru arguments pass through unchanged. The module uses a single persistent dispatcher hook, disables its handler during reload, and starts OFF. FOV is session-only (default 120 px, range 30–300 px).
+- Target selection and the 200-stud cap are based on client-side observations. Live executor/server acceptance and actual Soru landing remain unverified.
