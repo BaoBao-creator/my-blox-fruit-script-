@@ -436,7 +436,12 @@ return function(Context)
         ReloadButton.Text = "LOADING"
         ReloadButton.Active = false
 
-        local Started = Context.ReloadScript()
+        local Started = Context.ReloadScript(function(Success)
+            if not Success and ReloadButton.Parent then
+                ReloadButton.Text = "RETRY"
+                ReloadButton.Active = true
+            end
+        end)
         if not Started and ReloadButton.Parent then
             ReloadButton.Text = "BUSY"
             ReloadButton.Active = true
