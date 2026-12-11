@@ -36,6 +36,80 @@ return function(Context)
                 },
             },
         },
+        {
+            Name = "Fighting Styles",
+            Subtitle = "Purchase all 11 fighting styles",
+            Items = {
+                {
+                    Name = "Dark Step",
+                    Request = function()
+                        return CommF:InvokeServer("BuyBlackLeg")
+                    end,
+                },
+                {
+                    Name = "Electro",
+                    Request = function()
+                        return CommF:InvokeServer("BuyElectro")
+                    end,
+                },
+                {
+                    Name = "Water Kung Fu",
+                    Request = function()
+                        return CommF:InvokeServer("BuyFishmanKarate")
+                    end,
+                },
+                {
+                    Name = "Dragon Claw",
+                    Request = function()
+                        CommF:InvokeServer("BlackbeardReward", "DragonClaw", "1")
+                        return CommF:InvokeServer("BlackbeardReward", "DragonClaw", "2")
+                    end,
+                },
+                {
+                    Name = "Superhuman",
+                    Request = function()
+                        return CommF:InvokeServer("BuySuperhuman")
+                    end,
+                },
+                {
+                    Name = "Death Step",
+                    Request = function()
+                        return CommF:InvokeServer("BuyDeathStep")
+                    end,
+                },
+                {
+                    Name = "Sharkman Karate",
+                    Request = function()
+                        return CommF:InvokeServer("BuySharkmanKarate")
+                    end,
+                },
+                {
+                    Name = "Electric Claw",
+                    Request = function()
+                        return CommF:InvokeServer("BuyElectricClaw")
+                    end,
+                },
+                {
+                    Name = "Dragon Talon",
+                    Request = function()
+                        return CommF:InvokeServer("BuyDragonTalon")
+                    end,
+                },
+                {
+                    Name = "Godhuman",
+                    Request = function()
+                        return CommF:InvokeServer("BuyGodhuman")
+                    end,
+                },
+                {
+                    Name = "Sanguine Art",
+                    Request = function()
+                        CommF:InvokeServer("BuySanguineArt", true)
+                        return CommF:InvokeServer("BuySanguineArt")
+                    end,
+                },
+            },
+        },
     }
 
     local Scroll = Create("ScrollingFrame", {
