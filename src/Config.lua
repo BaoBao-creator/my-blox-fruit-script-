@@ -154,16 +154,29 @@ return function(Env)
         Env.BloxFruitCoreState = State
     end
 
-    -- Clean up the previous generation before disconnecting its worker connections.
-    -- Restore character collisions and remove movement forces when the loader is rerun.
+    -- Persist any debounced setting changes before invalidating the old generation.
+    if type(State.FlushSettings) == "function" then
+        pcall(State.FlushSettings)
+    end
+
+    -- Invalidate old workers before cleanup so no new cycles start during reload.
+    State.Generation = (State.Generation or 0) + 1
+
+    -- Explicitly stop movement/misc systems before disconnecting their shared events.
+    if type(State.StopMisc) == "function" then
+        pcall(State.StopMisc)
+    end
     if type(State.StopMovement) == "function" then
         pcall(State.StopMovement)
     end
     if type(State.StopNoclip) == "function" then
         pcall(State.StopNoclip)
     end
+
+    State.StopMisc = nil
     State.StopMovement = nil
     State.StopNoclip = nil
+    State.FlushSettings = nil
 
     -- One-time compatibility cleanup: restore properties saved by older freeze
     -- versions, then discard their obsolete NPC state.
@@ -212,7 +225,6 @@ return function(Env)
     end
     State.UIConnections = {}
 
-    State.Generation = (State.Generation or 0) + 1
     State.Config = Config
     State.TargetCount = 0
 
@@ -224,6 +236,53 @@ return function(Env)
     end
 
     local SaveQueued = false
+
+    local function WriteSettingsNow()
+        if not HasFileStorage or State.Generation ~= Generation then
+            return false
+        end
+
+        local Data = {
+            Version = SETTINGS_VERSION,
+            AttackSpeed = Config.AttackSpeed,
+            AttackRange = Config.AttackRange,
+            AutoStatAmount = Config.AutoStatAmount,
+            AutoStatPriority = {
+                Config.AutoStatPriority[1],
+                Config.AutoStatPriority[2],
+                Config.AutoStatPriority[3],
+            },
+            FarmWeapon = Config.FarmWeapon,
+            FarmBringDistance = Config.FarmBringDistance,
+            AutoHakiEnabled = Config.AutoHakiEnabled == true,
+            WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true,
+            NoclipEnabled = Config.NoclipEnabled == true,
+            AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
+        }
+
+        local EncodeSuccess, Encoded = pcall(function()
+            return HttpService:JSONEncode(Data)
+        end)
+        if not EncodeSuccess then
+            warn("[BF Control] Could not encode settings: " .. tostring(Encoded))
+            return false
+        end
+
+        local WriteSuccess, WriteError = pcall(writefile, SETTINGS_FILE, Encoded)
+        if not WriteSuccess then
+            warn("[BF Control] Could not save settings: " .. tostring(WriteError))
+            return false
+        end
+
+        return true
+    end
+
+    local function FlushSettings()
+        SaveQueued = false
+        return WriteSettingsNow()
+    end
+
+    State.FlushSettings = FlushSettings
 
     local function SaveSettings()
         if not HasFileStorage then
@@ -237,40 +296,7 @@ return function(Env)
         SaveQueued = true
         task.delay(0.7, function()
             SaveQueued = false
-            if State.Generation ~= Generation then
-                return
-            end
-
-            local Data = {
-                Version = SETTINGS_VERSION,
-                AttackSpeed = Config.AttackSpeed,
-                AttackRange = Config.AttackRange,
-                AutoStatAmount = Config.AutoStatAmount,
-                AutoStatPriority = {
-                    Config.AutoStatPriority[1],
-                    Config.AutoStatPriority[2],
-                    Config.AutoStatPriority[3],
-                },
-                FarmWeapon = Config.FarmWeapon,
-                FarmBringDistance = Config.FarmBringDistance,
-                AutoHakiEnabled = Config.AutoHakiEnabled == true,
-                WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true,
-                NoclipEnabled = Config.NoclipEnabled == true,
-                AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
-            }
-
-            local EncodeSuccess, Encoded = pcall(function()
-                return HttpService:JSONEncode(Data)
-            end)
-            if not EncodeSuccess then
-                warn("[BF Control] Could not encode settings: " .. tostring(Encoded))
-                return
-            end
-
-            local WriteSuccess, WriteError = pcall(writefile, SETTINGS_FILE, Encoded)
-            if not WriteSuccess then
-                warn("[BF Control] Could not save settings: " .. tostring(WriteError))
-            end
+            WriteSettingsNow()
         end)
 
         return true
