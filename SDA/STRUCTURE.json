@@ -41,7 +41,7 @@
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "PvP.lua": "Adds cursor-FOV player targeting for the game's Soru request; rewrites only the destination CFrame for a visible target within 200 studs, otherwise passes the original request through, with a reload-safe single hook."
+    "PvP.lua": "Adds R-driven Soru Player targeting: blocks native CommE Soru requests while enabled, selects a visible cursor-FOV player within 200 studs or raycast Part/surface fallback, and sends one scoped custom request."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
