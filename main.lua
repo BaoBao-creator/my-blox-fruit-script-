@@ -22,7 +22,7 @@ local MODULE_BUILD = "20261211-safe-reload-35"
 local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
 Env.BloxFruitLoaderToken = LoaderToken
 
-local function ReloadScript()
+local function ReloadScript(OnFinished)
     if Env.BloxFruitReloadBusy == true then
         return false
     end
@@ -40,6 +40,10 @@ local function ReloadScript()
         Env.BloxFruitReloadBusy = false
         if not Success then
             warn("[BF Control] Reload failed: " .. tostring(ErrorMessage))
+        end
+
+        if type(OnFinished) == "function" then
+            pcall(OnFinished, Success, ErrorMessage)
         end
     end)
 
