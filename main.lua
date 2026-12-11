@@ -17,7 +17,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
 local MAIN_URL = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"
-local MODULE_BUILD = "20261211-shop-fighting-styles-43"
+local MODULE_BUILD = "20261211-shop-dialogue-flow-44"
 
 local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
 Env.BloxFruitLoaderToken = LoaderToken
