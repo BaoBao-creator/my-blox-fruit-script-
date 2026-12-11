@@ -149,13 +149,16 @@ return function(Context)
         return false
     end
 
-    local function InterpretPurchase(Item, Value)
+    local function InterpretPurchase(Item, Value, HadStyleBefore)
         if Value == 1 or Value == true then
             return MakeResult("success", Item.Name .. " purchase accepted by server.", Value)
         end
 
         if IsCommFPathEcho(Value) and HasStyleTool(Item) then
-            return MakeResult("success", Item.Name .. " is present in Character/Backpack.", Value)
+            if HadStyleBefore then
+                return MakeResult("blocked", "You already have " .. Item.Name .. " in Character/Backpack.", Value)
+            end
+            return MakeResult("success", Item.Name .. " appeared in Character/Backpack.", Value)
         end
 
         local Message = Item.ResultMessages and Item.ResultMessages[Value]
@@ -175,6 +178,7 @@ return function(Context)
     end
 
     local function BuyStyle(Item)
+        local HadStyleBefore = HasStyleTool(Item)
         local Ready, PrepareError = PrepareNPC(Item)
         if not Ready then
             return MakeResult("blocked", PrepareError)
@@ -278,7 +282,7 @@ return function(Context)
         end
 
         task.wait(0.25)
-        return InterpretPurchase(Item, Purchased)
+        return InterpretPurchase(Item, Purchased, HadStyleBefore)
     end
 
     local ShopGroups = {
@@ -357,16 +361,14 @@ return function(Context)
                 {
                     Name = "Dragon Claw",
                     ToolNames = {"Dragon Claw", "Dragon Breath"},
-                    Request = function()
+                    Request = function(Item)
                         local First, FirstError = InvokeCommF("BlackbeardReward", "DragonClaw", "1")
                         if FirstError then return MakeResult("error", FirstError) end
                         task.wait(0.15)
                         local Second, SecondError = InvokeCommF("BlackbeardReward", "DragonClaw", "2")
                         if SecondError then return MakeResult("error", SecondError) end
-                        if Second == 1 or Second == true then
-                            return MakeResult("success", "Dragon Claw purchase accepted by server.", Second)
-                        end
-                        return MakeResult("unknown", "Dragon Claw: " .. ServerValueText(Second), Second)
+                        task.wait(0.25)
+                        return InterpretPurchase(Item, Second, HasStyleTool(Item))
                     end,
                 },
                 {
