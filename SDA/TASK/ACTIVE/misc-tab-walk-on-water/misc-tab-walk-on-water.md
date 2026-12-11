@@ -56,3 +56,12 @@ Verify the new build in the executor: entering water, walking across it, reachin
 - Static source review: PASS for one Part creation path, no active support-pad creation/weld, PreSimulation following, toggle/death/respawn/Auto Farm/reload cleanup, and loader cache version update.
 - Luau compiler: NOT RUN. Integrated live Roblox executor test: NOT RUN; the standalone Part test is confirmed by the user, but the integrated feature still needs a gameplay check.
 - Next: reload the script in-game and test entering water, walking continuously, reaching shore, toggling OFF, respawning, and Noclip/Auto Farm interactions.
+
+
+## Follow-up correction — 2026-12-11
+- User reported the integrated build 40 did not work although the standalone Part test did.
+- Identified two unverified differences from the test: the integrated version moved the anchored Part every PreSimulation frame, and a failed/non-water raycast was treated as proof of dry land, deleting the Part after 0.35s.
+- Removed raycast cleanup. Creation now accepts either Swimming state or FloorMaterial=Water. Shore cleanup uses FloorMaterial and ignores Air, Water, and ForceField (the platform's own material).
+- Restored stationary-platform behavior: keep the 18×18 Part fixed while the player walks on it and recenter only when the player is 5 studs from its center, keeping a margin before reaching the edge.
+- Increased loader cache build to `20261211-single-water-platform-41`.
+- Live integration remains NOT RUN. Static checks to confirm one Part and no support pad remain necessary.
