@@ -33,8 +33,9 @@ return function(Context)
     end
 
     local function InvokeCommF(...)
+        local Args = table.pack(...)
         local Success, Result = pcall(function()
-            return CommF:InvokeServer(...)
+            return CommF:InvokeServer(table.unpack(Args, 1, Args.n))
         end)
         if not Success then
             return nil, tostring(Result)
