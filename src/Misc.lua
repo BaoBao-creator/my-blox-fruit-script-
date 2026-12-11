@@ -95,7 +95,7 @@ return function(Context)
     local WaterButton = CreateToggleCard(
         384,
         "Walk on Water",
-        "100x100 invisible platform follows at Y=5",
+        "Semi-transparent platform follows at Y=5",
         Config.WalkOnWaterEnabled == true
     )
 
@@ -183,7 +183,7 @@ return function(Context)
         Platform.CanTouch = true
         Platform.CanQuery = true
         Platform.CastShadow = false
-        Platform.Transparency = 1
+        Platform.Transparency = 0.5
         Platform.Material = Enum.Material.SmoothPlastic
         Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
         Platform.CollisionGroup = Root.CollisionGroup
@@ -195,7 +195,7 @@ return function(Context)
         PlatformSupport = Instance.new("Part")
         PlatformSupport.Name = SUPPORT_NAME
         PlatformSupport.Size = SUPPORT_SIZE
-        PlatformSupport.Transparency = 1
+        PlatformSupport.Transparency = 0.5
         PlatformSupport.Anchored = false
         PlatformSupport.Massless = true
         PlatformSupport.CanCollide = true

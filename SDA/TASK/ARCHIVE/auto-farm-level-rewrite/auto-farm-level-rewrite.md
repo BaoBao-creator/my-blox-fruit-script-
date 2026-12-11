@@ -1,6 +1,6 @@
 # Auto Farm Level — rewrite from scratch
 
-Status: ACTIVE
+Status: PAUSED
 
 ## Goal
 Implement and stabilize the quest-driven Auto Farm Level feature as a modular runtime system integrated with Fast Attack, UI, and settings architecture.
@@ -402,3 +402,8 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - A platform is no longer removed based on a downward raycast that can hit terrain under the sea. It is removed only after 0.35 seconds of sustained non-Air, non-Water, non-platform-floor contact while the Humanoid is not Swimming.
 - Updated module build to `20261211-water-platform-39`.
 - Static verification and live gameplay result: pending.
+
+
+## Handoff — paused for Walk on Water diagnostic (2026-12-11)
+- Paused this task without changing its implementation; resume after the independent Walk on Water diagnostic is complete.
+- Existing Auto Farm implementation and pending live gameplay verification are preserved.

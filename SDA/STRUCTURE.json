@@ -37,7 +37,7 @@
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
     "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote.",
-    "Misc.lua": "Hosts Auto Haki, a fixed-Y=5 100x100 Walk on Water platform with a welded collidable foot support pad positioned from actual foot bounds, pre-physics edge recentering, sustained dry-ground cleanup, Noclip-compatible pad exclusion, and death/respawn/reload cleanup; also provides Noclip and Reload Script controls.",
+    "Misc.lua": "Hosts Auto Haki, a fixed-Y=5 100x100 Walk on Water platform and welded collidable foot support pad (both Transparency=0.5 for visual diagnostics), pre-physics edge recentering, sustained dry-ground cleanup, Noclip-compatible pad exclusion, and death/respawn/reload cleanup; also provides Noclip and Reload Script controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls."
   },
@@ -49,19 +49,19 @@
         "ui-resize-and-layout": {
           "ui-resize-and-layout.md": "Completed resizable, scrollable control-window redesign and draggable square minimize/restore button; live Roblox input test remains unverified."
         },
-        "misc-tab-walk-on-water": {
-          "misc-tab-walk-on-water.md": "Paused Misc tab and Walk on Water feature; static checks passed, live runtime verification remains pending."
-        },
         "tween-entrance-shortcuts": {
           "tween-entrance-shortcuts.md": "Paused source-aware Sky 1/2 and Sea 1/2/3 entrance routing; M1 click input and fallback recorded, live portal verification remains pending."
         },
         "fruit-auto-random": {
           "fruit-auto-random.md": "Completed Fruit tab and Zioles Gacha automation; user confirmed Random Fruit works in a live session."
+        },
+        "auto-farm-level-rewrite": {
+          "auto-farm-level-rewrite.md": "Active Auto Farm speed and Bring stability work; FastAttack is target-name-driven, NPC immobilization was removed after user-confirmed visual desynchronization, Bring keeps position verification and retry cooldown, and SeaUnlock handles Level 700+ progression. Live gameplay verification remains pending."
         }
       },
       "ACTIVE": {
-        "auto-farm-level-rewrite": {
-          "auto-farm-level-rewrite.md": "Active Auto Farm speed and Bring stability work; FastAttack is target-name-driven, NPC immobilization was removed after user-confirmed visual desynchronization, Bring keeps position verification and retry cooldown, and SeaUnlock handles Level 700+ progression. Live gameplay verification remains pending."
+        "misc-tab-walk-on-water": {
+          "misc-tab-walk-on-water.md": "Active Walk on Water diagnostic: both the 100x100 platform and welded foot support pad are semi-transparent (Transparency=0.5) for visual inspection; collision and movement logic are unchanged."
         }
       }
     }

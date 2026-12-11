@@ -1,6 +1,6 @@
 # Misc tab and Walk on Water
 
-Status: PAUSED
+Status: ACTIVE
 
 ## Goal
 Group Auto Stat, Auto Haki, and Walk on Water under one Misc tab, while keeping Farm, Attack, Shop, and Settings separate.
@@ -37,3 +37,11 @@ Verify the new build in the executor: entering water, walking across it, reachin
 - Implementation and static checks are recorded above.
 - Live testing remains pending for swimming entry/exit, moving to shore, toggle OFF, respawn, Auto Haki, Auto Stat, and Auto Farm interaction.
 - Resume this task before further changes to Walk on Water or its Misc controls; do not duplicate it while the entrance-shortcut task is active.
+
+
+## Diagnostic update — 2026-12-11
+- Resumed after the user reported unreliable Walk on Water behavior.
+- Set both the 100×100 anchored platform and welded foot support pad to `Transparency = 0.5` so their positions and contact geometry are visible during testing.
+- Kept collision, anchoring, positioning, swimming detection, recentering, cleanup, and Noclip interaction unchanged.
+- Next: live executor test while entering water and walking; observe whether both parts appear in the expected positions and whether the character remains supported. Use those observations to guide the next fix.
+- Verification: source-level review only; live Roblox executor test remains pending.
