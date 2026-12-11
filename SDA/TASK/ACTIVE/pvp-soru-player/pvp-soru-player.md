@@ -3,28 +3,32 @@
 Status: ACTIVE
 
 ## Goal
-Add a PvP tab with an optional Soru Player mode. When the game's normal Soru request is made, select the nearest visible player near the mouse cursor and redirect the existing request to that player's HumanoidRootPart when the target is within 200 studs. Otherwise preserve the game's original request.
+Add an optional PvP Soru Player mode that blocks native game Soru remotes while enabled and handles R directly. It should prioritize a player near the cursor within FOV and 200 studs; otherwise target a cursor raycast hit Part/surface within 200 studs.
 
 ## Scope
 - Add the PvP page to the shared UI.
-- Add a session-only Soru Player toggle and adjustable cursor FOV.
-- Install a persistent, generation-safe namecall hook that rewrites only the game's `CommE:FireServer("Soru", ...)` request; never send a duplicate request.
-- Keep the game's original Soru arguments unchanged when no valid target is found.
+- Add a session-only Soru Player toggle, R hotkey, and adjustable cursor FOV.
+- Install one persistent namecall hook that suppresses game-originated `CommE:FireServer("Soru", ...)` calls while enabled.
+- Allow only the module's scoped custom Soru request through the hook.
+- Preserve native Soru behavior when the toggle is OFF.
 - Update README and SDA architecture/map notes.
 
 ## Decisions
 - Default OFF; FOV defaults to 120 screen pixels and is configurable from 30–300.
-- Target selection uses camera projection, cursor distance, line-of-sight, and the observed 200-stud Soru range measured from argument 2's source CFrame.
-- Redirect only argument 3 (destination CFrame), preserving the original destination rotation, source, timestamp, and remaining arguments.
-- The outgoing game request is rewritten and forwarded once; it is not suppressed and replayed as a second request.
-- The hook dispatcher is kept in the executor environment across reloads, is disabled during teardown, and can rebind if the CommE instance changes.
+- R is handled by `UserInputService.InputBegan`; typing into a focused TextBox does not trigger Soru.
+- Player selection uses camera projection, cursor distance, line-of-sight, and a 200-stud root-to-root range.
+- When no player qualifies, cursor raycast fallback sends Soru to a hit Part/surface within 200 studs; no hit means no custom request.
+- Custom Remote argument shape is based on the observed log: `"Soru", source CFrame, destination CFrame, tick(), random integer`. The fifth argument's exact semantics remain UNVERIFIED.
+- The custom request preserves source/destination rotation from the local root and sends once through a scoped hook bypass.
+- Legacy rewrite hook state is explicitly disabled; the new dispatcher is stored in the executor environment and remains single-install across reloads.
 
 ## Implementation
-- Added `src/PvP.lua`, the PvP tab/page, loader integration, and reload cleanup.
+- Added `src/PvP.lua`, PvP tab/page, loader integration, and reload cleanup.
 - Updated README, PROJECT.md, and STRUCTURE.json.
 - Added a visible cursor-centered FOV outline while Soru Player is enabled.
 
 ## Verification
-- PASS: static checks confirmed loader/module wiring, seven-tab UI wiring, reload cleanup, single hook installation path, exact CommE/Soru filtering, 200-stud range check, FOV selection, line-of-sight check, destination-only rewrite, default-request fallback, and SDA map/docs consistency.
-- NOT RUN: Luau compilation in the target executor, live Roblox Remote Inspector interaction, server acceptance, and actual Soru landing.
-- Next: test with a player in the FOV and within 200 studs, then with no player in FOV while aiming at a Part; confirm the second case follows the game's default Soru behavior.
+- PASS: prior static checks confirmed loader/module wiring, seven-tab UI wiring, reload cleanup, 200-stud player check, FOV selection, line-of-sight, and SDA map/docs consistency.
+- PASS: current source review confirms one StopPvp/SetEnabled/InstallHook definition, an R input handler, one scoped custom send path, and a persistent hook that blocks native Soru calls unless the bypass is active.
+- NOT RUN: Luau compilation in the target executor, live Roblox Remote Inspector interaction, server acceptance, cooldown behavior, and actual Soru landing.
+- Next: test with an in-FOV player within 200 studs, then aim at a Part within 200 studs with no valid player; verify no request is sent when neither target exists. Check whether the server accepts the generated fifth argument.
