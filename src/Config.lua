@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 5
+    local SETTINGS_VERSION = 6
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -27,7 +27,7 @@ return function(Env)
 
         -- Versions 1 through 4 remain readable; version 5 removes the obsolete freeze preference.
         if not DecodeSuccess or type(Data) ~= "table"
-            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= SETTINGS_VERSION) then
+            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= 5 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -73,6 +73,9 @@ return function(Env)
         if type(SavedSettings.WalkOnWaterEnabled) == "boolean" then
             Config.WalkOnWaterEnabled = SavedSettings.WalkOnWaterEnabled
         end
+        if type(SavedSettings.NoclipEnabled) == "boolean" then
+            Config.NoclipEnabled = SavedSettings.NoclipEnabled
+        end
     end
 
     local StatOptions = {
@@ -105,6 +108,7 @@ return function(Env)
     end
     Config.AutoHakiEnabled = Config.AutoHakiEnabled ~= false
     Config.WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true
+    Config.NoclipEnabled = Config.NoclipEnabled == true
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.12, 0.14)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 55, 60)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
@@ -149,6 +153,17 @@ return function(Env)
         }
         Env.BloxFruitCoreState = State
     end
+
+    -- Clean up the previous generation before disconnecting its worker connections.
+    -- Restore character collisions and remove movement forces when the loader is rerun.
+    if type(State.StopMovement) == "function" then
+        pcall(State.StopMovement)
+    end
+    if type(State.StopNoclip) == "function" then
+        pcall(State.StopNoclip)
+    end
+    State.StopMovement = nil
+    State.StopNoclip = nil
 
     -- One-time compatibility cleanup: restore properties saved by older freeze
     -- versions, then discard their obsolete NPC state.
@@ -240,6 +255,7 @@ return function(Env)
                 FarmBringDistance = Config.FarmBringDistance,
                 AutoHakiEnabled = Config.AutoHakiEnabled == true,
                 WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true,
+                NoclipEnabled = Config.NoclipEnabled == true,
                 AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
             }
 
