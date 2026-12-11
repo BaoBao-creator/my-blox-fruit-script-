@@ -53,7 +53,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 
 ### Walk on Water
 
-- When the character enters the Swimming state, creates an semi-transparent (Transparency=0.5) anchored **100×100** platform centered beneath the player at fixed world height **Y=5**. It follows the player's X/Z position every Heartbeat so the player can stand above sea level instead of remaining in the water.
+- When the character enters the Swimming state, creates a semi-transparent (Transparency=0.5) anchored **100×100** platform centered beneath the player at fixed world height **Y=5**. It follows the player's X/Z position every Heartbeat so the player can stand above sea level instead of remaining in the water.
 - The platform is destroyed when the toggle is turned OFF, the character dies or is replaced, the player reaches a definite dry surface, or Auto Farm is enabled. Respawning while the toggle remains ON allows the new character to create a fresh platform when it enters water.
 - A small semi-transparent (Transparency=0.5), massless support pad is welded under the character's feet while the water platform is active, providing a collidable surface for rigs whose visible body parts are non-collidable. The pad is excluded from Noclip collision changes, so other Noclip behavior remains enabled. Its vertical offset is calculated from the actual left/right foot parts when available.
 - The character is lifted once when the platform is created. The anchored platform updates before physics and only recenters when the player approaches its edge; it is not teleported beneath the player every frame. It remains over water and is removed only after sustained contact with a non-water land material.
