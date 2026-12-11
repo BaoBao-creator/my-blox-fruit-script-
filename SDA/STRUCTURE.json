@@ -21,7 +21,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261211-shop-dialogue-flow-44; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
+  "main.lua": "Modular loader build 20261211-shop-dialogue-flow-45; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
@@ -36,7 +36,7 @@
     "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; uses 240-stud/s Tween travel and queues Auto Farm resume after transfer when supported.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
-    "Shop.lua": "Builds collapsed-by-default Haki and Fighting Styles groups; opens the matching NPC interaction within 24 studs, performs server status checks and purchase calls, handles Electro quest/Water access/Uzoth handshake/Electric Claw trial, and reports actual server responses.",
+    "Shop.lua": "Builds Haki and Fighting Styles purchase controls; opens nearby NPC interaction, performs server status/purchase calls, handles Electro quest, Fishman access, Uzoth handshake, Electric Claw trial and Dragon Claw multi-call, reports server results and verifies new styles in Character/Backpack.",
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls."
