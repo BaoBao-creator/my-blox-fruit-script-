@@ -95,7 +95,7 @@ return function(Context)
     local WaterButton = CreateToggleCard(
         384,
         "Walk on Water",
-        "Invisible platform follows you over water",
+        "100x100 invisible platform follows at Y=5",
         Config.WalkOnWaterEnabled == true
     )
 
@@ -108,26 +108,37 @@ return function(Context)
     RefreshNoclipToggle(NoclipButton)
 
     local PLATFORM_NAME = "BF_WaterWalkPlatform"
-    local Platform = nil
-    local PlatformY = nil
-    local PlatformCharacter = nil
-    local LastUpdate = 0
+    local PLATFORM_Y = 5
+    local PLATFORM_SIZE = Vector3.new(100, 1, 100)
+    local PLATFORM_ROOT_OFFSET = 3
 
-    local ExistingPlatform = Workspace:FindFirstChild(PLATFORM_NAME)
-    if ExistingPlatform then
-        pcall(function()
-            ExistingPlatform:Destroy()
-        end)
+    local Platform = nil
+    local PlatformCharacter = nil
+    local HumanoidDiedConnection = nil
+    local CharacterAddedConnection = nil
+    local CharacterRemovingConnection = nil
+
+    for _, ExistingPlatform in ipairs(Workspace:GetChildren()) do
+        if ExistingPlatform.Name == PLATFORM_NAME then
+            pcall(function()
+                ExistingPlatform:Destroy()
+            end)
+        end
     end
 
     local function DestroyPlatform()
+        if HumanoidDiedConnection then
+            HumanoidDiedConnection:Disconnect()
+            HumanoidDiedConnection = nil
+        end
+
         if Platform then
             pcall(function()
                 Platform:Destroy()
             end)
         end
+
         Platform = nil
-        PlatformY = nil
         PlatformCharacter = nil
     end
 
@@ -153,15 +164,12 @@ return function(Context)
         return Success and Result or nil
     end
 
-    local function CreatePlatform(Character, Root, Surface)
-        local BaseY = Surface and Surface.Material == Enum.Material.Water
-            and Surface.Position.Y
-            or Root.Position.Y - 3
-        PlatformY = BaseY - 1.5
+    local function CreatePlatform(Character, Root, Humanoid)
+        DestroyPlatform()
 
         Platform = Instance.new("Part")
         Platform.Name = PLATFORM_NAME
-        Platform.Size = Vector3.new(30, 1, 30)
+        Platform.Size = PLATFORM_SIZE
         Platform.Anchored = true
         Platform.CanCollide = true
         Platform.CanTouch = false
@@ -169,20 +177,34 @@ return function(Context)
         Platform.CastShadow = false
         Platform.Transparency = 1
         Platform.Material = Enum.Material.SmoothPlastic
-        Platform.Position = Vector3.new(Root.Position.X, PlatformY, Root.Position.Z)
+        Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
         Platform.Parent = Workspace
         PlatformCharacter = Character
 
-        if Root.Position.Y < PlatformY + 2.3 then
-            Root.CFrame = Root.CFrame + Vector3.new(0, PlatformY + 3 - Root.Position.Y, 0)
+        HumanoidDiedConnection = Humanoid.Died:Connect(function()
+            if PlatformCharacter == Character then
+                DestroyPlatform()
+            end
+        end)
+
+        if Root.Position.Y < PLATFORM_Y + 2.3 then
+            Root.CFrame = Root.CFrame + Vector3.new(
+                0,
+                PLATFORM_Y + PLATFORM_ROOT_OFFSET - Root.Position.Y,
+                0
+            )
             local Velocity = Root.AssemblyLinearVelocity
             Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, math.max(Velocity.Y, 0), Velocity.Z)
         end
     end
 
     local function HoldAbovePlatform(Root)
-        if Root.Position.Y < PlatformY + 2.3 then
-            Root.CFrame = Root.CFrame + Vector3.new(0, PlatformY + 3 - Root.Position.Y, 0)
+        if Root.Position.Y < PLATFORM_Y + 2.3 then
+            Root.CFrame = Root.CFrame + Vector3.new(
+                0,
+                PLATFORM_Y + PLATFORM_ROOT_OFFSET - Root.Position.Y,
+                0
+            )
             local Velocity = Root.AssemblyLinearVelocity
             Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, math.max(Velocity.Y, 0), Velocity.Z)
         end
@@ -253,8 +275,7 @@ return function(Context)
 
     State.StopNoclip = StopNoclip
 
-    local WaterConnection
-    WaterConnection = RunService.Heartbeat:Connect(function(DeltaTime)
+    WaterConnection = RunService.Heartbeat:Connect(function()
         if State.Generation ~= Generation or not UI.ScreenGui.Parent then
             DestroyPlatform()
             if WaterConnection then
@@ -262,12 +283,6 @@ return function(Context)
             end
             return
         end
-
-        LastUpdate = LastUpdate + DeltaTime
-        if LastUpdate < 0.15 then
-            return
-        end
-        LastUpdate = 0
 
         if not Config.WalkOnWaterEnabled or Config.AutoFarmEnabled then
             DestroyPlatform()
@@ -278,7 +293,7 @@ return function(Context)
         local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
         local Root = Character and Character:FindFirstChild("HumanoidRootPart")
 
-        if not Character or not Humanoid or not Root then
+        if not Character or not Humanoid or not Root or Humanoid.Health <= 0 then
             DestroyPlatform()
             return
         end
@@ -289,19 +304,31 @@ return function(Context)
 
         local IsSwimming = Humanoid:GetState() == Enum.HumanoidStateType.Swimming
         local Surface = GetSurfaceBelow(Character, Root)
+        local IsWaterBelow = Surface and Surface.Material == Enum.Material.Water
 
+        -- Create immediately on the first swimming frame; the platform is above sea level.
         if not Platform and IsSwimming then
-            CreatePlatform(Character, Root, Surface)
+            CreatePlatform(Character, Root, Humanoid)
         end
 
         if Platform then
-            local IsWaterBelow = Surface and Surface.Material == Enum.Material.Water
             if IsSwimming or IsWaterBelow or Surface == nil then
-                Platform.Position = Vector3.new(Root.Position.X, PlatformY, Root.Position.Z)
+                -- Follow horizontally every Heartbeat to keep the full 100x100 surface under the player.
+                Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
                 HoldAbovePlatform(Root)
             else
                 DestroyPlatform()
             end
+        end
+    end)
+
+    CharacterAddedConnection = LocalPlayer.CharacterAdded:Connect(function()
+        DestroyPlatform()
+    end)
+
+    CharacterRemovingConnection = LocalPlayer.CharacterRemoving:Connect(function(Character)
+        if PlatformCharacter == Character then
+            DestroyPlatform()
         end
     end)
 
@@ -422,6 +449,15 @@ return function(Context)
         StopNoclip()
         if WaterConnection then
             WaterConnection:Disconnect()
+            WaterConnection = nil
+        end
+        if CharacterAddedConnection then
+            CharacterAddedConnection:Disconnect()
+            CharacterAddedConnection = nil
+        end
+        if CharacterRemovingConnection then
+            CharacterRemovingConnection:Disconnect()
+            CharacterRemovingConnection = nil
         end
     end
 
@@ -450,6 +486,8 @@ return function(Context)
 
     if type(Context.KeepUIConnection) == "function" then
         Context.KeepUIConnection(WaterConnection)
+        Context.KeepUIConnection(CharacterAddedConnection)
+        Context.KeepUIConnection(CharacterRemovingConnection)
         Context.KeepUIConnection(NoclipConnection)
         Context.KeepUIConnection(HakiConnection)
         Context.KeepUIConnection(WaterToggleConnection)
