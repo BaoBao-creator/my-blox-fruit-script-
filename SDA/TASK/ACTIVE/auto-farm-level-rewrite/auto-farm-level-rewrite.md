@@ -383,4 +383,4 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - `WaterPlatformActive` now temporarily suspends Noclip while the platform exists. The UI shows `PAUSED` if a configured Noclip mode is suspended; the user's manual preference is retained and re-applied after platform cleanup.
 - Removed repeated per-frame root CFrame correction. The player is lifted once on platform creation using the current Humanoid HipHeight and root size, then natural collision physics should keep the player standing on the fixed-Y=5 platform.
 - Updated module cache build to `20261211-water-platform-37`.
-- Static verification and live executor result: pending.
+- Static verification: PASS (13/13 targeted assertions, including Noclip suspension, single initial lift, natural platform collision, death/respawn teardown, documentation, and build alignment). Luau compiler and live executor/gameplay result: NOT RUN; test the platform in a live server to confirm local collision and water-damage behavior.
