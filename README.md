@@ -53,11 +53,11 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 
 ### Walk on Water
 
-- When the character enters the Swimming state, creates a semi-transparent (Transparency=0.5) anchored **100×100** platform centered beneath the player at fixed world height **Y=5**. It follows the player's X/Z position every Heartbeat so the player can stand above sea level instead of remaining in the water.
-- The platform is destroyed when the toggle is turned OFF, the character dies or is replaced, the player reaches a definite dry surface, or Auto Farm is enabled. Respawning while the toggle remains ON allows the new character to create a fresh platform when it enters water.
-- A small semi-transparent (Transparency=0.5), massless support pad is welded under the character's feet while the water platform is active, providing a collidable surface for rigs whose visible body parts are non-collidable. The pad is excluded from Noclip collision changes, so other Noclip behavior remains enabled. Its vertical offset is calculated from the actual left/right foot parts when available.
-- The character is lifted once when the platform is created. The anchored platform updates before physics and only recenters when the player approaches its edge; it is not teleported beneath the player every frame. It remains over water and is removed only after sustained contact with a non-water land material.
-- This is a client-side movement aid, not guaranteed server-side damage immunity. Its behavior depends on the executor and the game's character/network physics.
+- When the character enters the Swimming state, creates exactly **one** invisible local anchored **18×1×18** Part. It uses `CanCollide = true`, `Transparency = 1`, and the tested foot-height offset: the platform top starts just below the character's feet.
+- The Part follows the player's X/Z position during `PreSimulation`, while keeping the Y coordinate calculated when the player enters water. No welded support pad, character lift, or extra collision Part is created.
+- A downward raycast excludes the character and local platform to check the underlying surface. The platform is removed after sustained contact with a non-water surface, or immediately when disabled, on death/respawn, or while Auto Farm is enabled.
+- Older welded support pads from the previous implementation are removed during initialization/respawn cleanup. The single platform is client-created and is not replicated as a Workspace instance to other clients; character movement may still be subject to server physics validation.
+- This is a client-side movement aid, not guaranteed server-side damage immunity.
 
 ### Noclip
 
@@ -117,7 +117,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
 - `SeaUnlock.lua` — Level 700+ Sea 1 progression via Military Detective, Key/UseKey, Ice Admiral, Detective report, and Experienced Captain; validates the server `UsedKey` / `KilledIceBoss` flags and queues Auto Farm resumption after the sea transfer when the executor supports it.
 - `Settings.lua` — farm weapon and Bring Distance controls.
-- `Misc.lua` — Auto Haki, fixed-Y=5 100×100 Walk on Water platform with a welded collidable foot support pad, pre-physics edge recentering, death/respawn cleanup, and Noclip-compatible support.
+- `Misc.lua` — Auto Haki, one invisible anchored 18×1×18 Walk on Water platform following the player in PreSimulation, underlying-water raycast cleanup, death/respawn cleanup, and manual Noclip.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, and a cooldown-aware Auto Random Fruit toggle.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
