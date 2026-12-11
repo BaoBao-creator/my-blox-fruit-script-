@@ -61,6 +61,8 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 
 ## PvP Soru Player
-- `src/PvP.lua` adds the optional PvP tab feature. It intercepts only the game's `CommE:FireServer("Soru", ...)` call while enabled, selects the nearest visible player inside the cursor-centered screen-space FOV and 200-stud range, and rewrites destination CFrame argument 3 to the target HumanoidRootPart while preserving rotation and remaining arguments.
-- With no valid player, the original Soru arguments pass through unchanged. The module uses a single persistent dispatcher hook, disables its handler during reload, and starts OFF. FOV is session-only (default 120 px, range 30–300 px).
-- Target selection and the 200-stud cap are based on client-side observations. Live executor/server acceptance and actual Soru landing remain unverified.
+- `src/PvP.lua` adds the optional PvP tab feature. When enabled, it blocks game-originated `CommE:FireServer("Soru", ...)` calls and handles keyboard R itself. It selects the nearest visible player inside the cursor-centered screen-space FOV and 200-stud root-to-root range, then sends one custom Soru request to the target HumanoidRootPart.
+- If no player qualifies, it raycasts through the cursor and sends Soru to a hit Part/surface only when the hit point is within 200 studs. If neither exists, it sends nothing. Toggle OFF restores native Soru calls.
+- The custom request uses the observed five-argument shape. Argument 4 is generated with `tick()`; argument 5 is a new random integer based on observed samples, but its exact semantics are unverified.
+- The hook dispatcher is kept in the executor environment across reloads, allows only its scoped custom send through, and blocks other Soru calls while enabled. FOV is session-only (default 120 px, range 30–300 px).
+- Live executor/server acceptance, Soru cooldown behavior, and actual landing remain unverified.
