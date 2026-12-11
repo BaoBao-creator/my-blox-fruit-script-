@@ -348,3 +348,12 @@ Test Pirate and Marine starter quest selection and the duplicate Mole giver beha
 - Static review only; verify in a live game whether the new CFrame tween replicates reliably and whether rollback detection fires under actual server latency.
 
 - Follow-up resilience: when rollback retries still fail, the reduced speed is retained across subsequent Auto Farm moves instead of resetting to 300 every 0.1-second controller cycle. After accepted movement, the speed recovers gradually toward that call's requested speed.
+
+
+## Tween anti-gravity and Auto Farm Noclip — 2026-12-11
+- Confirmed the movement gap in source: `MoveTo` destroyed the hover `AlignPosition` for the full tween and recreated it only after successful completion. When tween travel was rejected or exhausted its rollback retries, the function could return without restoring a hold. Auto Farm's reposition branches then tried again on the next controller pass, matching the reported fall-then-rise behavior.
+- Added a character-only `VectorForce` that counteracts the local character assembly's weight while Auto Farm Level is enabled. It is retained across regular mob travel, quest-giver travel, spawn waits, route transitions, and SeaUnlock; it does not change `Workspace.Gravity`.
+- On successful `HoldAfter` movement, rigid `AlignPosition` holds the requested arrival point. If a movement attempt fails but is not cancelled, it now holds the character at its actual stop position instead of leaving it unsupported by the hover controller.
+- Added a Misc Noclip toggle with a persisted manual preference. While Auto Farm Level is enabled, Noclip is automatically forced on regardless of the manual toggle; the Misc control shows `AUTO` in that state. When Auto Farm stops, manual Noclip preference takes over. The implementation records each local character BasePart's original `CanCollide` value and restores it on disable, respawn, or loader cleanup.
+- Settings migrated from version 5 to version 6; versions 1–5 remain readable. Loader build ID: `20261211-antigravity-noclip-34`.
+- Static verification: pending after this edit. Luau compiler and live Roblox executor/game test are not available through the GitHub source workflow; anti-gravity stability, noclip interactions, and server acceptance remain to be tested in-game.
