@@ -324,11 +324,6 @@ return function(Context)
             local Character = Candidate.Character
             local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
             local Root = Character and Character:FindFirstChild("HumanoidRootPart")
-        for _, Candidate in ipairs(GetPlayerCharacterCandidates()) do
-            local Player = Candidate.Player
-            local Character = Candidate.Character
-            local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
-            local Root = Character and Character:FindFirstChild("HumanoidRootPart")
 
                 if Character and Humanoid and Humanoid.Health > 0 and Root then
                     local WorldDistance = (Root.Position - SourcePosition).Magnitude
