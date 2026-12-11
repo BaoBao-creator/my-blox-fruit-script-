@@ -55,8 +55,8 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 
 - When the character enters the Swimming state, creates an invisible anchored **100×100** platform centered beneath the player at fixed world height **Y=5**. It follows the player's X/Z position every Heartbeat so the player can stand above sea level instead of remaining in the water.
 - The platform is destroyed when the toggle is turned OFF, the character dies or is replaced, the player reaches a definite dry surface, or Auto Farm is enabled. Respawning while the toggle remains ON allows the new character to create a fresh platform when it enters water.
-- Noclip is temporarily suspended while the water platform is active so character collision can stand on the platform; the original Noclip preference is restored after leaving the water/platform.
-- The character is lifted once when the platform is created; the script does not repeatedly teleport the root each frame. Normal collision physics keeps the character on the platform to avoid swim-controller tug-of-war.
+- A small invisible, massless support pad is welded under the character's feet while the water platform is active, providing a collidable surface for rigs whose visible body parts are non-collidable. The pad is excluded from Noclip collision changes, so other Noclip behavior remains enabled.
+- The character is lifted once when the platform is created. The anchored platform updates before physics and only recenters when the player approaches its edge; it is not teleported beneath the player every frame. The platform remains active over water instead of being deleted by raycasts that hit the ocean floor.
 - This is a client-side movement aid, not guaranteed server-side damage immunity. Its behavior depends on the executor and the game's character/network physics.
 
 ### Noclip
@@ -117,7 +117,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
 - `SeaUnlock.lua` — Level 700+ Sea 1 progression via Military Detective, Key/UseKey, Ice Admiral, Detective report, and Experienced Captain; validates the server `UsedKey` / `KilledIceBoss` flags and queues Auto Farm resumption after the sea transfer when the executor supports it.
 - `Settings.lua` — farm weapon and Bring Distance controls.
-- `Misc.lua` — Auto Haki, fixed-Y=5 100×100 Walk on Water platform with death/respawn cleanup, plus Noclip controls that pause during water-platform use and otherwise restore original character collision states correctly.
+- `Misc.lua` — Auto Haki, fixed-Y=5 100×100 Walk on Water platform with a welded collidable foot support pad, pre-physics edge recentering, death/respawn cleanup, and Noclip-compatible support.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, and a cooldown-aware Auto Random Fruit toggle.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
