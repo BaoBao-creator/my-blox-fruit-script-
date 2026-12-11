@@ -25,7 +25,7 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 through 4 remain readable; version 5 removes the obsolete freeze preference.
+        -- Versions 1 through 5 remain readable; version 6 persists the manual Noclip preference.
         if not DecodeSuccess or type(Data) ~= "table"
             or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= 5 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
@@ -39,6 +39,12 @@ return function(Env)
     if type(Config) ~= "table" then
         Config = {}
         Env.BloxFruitAutoAttack = Config
+    end
+
+    -- Flush debounced changes from the currently running generation before loading disk values.
+    local PreviousState = Env.BloxFruitCoreState
+    if type(PreviousState) == "table" and type(PreviousState.FlushSettings) == "function" then
+        pcall(PreviousState.FlushSettings)
     end
 
     local SavedSettings = ReadSavedSettings()
@@ -152,11 +158,6 @@ return function(Env)
             TargetCount = 0,
         }
         Env.BloxFruitCoreState = State
-    end
-
-    -- Persist any debounced setting changes before invalidating the old generation.
-    if type(State.FlushSettings) == "function" then
-        pcall(State.FlushSettings)
     end
 
     -- Invalidate old workers before cleanup so no new cycles start during reload.
