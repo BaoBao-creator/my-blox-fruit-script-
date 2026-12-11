@@ -54,8 +54,8 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 ### Walk on Water
 
 - When the character enters the Swimming state, creates exactly **one** invisible local anchored **18×1×18** Part. It uses `CanCollide = true`, `Transparency = 1`, and the tested foot-height offset: the platform top starts just below the character's feet.
-- The Part follows the player's X/Z position during `PreSimulation`, while keeping the Y coordinate calculated when the player enters water. No welded support pad, character lift, or extra collision Part is created.
-- A downward raycast excludes the character and local platform to check the underlying surface. The platform is removed after sustained contact with a non-water surface, or immediately when disabled, on death/respawn, or while Auto Farm is enabled.
+- The Part stays anchored at its tested position while the character remains on its surface. It recenters horizontally only when the character approaches the edge of the 18×18 platform; its Y coordinate remains fixed from water entry. No welded support pad, character lift, or extra collision Part is created.
+- Shore cleanup uses the Humanoid's actual floor material, ignores Air/Water and the platform's own ForceField material, and removes the Part only after sustained contact with a definite dry surface. It is also removed when disabled, on death/respawn, or while Auto Farm is enabled.
 - Older welded support pads from the previous implementation are removed during initialization/respawn cleanup. The single platform is client-created and is not replicated as a Workspace instance to other clients; character movement may still be subject to server physics validation.
 - This is a client-side movement aid, not guaranteed server-side damage immunity.
 
