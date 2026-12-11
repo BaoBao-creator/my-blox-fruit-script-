@@ -166,7 +166,7 @@ return function(Context)
     local function CreateTabButton(Text, Order)
         local Button = Create("TextButton", {
             LayoutOrder = Order,
-            Size = UDim2.new(1 / 6, -10, 0, 30),
+            Size = UDim2.new(1 / 7, -8, 0, 30),
             BackgroundColor3 = Colors.Panel,
             BorderSizePixel = 0,
             Text = Text,
@@ -185,6 +185,7 @@ return function(Context)
     local ShopTabButton = CreateTabButton("Shop", 4)
     local FruitTabButton = CreateTabButton("Fruit", 5)
     local SettingsTabButton = CreateTabButton("Settings", 6)
+    local PvPTabButton = CreateTabButton("PvP", 7)
 
     local TabDivider = Create("Frame", {
         Position = UDim2.fromOffset(12, 80),
@@ -227,6 +228,7 @@ return function(Context)
     local ShopPage = CreatePage("ShopPage", false)
     local FruitPage = CreatePage("FruitPage", false)
     local SettingsPage = CreatePage("SettingsPage", false)
+    local PvPPage = CreatePage("PvPPage", false)
 
     local ResizeHandle = Create("TextButton", {
         Name = "ResizeHandle",
@@ -271,6 +273,7 @@ return function(Context)
         Shop = ShopTabButton,
         Fruit = FruitTabButton,
         Settings = SettingsTabButton,
+        PvP = PvPTabButton,
     }
 
     local Pages = {
@@ -280,6 +283,7 @@ return function(Context)
         Shop = ShopPage,
         Fruit = FruitPage,
         Settings = SettingsPage,
+        PvP = PvPPage,
     }
 
     local function RefreshTabs()
@@ -400,6 +404,11 @@ return function(Context)
 
     SettingsTabButton.MouseButton1Click:Connect(function()
         ActiveTab = "Settings"
+        RefreshTabs()
+    end)
+
+    PvPTabButton.MouseButton1Click:Connect(function()
+        ActiveTab = "PvP"
         RefreshTabs()
     end)
 
@@ -568,6 +577,7 @@ return function(Context)
         ShopPage = ShopPage,
         FruitPage = FruitPage,
         SettingsPage = SettingsPage,
+        PvPPage = PvPPage,
         Colors = Colors,
         Create = Create,
         AddCorner = AddCorner,
