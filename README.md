@@ -53,12 +53,11 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 
 ### Walk on Water
 
-- When the character enters the Swimming state, creates exactly **one** invisible local anchored **18×1×18** Part. It uses `CanCollide = true`, `Transparency = 1`, and the tested foot-height offset: the platform top starts just below the character's feet.
-- The Part stays anchored at its tested position while the character remains on its surface. It recenters horizontally only when the character approaches the edge of the 18×18 platform; its Y coordinate remains fixed from water entry. No welded support pad, character lift, or extra collision Part is created.
-- Shore cleanup uses the Humanoid's actual floor material, ignores Air/Water and the platform's own ForceField material, and removes the Part only after sustained contact with a definite dry surface. It is also removed when disabled, on death/respawn, or while Auto Farm is enabled.
-- Older welded support pads from the previous implementation are removed during initialization/respawn cleanup. The single platform is client-created and is not replicated as a Workspace instance to other clients; character movement may still be subject to server physics validation.
-- This is a client-side movement aid, not guaranteed server-side damage immunity.
-
+- While the toggle is ON, immediately creates and maintains exactly **one** invisible local anchored **100×1×100** Part, regardless of whether the character is Swimming or standing on land.
+- The Part's top face is fixed at **world Y=0** (center Y=-0.5), matching the approximate sea-surface height. It uses `CanCollide = true` and `Transparency = 1`.
+- The platform stays at its current X/Z position and recenters only when the player comes within 15 studs of its edge. It never follows the character vertically.
+- No Swimming/FloorMaterial checks, raycasts, support pads, welds, or character-lift logic are used. The Part is removed when the toggle is OFF, during reload, and while no character root exists; it is recreated after respawn.
+- The platform is created locally. Character physics and movement remain subject to Roblox/game validation.
 ### Noclip
 
 - The Misc tab includes a manual Noclip toggle. It is OFF by default and its preference is saved.
@@ -117,7 +116,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
 - `SeaUnlock.lua` — Level 700+ Sea 1 progression via Military Detective, Key/UseKey, Ice Admiral, Detective report, and Experienced Captain; validates the server `UsedKey` / `KilledIceBoss` flags and queues Auto Farm resumption after the sea transfer when the executor supports it.
 - `Settings.lua` — farm weapon and Bring Distance controls.
-- `Misc.lua` — Auto Haki, one invisible anchored 18×1×18 Walk on Water platform following the player in PreSimulation, underlying-water raycast cleanup, death/respawn cleanup, and manual Noclip.
+- `Misc.lua` — Auto Haki, one invisible local anchored 100×1×100 Walk on Water platform with its top fixed at Y=0, horizontal edge recentering, and toggle/respawn/reload cleanup.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, and a cooldown-aware Auto Random Fruit toggle.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
