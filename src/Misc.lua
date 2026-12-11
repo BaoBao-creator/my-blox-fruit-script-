@@ -95,7 +95,7 @@ return function(Context)
     local WaterButton = CreateToggleCard(
         384,
         "Walk on Water",
-        "Semi-transparent platform follows at Y=5",
+        "One invisible local platform follows beneath you",
         Config.WalkOnWaterEnabled == true
     )
 
@@ -108,20 +108,26 @@ return function(Context)
     RefreshNoclipToggle(NoclipButton)
 
     local PLATFORM_NAME = "BF_WaterWalkPlatform"
-    local SUPPORT_NAME = "BF_WaterWalkSupport"
-    local PLATFORM_Y = 5
-    local PLATFORM_SIZE = Vector3.new(100, 1, 100)
-    local SUPPORT_SIZE = Vector3.new(3, 0.5, 3)
-    local PLATFORM_RECENTER_DISTANCE = 30
+    local LEGACY_SUPPORT_NAME = "BF_WaterWalkSupport"
+    local PLATFORM_SIZE = Vector3.new(18, 1, 18)
+    local PLATFORM_FOOT_OFFSET = 0.75
     local DRY_GROUND_CONFIRM_TIME = 0.35
+    local WATER_CHECK_INTERVAL = 0.2
 
     local Platform = nil
+    local PlatformY = nil
     local DryGroundSince = nil
-    local PlatformSupport = nil
+    local LastWaterCheck = 0
+    local IsOverWater = true
     local PlatformCharacter = nil
     local HumanoidDiedConnection = nil
     local CharacterAddedConnection = nil
     local CharacterRemovingConnection = nil
+    local WaterConnection = nil
+
+    local WaterRaycastParams = RaycastParams.new()
+    WaterRaycastParams.FilterType = Enum.RaycastFilterType.Exclude
+    WaterRaycastParams.IgnoreWater = false
 
     for _, ExistingPlatform in ipairs(Workspace:GetChildren()) do
         if ExistingPlatform.Name == PLATFORM_NAME then
@@ -131,16 +137,26 @@ return function(Context)
         end
     end
 
+    local function RemoveLegacySupport(Character)
+        if not Character then
+            return
+        end
+
+        for _, Descendant in ipairs(Character:GetDescendants()) do
+            if Descendant.Name == LEGACY_SUPPORT_NAME then
+                pcall(function()
+                    Descendant:Destroy()
+                end)
+            end
+        end
+    end
+
+    RemoveLegacySupport(LocalPlayer.Character)
+
     local function DestroyPlatform()
         if HumanoidDiedConnection then
             HumanoidDiedConnection:Disconnect()
             HumanoidDiedConnection = nil
-        end
-
-        if PlatformSupport then
-            pcall(function()
-                PlatformSupport:Destroy()
-            end)
         end
 
         if Platform then
@@ -150,86 +166,57 @@ return function(Context)
         end
 
         Platform = nil
-        PlatformSupport = nil
+        PlatformY = nil
         PlatformCharacter = nil
         DryGroundSince = nil
-    end
-
-    local function GetRootToFeet(Character, Root, Humanoid)
-        local LowestFootBottom = nil
-        for _, PartName in ipairs({ "LeftFoot", "RightFoot", "Left Leg", "Right Leg" }) do
-            local Foot = Character:FindFirstChild(PartName)
-            if Foot and Foot:IsA("BasePart") then
-                local BottomY = Foot.Position.Y - (Foot.Size.Y * 0.5)
-                LowestFootBottom = LowestFootBottom and math.min(LowestFootBottom, BottomY) or BottomY
-            end
-        end
-
-        if LowestFootBottom then
-            return math.max(0.5, Root.Position.Y - LowestFootBottom)
-        end
-
-        return Humanoid.HipHeight + (Root.Size.Y * 0.5)
+        LastWaterCheck = 0
+        IsOverWater = true
     end
 
     local function CreatePlatform(Character, Root, Humanoid)
         DestroyPlatform()
 
+        -- Match the tested standalone platform: place its top just below the feet.
+        local FootY = Root.Position.Y - Humanoid.HipHeight - (Root.Size.Y * 0.5)
+        PlatformY = FootY - PLATFORM_FOOT_OFFSET
+
         Platform = Instance.new("Part")
         Platform.Name = PLATFORM_NAME
         Platform.Size = PLATFORM_SIZE
+        Platform.CFrame = CFrame.new(Root.Position.X, PlatformY, Root.Position.Z)
         Platform.Anchored = true
         Platform.CanCollide = true
         Platform.CanTouch = true
         Platform.CanQuery = true
         Platform.CastShadow = false
-        Platform.Transparency = 0.5
-        Platform.Material = Enum.Material.SmoothPlastic
-        Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
-        Platform.CollisionGroup = Root.CollisionGroup
+        Platform.Transparency = 1
+        Platform.Material = Enum.Material.ForceField
         Platform.Parent = Workspace
+
         PlatformCharacter = Character
-
-        -- Add a dedicated collidable foot pad: some rigs have no collidable body parts.
-        local RootToFeet = GetRootToFeet(Character, Root, Humanoid)
-        PlatformSupport = Instance.new("Part")
-        PlatformSupport.Name = SUPPORT_NAME
-        PlatformSupport.Size = SUPPORT_SIZE
-        PlatformSupport.Transparency = 0.5
-        PlatformSupport.Anchored = false
-        PlatformSupport.Massless = true
-        PlatformSupport.CanCollide = true
-        PlatformSupport.CanTouch = false
-        PlatformSupport.CanQuery = false
-        PlatformSupport.CollisionGroup = Root.CollisionGroup
-        PlatformSupport.CFrame = Root.CFrame * CFrame.new(0, -RootToFeet, 0)
-        PlatformSupport.Parent = Character
-
-        local SupportWeld = Instance.new("WeldConstraint")
-        SupportWeld.Part0 = Root
-        SupportWeld.Part1 = PlatformSupport
-        SupportWeld.Parent = PlatformSupport
+        IsOverWater = true
+        LastWaterCheck = 0
 
         HumanoidDiedConnection = Humanoid.Died:Connect(function()
             if PlatformCharacter == Character then
                 DestroyPlatform()
             end
         end)
+    end
 
-        -- Lift once so the support pad rests on the platform.
-        local PlatformTop = PLATFORM_Y + (PLATFORM_SIZE.Y * 0.5)
-        local StandingRootY = PlatformTop + (SUPPORT_SIZE.Y * 0.5) + RootToFeet
-        if Root.Position.Y < StandingRootY then
-            Root.CFrame = Root.CFrame + Vector3.new(0, StandingRootY - Root.Position.Y, 0)
-            local Velocity = Root.AssemblyLinearVelocity
-            if Velocity.Y < 0 then
-                Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
-            end
-        end
+    local function IsWaterBelow(Character, Root)
+        WaterRaycastParams.FilterDescendantsInstances = { Character, Platform }
 
-        pcall(function()
-            Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-        end)
+        -- Start above the character so the ray can detect the water surface,
+        -- while excluding the local platform and character themselves.
+        local Origin = Root.Position + Vector3.new(0, 8, 0)
+        local Result = Workspace:Raycast(
+            Origin,
+            Vector3.new(0, -80, 0),
+            WaterRaycastParams
+        )
+
+        return Result ~= nil and Result.Material == Enum.Material.Water
     end
 
     local NoclipParts = setmetatable({}, { __mode = "k" })
@@ -239,7 +226,7 @@ return function(Context)
     local NoclipConnection = nil
 
     local function TrackNoclipPart(Part)
-        if not Part:IsA("BasePart") or Part.Name == SUPPORT_NAME then
+        if not Part:IsA("BasePart") then
             return
         end
 
@@ -331,37 +318,31 @@ return function(Context)
         end
 
         if Platform then
-            -- FloorMaterial identifies the actual contact surface. Ignore Air/Water and
-            -- the platform's own SmoothPlastic; only remove after sustained contact with land.
-            local FloorMaterial = Humanoid.FloorMaterial
-            local IsOnDryGround = FloorMaterial ~= Enum.Material.Air
-                and FloorMaterial ~= Enum.Material.Water
-                and FloorMaterial ~= Platform.Material
+            local Now = os.clock()
+            if Now - LastWaterCheck >= WATER_CHECK_INTERVAL then
+                IsOverWater = IsWaterBelow(Character, Root)
+                LastWaterCheck = Now
+            end
 
-            if not IsSwimming and IsOnDryGround then
-                DryGroundSince = DryGroundSince or os.clock()
-                if os.clock() - DryGroundSince >= DRY_GROUND_CONFIRM_TIME then
+            if IsOverWater then
+                DryGroundSince = nil
+            else
+                DryGroundSince = DryGroundSince or Now
+                if Now - DryGroundSince >= DRY_GROUND_CONFIRM_TIME then
                     DestroyPlatform()
                     return
                 end
-            else
-                DryGroundSince = nil
             end
 
-            -- Recenter only near the edge of the 100x100 surface, before physics runs.
-            local HorizontalOffset = Vector3.new(
-                Root.Position.X - Platform.Position.X,
-                0,
-                Root.Position.Z - Platform.Position.Z
-            )
-            if HorizontalOffset.Magnitude >= PLATFORM_RECENTER_DISTANCE then
-                Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
-            end
+            -- Keep the single anchored part directly beneath the player.
+            -- Its Y coordinate stays fixed at the level calculated on water entry.
+            Platform.Position = Vector3.new(Root.Position.X, PlatformY, Root.Position.Z)
         end
     end)
 
-    CharacterAddedConnection = LocalPlayer.CharacterAdded:Connect(function()
+    CharacterAddedConnection = LocalPlayer.CharacterAdded:Connect(function(Character)
         DestroyPlatform()
+        RemoveLegacySupport(Character)
     end)
 
     CharacterRemovingConnection = LocalPlayer.CharacterRemoving:Connect(function(Character)
