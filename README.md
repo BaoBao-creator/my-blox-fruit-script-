@@ -185,3 +185,13 @@ This is a Roblox client-side Remote API inspector, **not** a raw network packet 
 - The logger observes calls made by client scripts and the executor that pass through Roblox's remote API methods. It cannot prove that the server accepted or acted on a request.
 - Server-side validation and actual game behavior remain controlled by Blox Fruits.
 - Use at your own risk and follow Roblox and game rules.
+
+
+## PvP — Soru Player
+
+- The PvP tab adds an optional **Soru Player** toggle (OFF by default) and a cursor-centered FOV radius (default 120 px, adjustable from 30–300 px). The FOV outline is shown only while the feature is enabled.
+- When the game's normal Soru action sends `ReplicatedStorage.Remotes.CommE:FireServer("Soru", ...)`, the feature checks other living players using camera-to-screen projection, cursor distance, line of sight, and the observed 200-stud range measured from the outgoing source CFrame.
+- When a valid player is found, it rewrites only argument 3 (destination CFrame) to that player's HumanoidRootPart position, preserving the original destination rotation and all other arguments. It forwards the original call once; it does not drop the request and issue a duplicate.
+- When no valid player is found, the original arguments pass through unchanged, so normal Soru targeting remains in control for Parts, terrain, and other destinations.
+- The hook is installed once and its dispatcher is disabled during script reload. This requires executor support for `hookmetamethod`, `getnamecallmethod`, and `newcclosure`. If the Remote Inspector is running, keep SEND ON so its own hook does not suppress the call before Soru Player receives it.
+- Static source review cannot establish server acceptance or the actual landing point. Live testing in a Roblox session is still required.
