@@ -73,12 +73,16 @@ return function(Context)
             or Colors.PanelHover
     end
 
+    local WaterPlatformActive = false
+
     local function RefreshNoclipToggle(Button)
         local ManualEnabled = Config.NoclipEnabled == true
         local FarmForced = Config.AutoFarmEnabled == true
         local IsActive = ManualEnabled or FarmForced
+        local SuspendedForWater = WaterPlatformActive and IsActive
 
-        Button.Text = ManualEnabled and "ON" or (FarmForced and "AUTO" or "OFF")
+        Button.Text = SuspendedForWater and "PAUSED"
+            or (ManualEnabled and "ON" or (FarmForced and "AUTO" or "OFF"))
         Button.TextColor3 = IsActive and Colors.Text or Colors.Muted
         Button.BackgroundColor3 = IsActive
             and Color3.fromRGB(70, 73, 80)
@@ -140,6 +144,8 @@ return function(Context)
 
         Platform = nil
         PlatformCharacter = nil
+        WaterPlatformActive = false
+        RefreshNoclipToggle(NoclipButton)
     end
 
     local function GetSurfaceBelow(Character, Root)
@@ -180,6 +186,8 @@ return function(Context)
         Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
         Platform.Parent = Workspace
         PlatformCharacter = Character
+        WaterPlatformActive = true
+        RefreshNoclipToggle(NoclipButton)
 
         HumanoidDiedConnection = Humanoid.Died:Connect(function()
             if PlatformCharacter == Character then
@@ -187,27 +195,22 @@ return function(Context)
             end
         end)
 
-        if Root.Position.Y < PLATFORM_Y + 2.3 then
-            Root.CFrame = Root.CFrame + Vector3.new(
-                0,
-                PLATFORM_Y + PLATFORM_ROOT_OFFSET - Root.Position.Y,
-                0
-            )
-            local Velocity = Root.AssemblyLinearVelocity
-            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, math.max(Velocity.Y, 0), Velocity.Z)
-        end
-    end
+        -- Lift only once when creating the platform. Repeated CFrame corrections
+        -- fight the Humanoid swimming controller and cause visible vertical jitter.
+        local RootToFeet = Humanoid.HipHeight + (Root.Size.Y * 0.5)
+        local StandingRootY = PLATFORM_Y + (PLATFORM_SIZE.Y * 0.5) + RootToFeet
+        if Root.Position.Y < StandingRootY then
+            Root.CFrame = Root.CFrame + Vector3.new(0, StandingRootY - Root.Position.Y, 0)
 
-    local function HoldAbovePlatform(Root)
-        if Root.Position.Y < PLATFORM_Y + 2.3 then
-            Root.CFrame = Root.CFrame + Vector3.new(
-                0,
-                PLATFORM_Y + PLATFORM_ROOT_OFFSET - Root.Position.Y,
-                0
-            )
             local Velocity = Root.AssemblyLinearVelocity
-            Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, math.max(Velocity.Y, 0), Velocity.Z)
+            if Velocity.Y < 0 then
+                Root.AssemblyLinearVelocity = Vector3.new(Velocity.X, 0, Velocity.Z)
+            end
         end
+
+        pcall(function()
+            Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end)
     end
 
     local NoclipParts = setmetatable({}, { __mode = "k" })
@@ -313,9 +316,9 @@ return function(Context)
 
         if Platform then
             if IsSwimming or IsWaterBelow or Surface == nil then
-                -- Follow horizontally every Heartbeat to keep the full 100x100 surface under the player.
+                -- Move only the platform. The character is no longer teleported every frame;
+                -- normal collision physics keeps it standing on the platform.
                 Platform.Position = Vector3.new(Root.Position.X, PLATFORM_Y, Root.Position.Z)
-                HoldAbovePlatform(Root)
             else
                 DestroyPlatform()
             end
@@ -373,8 +376,11 @@ return function(Context)
             RefreshNoclipToggle(NoclipButton)
         end
 
-        local ShouldEnable = Config.NoclipEnabled == true or AutoFarmEnabled
-        if NoclipActive and NoclipCharacter ~= Character then
+        -- Walk on Water requires normal character collision against its local platform.
+        -- Suspend manual/AutoFarm Noclip while the platform exists, then restore it after cleanup.
+        local ShouldEnable = (Config.NoclipEnabled == true or AutoFarmEnabled)
+            and not WaterPlatformActive
+        if NoclipActive and (NoclipCharacter ~= Character or not ShouldEnable) then
             RestoreNoclip()
         end
 
