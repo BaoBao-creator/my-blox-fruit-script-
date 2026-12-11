@@ -127,14 +127,48 @@ return function(Context)
         return true
     end
 
+    local function IsCommFPathEcho(Value)
+        return type(Value) == "string"
+            and Value == "ReplicatedStorage.Remotes.CommF_"
+    end
+
+    local function HasStyleTool(Item)
+        if not Item.ToolNames then
+            return false
+        end
+
+        local Character = Context.LocalPlayer.Character
+        local Backpack = Context.LocalPlayer:FindFirstChildOfClass("Backpack")
+        for _, ToolName in ipairs(Item.ToolNames) do
+            if (Character and Character:FindFirstChild(ToolName))
+                or (Backpack and Backpack:FindFirstChild(ToolName)) then
+                return true
+            end
+        end
+
+        return false
+    end
+
     local function InterpretPurchase(Item, Value)
         if Value == 1 or Value == true then
             return MakeResult("success", Item.Name .. " purchase accepted by server.", Value)
         end
 
+        if IsCommFPathEcho(Value) and HasStyleTool(Item) then
+            return MakeResult("success", Item.Name .. " is present in Character/Backpack.", Value)
+        end
+
         local Message = Item.ResultMessages and Item.ResultMessages[Value]
         if Message then
             return MakeResult("blocked", Message, Value)
+        end
+
+        if IsCommFPathEcho(Value) then
+            return MakeResult(
+                "unknown",
+                "CommF_ returned its own path, not a purchase result. Purchase is unconfirmed; check Character/Backpack.",
+                Value
+            )
         end
 
         return MakeResult("unknown", ServerValueText(Value), Value)
@@ -212,7 +246,7 @@ return function(Context)
             return MakeResult("error", "Purchase check failed: " .. CheckError)
         end
 
-        if type(CheckValue) == "string" and CheckValue ~= "" then
+        if type(CheckValue) == "string" and CheckValue ~= "" and not IsCommFPathEcho(CheckValue) then
             return MakeResult("blocked", CheckValue, CheckValue)
         end
 
@@ -243,6 +277,7 @@ return function(Context)
             return MakeResult("error", "Purchase request failed: " .. PurchaseError)
         end
 
+        task.wait(0.25)
         return InterpretPurchase(Item, Purchased)
     end
 
@@ -283,6 +318,7 @@ return function(Context)
             Items = {
                 {
                     Name = "Dark Step",
+                    ToolNames = {"Dark Step", "Black Leg"},
                     Command = "BuyBlackLeg",
                     NPC = "Dark Step Teacher",
                     ResultMessages = {
@@ -293,6 +329,7 @@ return function(Context)
                 },
                 {
                     Name = "Electro",
+                    ToolNames = {"Electro"},
                     Command = "BuyElectro",
                     NPC = "Mad Scientist",
                     GuideId = "SkyElectroTeacher",
@@ -306,6 +343,7 @@ return function(Context)
                 },
                 {
                     Name = "Water Kung Fu",
+                    ToolNames = {"Fishman Karate", "Water Kung Fu"},
                     Command = "BuyFishmanKarate",
                     NPC = "Water Kung-fu Teacher",
                     GuideId = "FishmanKarateTeacher",
@@ -318,6 +356,7 @@ return function(Context)
                 },
                 {
                     Name = "Dragon Claw",
+                    ToolNames = {"Dragon Claw", "Dragon Breath"},
                     Request = function()
                         local First, FirstError = InvokeCommF("BlackbeardReward", "DragonClaw", "1")
                         if FirstError then return MakeResult("error", FirstError) end
@@ -332,6 +371,7 @@ return function(Context)
                 },
                 {
                     Name = "Superhuman",
+                    ToolNames = {"Superhuman"},
                     Command = "BuySuperhuman",
                     NPC = "Martial Arts Master",
                     BlockOnCheckThree = true,
@@ -345,6 +385,7 @@ return function(Context)
                 },
                 {
                     Name = "Death Step",
+                    ToolNames = {"Death Step"},
                     Command = "BuyDeathStep",
                     NPC = "Phoeyu, the Reformed",
                     BlockOnCheckThree = true,
@@ -358,6 +399,7 @@ return function(Context)
                 },
                 {
                     Name = "Sharkman Karate",
+                    ToolNames = {"Sharkman Karate"},
                     Command = "BuySharkmanKarate",
                     NPC = "Sharkman Teacher",
                     BlockOnCheckThree = true,
@@ -371,6 +413,7 @@ return function(Context)
                 },
                 {
                     Name = "Electric Claw",
+                    ToolNames = {"Electric Claw"},
                     Command = "BuyElectricClaw",
                     NPC = "Previous Hero",
                     BlockOnCheckThree = true,
@@ -386,6 +429,7 @@ return function(Context)
                 },
                 {
                     Name = "Dragon Talon",
+                    ToolNames = {"Dragon Talon"},
                     Command = "BuyDragonTalon",
                     NPC = "Uzoth",
                     DragonQuestHandshake = true,
@@ -400,6 +444,7 @@ return function(Context)
                 },
                 {
                     Name = "Godhuman",
+                    ToolNames = {"Godhuman"},
                     Command = "BuyGodhuman",
                     NPC = "Ancient Monk",
                     BlockOnCheckThree = true,
@@ -413,6 +458,7 @@ return function(Context)
                 },
                 {
                     Name = "Sanguine Art",
+                    ToolNames = {"Sanguine Art"},
                     Command = "BuySanguineArt",
                     NPC = "Shafi",
                     ResultMessages = {
