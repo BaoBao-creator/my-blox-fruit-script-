@@ -16,20 +16,22 @@ Provide an optional PvP Soru Player mode. While enabled, pressing G directly sen
 ## Decisions
 - Default OFF; FOV defaults to 120 screen pixels and is configurable from 30–300.
 - G is handled by UserInputService.InputBegan; typing into a focused TextBox does not trigger Soru.
-- Player selection uses camera projection, cursor distance, line-of-sight, and a 200-stud root-to-root range.
+- Player selection scans `Workspace.Characters:GetChildren()` first, resolves each model with `Players:GetPlayerFromCharacter()` and a player-name fallback, then adds valid `Player.Character` models not already seen as a respawn/streaming fallback. It uses camera projection, cursor distance, line-of-sight, and a 200-stud root-to-root range.
 - When no player qualifies, cursor raycast fallback sends Soru to a hit Part/surface within 200 studs; no hit means no custom request.
 - Custom Remote argument shape remains based on the observed log: "Soru", source CFrame, destination CFrame, tick(), random integer. The fifth argument's exact semantics remain UNVERIFIED.
 - The custom request is sent directly through CommE:FireServer; this module no longer blocks or rewrites native Soru calls.
 - Prior builds installed a persistent namecall wrapper. The new module sets its old dispatcher to pass-through; the wrapper itself may remain installed because executor hooks are not removed here.
 
 ## Implementation
-- Updated src/PvP.lua to use G and direct Remote sending, retaining FOV, player visibility, 200-stud range, and cursor Part/surface fallback.
-- Updated loader build to 20261211-pvp-soru-g-hotkey-48.
+- Updated src/PvP.lua to use G and direct Remote sending, scan Workspace.Characters before Player.Character, retain FOV/visibility/200-stud range and cursor Part/surface fallback, and label the UI status as client-side request sending rather than server-confirmed Soru.
+- Updated loader build to 20261211-pvp-soru-characters-fix-49.
 - Updated README.md, PROJECT.md, and STRUCTURE.json.
 
 ## Verification
 - PASS: source-level checks confirm the custom module no longer installs a hook or contains an interception/bypass send path; G is the only custom trigger.
 - PASS: legacy hook dispatcher states are explicitly disabled on initialization.
+- PASS: static review confirms Workspace.Characters is scanned first and Player.Character remains a deduplicated fallback.
+- NOT RUN: live Roblox test to confirm Blox Fruits character models are resolved and the server accepts/executes the custom Soru request.
 - NOT RUN: Luau compilation in the target executor, live G-key interaction, Remote Inspector observation, server acceptance, cooldown behavior, and actual Soru landing.
 - Latest user test reported that the previous R-triggered version did not work, and the user could not confirm whether native Soru calls were blocked. This change removes that interception dependency; it does not establish server acceptance of the custom request.
-- Next: reload build 48, enable Soru Player, and press G with a visible player in FOV; keep Remote Inspector SEND ON if checking whether CommE receives the request.
+- Next: reload build 49, enable Soru Player, and press G with a visible player in FOV; verify the selected player is reported and test actual Soru landing. Keep Remote Inspector SEND ON if checking whether CommE receives the request.
