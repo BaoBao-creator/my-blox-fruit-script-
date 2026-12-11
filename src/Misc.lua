@@ -373,11 +373,82 @@ return function(Context)
     local WaterToggleConnection = WaterButton.MouseButton1Click:Connect(ToggleWalkOnWater)
     local NoclipToggleConnection = NoclipButton.MouseButton1Click:Connect(ToggleNoclip)
 
+    local ReloadCard = Create("Frame", {
+        Position = UDim2.fromOffset(12, 528),
+        Size = UDim2.new(1, -24, 0, 62),
+        BackgroundColor3 = Colors.Panel,
+        BorderSizePixel = 0,
+    }, Page)
+    AddCorner(ReloadCard, 6)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 7),
+        Size = UDim2.new(1, -100, 0, 20),
+        BackgroundTransparency = 1,
+        Text = "Reload Script",
+        TextColor3 = Colors.Text,
+        TextSize = 12,
+        Font = Enum.Font.GothamSemibold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, ReloadCard)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 31),
+        Size = UDim2.new(1, -100, 0, 17),
+        BackgroundTransparency = 1,
+        Text = "Load latest GitHub build in this server",
+        TextColor3 = Colors.Muted,
+        TextSize = 9,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, ReloadCard)
+
+    local ReloadButton = Create("TextButton", {
+        Position = UDim2.new(1, -82, 0.5, -14),
+        Size = UDim2.fromOffset(70, 28),
+        BackgroundColor3 = Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "RELOAD",
+        TextColor3 = Colors.Text,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, ReloadCard)
+    AddCorner(ReloadButton, 5)
+
+    local function StopMisc()
+        DestroyPlatform()
+        StopNoclip()
+        if WaterConnection then
+            WaterConnection:Disconnect()
+        end
+    end
+
+    State.StopMisc = StopMisc
+
+    local ReloadConnection = ReloadButton.MouseButton1Click:Connect(function()
+        if type(Context.ReloadScript) ~= "function" then
+            warn("[BF Control] Reload unavailable: loader callback is missing.")
+            return
+        end
+
+        ReloadButton.Text = "LOADING"
+        ReloadButton.Active = false
+
+        local Started = Context.ReloadScript()
+        if not Started and ReloadButton.Parent then
+            ReloadButton.Text = "BUSY"
+            ReloadButton.Active = true
+        end
+    end)
+
     if type(Context.KeepUIConnection) == "function" then
         Context.KeepUIConnection(WaterConnection)
         Context.KeepUIConnection(NoclipConnection)
         Context.KeepUIConnection(HakiConnection)
         Context.KeepUIConnection(WaterToggleConnection)
         Context.KeepUIConnection(NoclipToggleConnection)
+        Context.KeepUIConnection(ReloadConnection)
     end
 end
