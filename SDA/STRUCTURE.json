@@ -21,7 +21,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261211-single-water-platform-40; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
+  "main.lua": "Modular loader build 20261211-water-surface-y0-42; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
@@ -37,7 +37,7 @@
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
     "Shop.lua": "Builds collapsed-by-default, data-driven shop dropdowns and sends item purchase requests through the shared CommF remote.",
-    "Misc.lua": "Hosts Auto Haki, one invisible local anchored 18x1x18 Walk on Water platform with tested foot-height placement, recentering only near its edge, FloorMaterial-based dry-ground cleanup, no support pad, and death/respawn/reload cleanup; also provides Noclip and Reload Script controls.",
+    "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls."
   },
