@@ -45,3 +45,14 @@ Verify the new build in the executor: entering water, walking across it, reachin
 - Kept collision, anchoring, positioning, swimming detection, recentering, cleanup, and Noclip interaction unchanged.
 - Next: live executor test while entering water and walking; observe whether both parts appear in the expected positions and whether the character remains supported. Use those observations to guide the next fix.
 - Verification: source-level review only; live Roblox executor test remains pending.
+
+
+## Single-platform replacement — 2026-12-11
+- User confirmed the standalone local Part test works: one anchored collidable Part placed at `footY - 0.75` supports the character.
+- Replaced the old 100×100 platform plus welded support pad with exactly one invisible 18×1×18 anchored Part. It uses the tested root/HipHeight/Root.Size foot-height calculation, follows X/Z during PreSimulation, and keeps its initial Y.
+- Removed the support-pad weld, one-time character lift, support-specific Noclip exclusion, and old support-pad runtime creation. Initialization/respawn cleanup removes legacy support pads from the prior build.
+- Dry-surface detection now raycasts downward while excluding the character and platform, so the moving platform does not mask the underlying water/land material.
+- Updated the loader module-build key so executor reload fetches the new Misc.lua instead of a cached old module.
+- Static source review: PASS for one Part creation path, no active support-pad creation/weld, PreSimulation following, toggle/death/respawn/Auto Farm/reload cleanup, and loader cache version update.
+- Luau compiler: NOT RUN. Integrated live Roblox executor test: NOT RUN; the standalone Part test is confirmed by the user, but the integrated feature still needs a gameplay check.
+- Next: reload the script in-game and test entering water, walking continuously, reaching shore, toggling OFF, respawning, and Noclip/Auto Farm interactions.
