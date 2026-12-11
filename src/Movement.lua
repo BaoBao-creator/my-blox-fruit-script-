@@ -7,6 +7,8 @@ return function(Context)
     local Generation = Context.Generation
     local CommF = Context.CommF
     local WeaponUtils = Context.WeaponUtils
+    local Workspace = Context.Workspace or workspace
+    local RunService = Context.RunService or game:GetService("RunService")
 
     -- Entrance shortcuts are enabled only for recognized Sea places.
     -- Sea 1 includes measured Sky 1/Sky 2 portal routes, Whirlpool, and Underwater City.
@@ -145,10 +147,78 @@ return function(Context)
     local HoverAttachment = nil
     local HoverAlignPosition = nil
     local HoverTarget = nil
+    local AutoFarmFlightEnabled = false
+    local AntiGravityRoot = nil
+    local AntiGravityAttachment = nil
+    local AntiGravityForce = nil
 
     local function GetRoot()
         local Character = LocalPlayer.Character
         return Character and Character:FindFirstChild("HumanoidRootPart") or nil
+    end
+
+    local function ReleaseAntiGravity()
+        if AntiGravityForce then
+            pcall(function()
+                AntiGravityForce:Destroy()
+            end)
+        end
+        if AntiGravityAttachment then
+            pcall(function()
+                AntiGravityAttachment:Destroy()
+            end)
+        end
+
+        AntiGravityRoot = nil
+        AntiGravityAttachment = nil
+        AntiGravityForce = nil
+    end
+
+    local function EnsureAntiGravity()
+        local Root = GetRoot()
+        if not Root or not Root.Parent then
+            ReleaseAntiGravity()
+            return false
+        end
+
+        if AntiGravityRoot ~= Root
+            or not AntiGravityAttachment
+            or not AntiGravityAttachment.Parent
+            or not AntiGravityForce
+            or not AntiGravityForce.Parent then
+            ReleaseAntiGravity()
+
+            AntiGravityAttachment = Instance.new("Attachment")
+            AntiGravityAttachment.Name = "BFAutoFarmAntiGravityAttachment"
+            AntiGravityAttachment.Parent = Root
+
+            AntiGravityForce = Instance.new("VectorForce")
+            AntiGravityForce.Name = "BFAutoFarmAntiGravity"
+            AntiGravityForce.Attachment0 = AntiGravityAttachment
+            AntiGravityForce.ApplyAtCenterOfMass = true
+            AntiGravityForce.RelativeTo = Enum.ActuatorRelativeTo.World
+            AntiGravityForce.Parent = Root
+
+            AntiGravityRoot = Root
+        end
+
+        -- Counteract only this character assembly's weight; Workspace.Gravity is untouched.
+        AntiGravityForce.Force = Vector3.new(
+            0,
+            Root.AssemblyMass * Workspace.Gravity,
+            0
+        )
+        return true
+    end
+
+    local function SetAutoFarmFlight(Enabled)
+        AutoFarmFlightEnabled = Enabled == true
+        if AutoFarmFlightEnabled then
+            return EnsureAntiGravity()
+        end
+
+        ReleaseAntiGravity()
+        return true
     end
 
     local function ReleaseHover()
@@ -736,16 +806,25 @@ return function(Context)
             return false, "Cancelled"
         end
 
-        if Completed and HoldAfter == true and Root and Root.Parent then
-            HoldPosition(Target)
+        if HoldAfter == true and Root and Root.Parent then
+            -- A rejected/rolled-back tween must pin the character where it stopped,
+            -- not leave it falling until the next Auto Farm iteration.
+            HoldPosition(Completed and Target or Root.Position)
         end
 
         return Completed
     end
 
-    local RunService = Context.RunService or game:GetService("RunService")
     local HoverConnection = RunService.Heartbeat:Connect(function()
-        if State.Generation ~= Generation or not HoverTarget then
+        if State.Generation ~= Generation then
+            return
+        end
+
+        if AutoFarmFlightEnabled then
+            EnsureAntiGravity()
+        end
+
+        if not HoverTarget then
             return
         end
 
@@ -769,11 +848,15 @@ return function(Context)
         HoverConnection:Disconnect()
     end
 
-    State.StopMovement = Stop
+    State.StopMovement = function()
+        Stop()
+        SetAutoFarmFlight(false)
+    end
 
     return {
         MoveTo = MoveTo,
         Stop = Stop,
+        SetAutoFarmFlight = SetAutoFarmFlight,
         HoldPosition = HoldPosition,
         HoldAltitude = HoldAltitude,
         ReleaseHover = ReleaseHover,
