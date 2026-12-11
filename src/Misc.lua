@@ -95,7 +95,7 @@ return function(Context)
     local WaterButton = CreateToggleCard(
         384,
         "Walk on Water",
-        "One invisible local platform follows beneath you",
+        "One invisible platform stays at sea level (Y=0)",
         Config.WalkOnWaterEnabled == true
     )
 
@@ -109,20 +109,18 @@ return function(Context)
 
     local PLATFORM_NAME = "BF_WaterWalkPlatform"
     local LEGACY_SUPPORT_NAME = "BF_WaterWalkSupport"
-    local PLATFORM_SIZE = Vector3.new(18, 1, 18)
-    local PLATFORM_FOOT_OFFSET = 0.75
-    local PLATFORM_RECENTER_DISTANCE = 5
-    local DRY_GROUND_CONFIRM_TIME = 0.35
+    local PLATFORM_SIZE = Vector3.new(100, 1, 100)
+    local WATER_SURFACE_Y = 0
+    local PLATFORM_RECENTER_DISTANCE = 35
+    local PLATFORM_CENTER_Y = WATER_SURFACE_Y - (PLATFORM_SIZE.Y * 0.5)
 
     local Platform = nil
-    local PlatformY = nil
-    local DryGroundSince = nil
     local PlatformCharacter = nil
-    local HumanoidDiedConnection = nil
     local CharacterAddedConnection = nil
     local CharacterRemovingConnection = nil
     local WaterConnection = nil
 
+    -- Remove any old platform left behind by a previous module run.
     for _, ExistingPlatform in ipairs(Workspace:GetChildren()) do
         if ExistingPlatform.Name == PLATFORM_NAME then
             pcall(function()
@@ -148,11 +146,6 @@ return function(Context)
     RemoveLegacySupport(LocalPlayer.Character)
 
     local function DestroyPlatform()
-        if HumanoidDiedConnection then
-            HumanoidDiedConnection:Disconnect()
-            HumanoidDiedConnection = nil
-        end
-
         if Platform then
             pcall(function()
                 Platform:Destroy()
@@ -160,38 +153,26 @@ return function(Context)
         end
 
         Platform = nil
-        PlatformY = nil
         PlatformCharacter = nil
-        DryGroundSince = nil
     end
 
-    local function CreatePlatform(Character, Root, Humanoid)
+    local function CreatePlatform(Character, Root)
         DestroyPlatform()
 
-        -- Match the tested standalone platform: place its top just below the feet.
-        local FootY = Root.Position.Y - Humanoid.HipHeight - (Root.Size.Y * 0.5)
-        PlatformY = FootY - PLATFORM_FOOT_OFFSET
-
+        -- The sea surface is approximately Y=0, so the Part's top face is at Y=0.
         Platform = Instance.new("Part")
         Platform.Name = PLATFORM_NAME
         Platform.Size = PLATFORM_SIZE
-        Platform.CFrame = CFrame.new(Root.Position.X, PlatformY, Root.Position.Z)
+        Platform.Position = Vector3.new(Root.Position.X, PLATFORM_CENTER_Y, Root.Position.Z)
         Platform.Anchored = true
         Platform.CanCollide = true
         Platform.CanTouch = true
         Platform.CanQuery = true
         Platform.CastShadow = false
         Platform.Transparency = 1
-        Platform.Material = Enum.Material.ForceField
         Platform.Parent = Workspace
 
         PlatformCharacter = Character
-
-        HumanoidDiedConnection = Humanoid.Died:Connect(function()
-            if PlatformCharacter == Character then
-                DestroyPlatform()
-            end
-        end)
     end
 
     local NoclipParts = setmetatable({}, { __mode = "k" })
@@ -269,59 +250,38 @@ return function(Context)
             return
         end
 
-        if not Config.WalkOnWaterEnabled or Config.AutoFarmEnabled then
+        -- While enabled, keep exactly one local platform present.
+        -- No Swimming check, raycast, FloorMaterial check, or Auto Farm suppression.
+        if not Config.WalkOnWaterEnabled then
             DestroyPlatform()
             return
         end
 
         local Character = LocalPlayer.Character
-        local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
         local Root = Character and Character:FindFirstChild("HumanoidRootPart")
 
-        if not Character or not Humanoid or not Root or Humanoid.Health <= 0 then
+        if not Character or not Root then
             DestroyPlatform()
             return
         end
 
-        if PlatformCharacter ~= Character then
-            DestroyPlatform()
+        if PlatformCharacter ~= Character or not Platform or not Platform.Parent then
+            CreatePlatform(Character, Root)
         end
 
-        local FloorMaterial = Humanoid.FloorMaterial
-        local IsSwimming = Humanoid:GetState() == Enum.HumanoidStateType.Swimming
-            or FloorMaterial == Enum.Material.Water
-
-        if not Platform and IsSwimming then
-            CreatePlatform(Character, Root, Humanoid)
-        end
-
-        if Platform then
-            -- Do not treat Air/unknown contacts or the platform itself as dry land.
-            local IsOnDryGround = not IsSwimming
-                and FloorMaterial ~= Enum.Material.Air
-                and FloorMaterial ~= Enum.Material.Water
-                and FloorMaterial ~= Enum.Material.ForceField
-
-            if IsOnDryGround then
-                DryGroundSince = DryGroundSince or os.clock()
-                if os.clock() - DryGroundSince >= DRY_GROUND_CONFIRM_TIME then
-                    DestroyPlatform()
-                    return
-                end
-            else
-                DryGroundSince = nil
-            end
-
-            -- Keep the tested platform stationary while the player is on its surface.
-            -- Recenter only before the character can walk off the 18x18 platform.
-            local HorizontalOffset = Vector3.new(
-                Root.Position.X - Platform.Position.X,
-                0,
-                Root.Position.Z - Platform.Position.Z
+        -- Keep the large platform fixed at sea level and recenter only near its edge.
+        -- Never move it vertically with the character.
+        local HorizontalOffset = Vector3.new(
+            Root.Position.X - Platform.Position.X,
+            0,
+            Root.Position.Z - Platform.Position.Z
+        )
+        if HorizontalOffset.Magnitude >= PLATFORM_RECENTER_DISTANCE then
+            Platform.Position = Vector3.new(
+                Root.Position.X,
+                PLATFORM_CENTER_Y,
+                Root.Position.Z
             )
-            if HorizontalOffset.Magnitude >= PLATFORM_RECENTER_DISTANCE then
-                Platform.Position = Vector3.new(Root.Position.X, PlatformY, Root.Position.Z)
-            end
         end
     end)
 
