@@ -3,7 +3,6 @@
 
 return function(Context)
     local Players = game:GetService("Players")
-    local GuiService = game:GetService("GuiService")
     local RunService = game:GetService("RunService")
 
     local LocalPlayer = Context.LocalPlayer or Players.LocalPlayer
@@ -310,9 +309,10 @@ return function(Context)
             return nil
         end
 
+        -- GetMouseLocation and WorldToViewportPoint both use viewport-origin
+        -- coordinates; do not subtract the GUI inset here.
         local MouseLocation = UserInputService:GetMouseLocation()
-        local TopLeftInset = GuiService:GetGuiInset()
-        local MouseViewport = MouseLocation - TopLeftInset
+        local MouseViewport = MouseLocation
 
         local BestPlayer = nil
         local BestRoot = nil
