@@ -1,5 +1,5 @@
 -- Blox Fruits | PvP Soru Player
--- Blocks native Soru Remote calls while enabled; R sends one custom request through a guarded bypass.
+-- G sends one custom request; native game Soru input and Remote calls are left untouched.
 
 return function(Context)
     local Players = game:GetService("Players")
@@ -28,6 +28,20 @@ return function(Context)
 
     local Remotes = ReplicatedStorage:WaitForChild("Remotes")
     local CommE = Remotes:WaitForChild("CommE")
+
+    -- Older builds installed a persistent namecall wrapper. It cannot be removed here,
+    -- but explicitly disable its dispatcher so all native and custom calls pass through.
+    local LegacyHookState = Env.__BF_PVP_SORU_HOOK
+    if type(LegacyHookState) == "table" then
+        LegacyHookState.enabled = false
+        LegacyHookState.handler = nil
+    end
+    local PreviousHookState = Env.__BF_PVP_SORU_HOOK_V2
+    if type(PreviousHookState) == "table" then
+        PreviousHookState.enabled = false
+        PreviousHookState.bypassDepth = 0
+        PreviousHookState.remote = nil
+    end
 
     local Enabled = false
     local FovRadius = DEFAULT_FOV_RADIUS
@@ -59,7 +73,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 33),
         Size = UDim2.new(1, -104, 0, 25),
         BackgroundTransparency = 1,
-        Text = "R selects a visible player; otherwise targets a Part within 200 studs",
+        Text = "G selects a visible player; otherwise targets a Part within 200 studs",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -157,7 +171,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 29),
         Size = UDim2.new(1, -24, 0, 38),
         BackgroundTransparency = 1,
-        Text = "OFF — native Soru and the game's original validation remain active.",
+        Text = "OFF — enable this feature, then press G. Native game Soru is not intercepted.",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -179,7 +193,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 8),
         Size = UDim2.new(1, -24, 1, -16),
         BackgroundTransparency = 1,
-        Text = "When ON, native Soru Remote calls are blocked. Press R to select the closest visible player in the cursor FOV (within 200 studs); if none is found, the cursor ray targets a Part / surface within 200 studs.",
+        Text = "Press G while ON to select the closest visible player in the cursor FOV (within 200 studs); if none is found, the cursor ray targets a Part / surface within 200 studs. The game's native R input is left untouched.",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -225,7 +239,7 @@ return function(Context)
     end
 
     local RandomGenerator = Random.new()
-    local LastRInputAt = 0
+    local LastGInputAt = 0
     local InputConnection = nil
 
     local function HasLineOfSight(Camera, TargetPart, TargetCharacter)
@@ -374,73 +388,6 @@ return function(Context)
         return nil, "No player in FOV and no Part/surface hit within 200 studs."
     end
 
-    -- Retire the previous rewrite-only dispatcher. Its already-installed hook now passes through.
-    local LegacyHookState = Env.__BF_PVP_SORU_HOOK
-    if type(LegacyHookState) == "table" then
-        LegacyHookState.enabled = false
-        LegacyHookState.handler = nil
-    end
-
-    -- Keep one mutable dispatcher in the executor environment across reloads.
-    local HookState = Env.__BF_PVP_SORU_HOOK_V2
-    if type(HookState) ~= "table" then
-        HookState = {
-            installed = false,
-            enabled = false,
-            remote = nil,
-            bypassDepth = 0,
-            blockedCount = 0,
-            error = nil,
-        }
-        Env.__BF_PVP_SORU_HOOK_V2 = HookState
-    end
-
-    HookState.remote = CommE
-    HookState.enabled = false
-    HookState.bypassDepth = 0
-
-    local function InstallHook()
-        if HookState.installed then
-            return true
-        end
-
-        if type(hookmetamethod) ~= "function"
-            or type(getnamecallmethod) ~= "function"
-            or type(newcclosure) ~= "function" then
-            HookState.error = "Executor support missing: hookmetamethod / getnamecallmethod / newcclosure."
-            return false
-        end
-
-        local OldNamecall
-        local Success, ErrorMessage = pcall(function()
-            OldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(Self, ...)
-                local Method = getnamecallmethod()
-
-                if HookState.enabled
-                    and Method == "FireServer"
-                    and Self == HookState.remote
-                    and (HookState.bypassDepth or 0) <= 0 then
-                    local Arguments = table.pack(...)
-                    if Arguments[1] == "Soru" then
-                        HookState.blockedCount = (HookState.blockedCount or 0) + 1
-                        return nil
-                    end
-                end
-
-                return OldNamecall(Self, ...)
-            end))
-        end)
-
-        if Success then
-            HookState.installed = true
-            HookState.error = nil
-            return true
-        end
-
-        HookState.error = tostring(ErrorMessage)
-        return false
-    end
-
     local function SendSoru(DestinationPosition)
         local Character = LocalPlayer.Character
         local Root = Character and Character:FindFirstChild("HumanoidRootPart")
@@ -456,8 +403,7 @@ return function(Context)
         local RequestToken = RandomGenerator:NextInteger(100000000, 999999999)
         local RequestTimestamp = tick()
 
-        -- The hook suppresses all other Soru calls while enabled. This scoped bypass permits only this send.
-        HookState.bypassDepth = (HookState.bypassDepth or 0) + 1
+        -- Send directly; no Soru interception or hook bypass is used by this build.
         local Success, ErrorMessage = pcall(function()
             CommE:FireServer(
                 "Soru",
@@ -467,7 +413,6 @@ return function(Context)
                 RequestToken
             )
         end)
-        HookState.bypassDepth = math.max(0, (HookState.bypassDepth or 1) - 1)
 
         if not Success then
             return false, tostring(ErrorMessage)
@@ -482,16 +427,16 @@ return function(Context)
         end
 
         if Input.UserInputType ~= Enum.UserInputType.Keyboard
-            or Input.KeyCode ~= Enum.KeyCode.R
+            or Input.KeyCode ~= Enum.KeyCode.G
             or UserInputService:GetFocusedTextBox() then
             return
         end
 
         local Now = os.clock()
-        if Now - LastRInputAt < 0.18 then
+        if Now - LastGInputAt < 0.18 then
             return
         end
-        LastRInputAt = Now
+        LastGInputAt = Now
 
         local Character = LocalPlayer.Character
         local Root = Character and Character:FindFirstChild("HumanoidRootPart")
@@ -504,13 +449,11 @@ return function(Context)
 
         local Success, ErrorMessage = SendSoru(DestinationPosition)
         if Success then
-            SetStatus("Soru sent | " .. Description)
+            SetStatus("G sent Soru | " .. Description)
         else
-            SetStatus("Soru request failed: " .. tostring(ErrorMessage))
+            SetStatus("G request failed: " .. tostring(ErrorMessage))
         end
     end)
-
-    InstallHook()
 
     local function StopPvp()
         if Stopped then
@@ -519,9 +462,6 @@ return function(Context)
 
         Stopped = true
         Enabled = false
-        HookState.enabled = false
-        HookState.bypassDepth = 0
-
         if InputConnection then
             InputConnection:Disconnect()
             InputConnection = nil
@@ -545,22 +485,11 @@ return function(Context)
         end
 
         if Value then
-            if not InstallHook() then
-                Enabled = false
-                HookState.enabled = false
-                RefreshToggle()
-                SetStatus(HookState.error or "Could not install Soru interception.")
-                return
-            end
-
-            HookState.remote = CommE
             Enabled = true
-            HookState.enabled = true
-            SetStatus("ON — native Soru calls are blocked. Press R to send one custom Soru request.")
+            SetStatus("ON — press G to send one custom Soru request. Native R is untouched.")
         else
             Enabled = false
-            HookState.enabled = false
-            SetStatus("OFF — native game Soru is restored.")
+            SetStatus("OFF — custom G trigger disabled; native game Soru is untouched.")
         end
 
         RefreshToggle()
@@ -582,7 +511,7 @@ return function(Context)
         FovCircle.Size = UDim2.fromOffset(FovRadius * 2, FovRadius * 2)
 
         if Enabled then
-            SetStatus("FOV updated to " .. tostring(FovRadius) .. " px. Press R to use Soru Player.")
+            SetStatus("FOV updated to " .. tostring(FovRadius) .. " px. Press G to use Soru Player.")
         end
     end)
 
@@ -607,7 +536,4 @@ return function(Context)
 
     RefreshToggle()
 
-    if not HookState.installed then
-        SetStatus(HookState.error or "Soru hook unavailable. Native Soru blocking is disabled.")
-    end
 end
