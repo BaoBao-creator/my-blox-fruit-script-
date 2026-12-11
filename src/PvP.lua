@@ -255,6 +255,54 @@ return function(Context)
         return Result == nil or Result.Instance:IsDescendantOf(TargetCharacter)
     end
 
+    local function GetPlayerCharacterCandidates()
+        local Candidates = {}
+        local SeenCharacters = {}
+        local CharactersFolder = Workspace:FindFirstChild("Characters")
+
+        -- Blox Fruits keeps player character models in Workspace.Characters.
+        -- Resolve the owning Player from the model first; name lookup covers
+        -- game models that are not currently assigned to Player.Character.
+        if CharactersFolder then
+            for _, Character in ipairs(CharactersFolder:GetChildren()) do
+                if Character:IsA("Model") then
+                    local Player = Players:GetPlayerFromCharacter(Character)
+                    if not Player then
+                        Player = Players:FindFirstChild(Character.Name)
+                    end
+
+                    if Player and Player:IsA("Player") and Player ~= LocalPlayer then
+                        Candidates[#Candidates + 1] = {
+                            Player = Player,
+                            Character = Character,
+                        }
+                        SeenCharacters[Character] = true
+                    end
+                end
+            end
+        end
+
+        -- Keep a fallback for characters that are not currently under the
+        -- Blox Fruits folder (for example during respawn/streaming transitions).
+        for _, Player in ipairs(Players:GetPlayers()) do
+            if Player ~= LocalPlayer then
+                local Character = Player.Character
+                if Character
+                    and Character:IsA("Model")
+                    and Character.Parent
+                    and not SeenCharacters[Character] then
+                    Candidates[#Candidates + 1] = {
+                        Player = Player,
+                        Character = Character,
+                    }
+                    SeenCharacters[Character] = true
+                end
+            end
+        end
+
+        return Candidates
+    end
+
     local function FindPlayerTarget(SourcePosition)
         local Camera = Workspace.CurrentCamera
         local LocalCharacter = LocalPlayer.Character
@@ -271,11 +319,16 @@ return function(Context)
         local BestPart = nil
         local BestScreenDistance = FovRadius
 
-        for _, Player in ipairs(Players:GetPlayers()) do
-            if Player ~= LocalPlayer then
-                local Character = Player.Character
-                local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
-                local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+        for _, Candidate in ipairs(GetPlayerCharacterCandidates()) do
+            local Player = Candidate.Player
+            local Character = Candidate.Character
+            local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+            local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+        for _, Candidate in ipairs(GetPlayerCharacterCandidates()) do
+            local Player = Candidate.Player
+            local Character = Candidate.Character
+            local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+            local Root = Character and Character:FindFirstChild("HumanoidRootPart")
 
                 if Character and Humanoid and Humanoid.Health > 0 and Root then
                     local WorldDistance = (Root.Position - SourcePosition).Magnitude
@@ -449,7 +502,7 @@ return function(Context)
 
         local Success, ErrorMessage = SendSoru(DestinationPosition)
         if Success then
-            SetStatus("G sent Soru | " .. Description)
+            SetStatus("Soru request sent (server confirmation unavailable) | " .. Description)
         else
             SetStatus("G request failed: " .. tostring(ErrorMessage))
         end
