@@ -26,7 +26,7 @@ Reload downloads the latest loader and all modules, invalidates the old generati
 - **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. `EnemyUtils` captures each model's first stable root position as an immutable spawn origin and preserves it across loader reloads. The anchor remains an attack target. Other NPCs use up to nine angular slots inside the geometric intersection of the candidate's own spawn sphere and the player's Attack Range sphere. For each direction, Bring solves the nearest feasible radial distance instead of testing 24 fixed outer/inner coordinates; a 50% minimum radius of the smaller projected sphere cross-section keeps targets from stacking on the player. The solver plans with a 2-stud Attack Range margin, then validates the final ground-snapped destination against both full 3D spheres. NPCs already in attack range are left where they are, and the broad-phase intersection bound still uses the sum of both sphere radii.
 - Bring Distance defaults to **200 studs** and is the full radius of each candidate NPC's own 3D spawn sphere. Auto Farm uses a separate fixed 200-stud radius when scoring the initial same-name mob cluster. Bring validates ground-snapped destinations against both the NPC's spawn sphere and the player's Attack Range sphere, rejecting water/missing ground and floors more than 12 studs above or below the player's attack-area floor. It probes at most three destination-floor candidates per NPC and moves at most four NPCs per 0.25-second pass using one direct `PivotTo`. Position persistence is checked after 0.65 seconds; failures receive a 1-second Bring-only retry cooldown. This verification controls only future Bring attempts and never suppresses hit submission.
 - When Auto Farm Level is enabled at **Level 700+ in Sea 1**, the SeaUnlock state machine takes over: reads `DressrosaQuestProgress`, talks to Military Detective, obtains/equips `Key`, approaches the Ice Door at the configured position, and requests `UseKey` at a controlled interval. It waits for `UsedKey` / the open-door state, fights the live `Ice Admiral [Lv. 700] [Boss]` using the existing Fast Attack pipeline, returns to Military Detective after `KilledIceBoss`, then talks to Experienced Captain and invokes `TravelDressrosa`. It does not write local boss health or force `SimulationRadius`.
-- Auto Farm uses linear `TweenService` CFrame travel at **300 studs/s**, with rollback-aware retries. A character-only `VectorForce` counteracts the player's weight for the full Auto Farm session, including travel and wait states; rigid `AlignPosition` holds the arrival point between moves. A failed tween pins the character where it stopped instead of releasing it to gravity. This does not change `Workspace.Gravity` or bypass server movement validation. Source-aware entrance routing and measured Sky portal behavior are preserved.
+- Auto Farm uses linear `TweenService` CFrame travel at **300 studs/s**, with rollback-aware retries. Controlled Vector3/CFrame travel and hover targets are clamped to a minimum world altitude of **Y=10**, keeping movement above the sea surface. A character-only `VectorForce` counteracts the player's weight for the full Auto Farm session, including travel and wait states; rigid `AlignPosition` holds the arrival point between moves. A failed tween pins the character where it stopped instead of releasing it to gravity. This does not change `Workspace.Gravity` or bypass server movement validation. Source-aware entrance routing and measured Sky portal behavior are preserved.
 
 ## Kill Aura compatibility note
 
@@ -53,9 +53,9 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 
 ### Walk on Water
 
-- Creates a local invisible anchored platform when the character enters the Swimming state, then follows the player horizontally while water remains below.
-- The platform is removed when the toggle is turned OFF, the player reaches a definite dry surface, the character respawns, or Auto Farm is enabled. It is intentionally disabled during Auto Farm so it cannot hold the player above underwater Sea 3 locations.
-- This is a client-side movement aid, not server-side damage immunity. Its behavior depends on the executor and the game's terrain/raycast behavior.
+- When the character enters the Swimming state, creates an invisible anchored **100×100** platform centered beneath the player at fixed world height **Y=5**. It follows the player's X/Z position every Heartbeat so the player can stand above sea level instead of remaining in the water.
+- The platform is destroyed when the toggle is turned OFF, the character dies or is replaced, the player reaches a definite dry surface, or Auto Farm is enabled. Respawning while the toggle remains ON allows the new character to create a fresh platform when it enters water.
+- This is a client-side movement aid, not guaranteed server-side damage immunity. Its behavior depends on the executor and the game's character/network physics.
 
 ### Noclip
 
@@ -109,13 +109,13 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, and Settings tabs.
 - `EnemyUtils.lua` — event-maintained per-name enemy index, immutable per-model spawn-origin registry preserved across reloads, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
-- `Movement.lua` — cancellable linear TweenService CFrame travel, rollback-aware retries, character-only anti-gravity during Auto Farm, source-aware entrance routing, and rigid AlignPosition hover.
+- `Movement.lua` — cancellable linear TweenService CFrame travel clamped to world Y≥10, rollback-aware retries, character-only anti-gravity during Auto Farm, source-aware entrance routing, and rigid AlignPosition hover.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
 - `Bring.lua` — solves final player-centered destinations inside each NPC's spawn sphere and the player's attack sphere, then attempts one direct PivotTo per NPC with 1-second Bring-only retry cooldowns.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
 - `SeaUnlock.lua` — Level 700+ Sea 1 progression via Military Detective, Key/UseKey, Ice Admiral, Detective report, and Experienced Captain; validates the server `UsedKey` / `KilledIceBoss` flags and queues Auto Farm resumption after the sea transfer when the executor supports it.
 - `Settings.lua` — farm weapon and Bring Distance controls.
-- `Misc.lua` — Auto Haki, Walk on Water, and Noclip controls; Noclip is forced ON during Auto Farm and restores original character collisions on stop.
+- `Misc.lua` — Auto Haki, fixed-Y=5 100×100 Walk on Water platform with death/respawn cleanup, and Noclip controls; Noclip is forced ON during Auto Farm and restores original character collisions on stop.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, and a cooldown-aware Auto Random Fruit toggle.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
