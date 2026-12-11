@@ -73,6 +73,18 @@ return function(Context)
             or Colors.PanelHover
     end
 
+    local function RefreshNoclipToggle(Button)
+        local ManualEnabled = Config.NoclipEnabled == true
+        local FarmForced = Config.AutoFarmEnabled == true
+        local IsActive = ManualEnabled or FarmForced
+
+        Button.Text = ManualEnabled and "ON" or (FarmForced and "AUTO" or "OFF")
+        Button.TextColor3 = IsActive and Colors.Text or Colors.Muted
+        Button.BackgroundColor3 = IsActive
+            and Color3.fromRGB(70, 73, 80)
+            or Colors.PanelHover
+    end
+
     local HakiButton = CreateToggleCard(
         312,
         "Auto Armament Haki",
@@ -86,6 +98,14 @@ return function(Context)
         "Invisible platform follows you over water",
         Config.WalkOnWaterEnabled == true
     )
+
+    local NoclipButton = CreateToggleCard(
+        456,
+        "Noclip",
+        "Always ON while Auto Farm Level is running",
+        Config.NoclipEnabled == true
+    )
+    RefreshNoclipToggle(NoclipButton)
 
     local PLATFORM_NAME = "BF_WaterWalkPlatform"
     local Platform = nil
@@ -168,6 +188,71 @@ return function(Context)
         end
     end
 
+    local NoclipParts = setmetatable({}, { __mode = "k" })
+    local NoclipCharacter = nil
+    local NoclipDescendantConnection = nil
+    local NoclipActive = false
+    local NoclipConnection = nil
+
+    local function TrackNoclipPart(Part)
+        if not Part:IsA("BasePart") then
+            return
+        end
+
+        if NoclipParts[Part] == nil then
+            NoclipParts[Part] = Part.CanCollide
+        end
+
+        if Part.CanCollide then
+            Part.CanCollide = false
+        end
+    end
+
+    local function RestoreNoclip()
+        if NoclipDescendantConnection then
+            NoclipDescendantConnection:Disconnect()
+            NoclipDescendantConnection = nil
+        end
+
+        for Part, OriginalCanCollide in pairs(NoclipParts) do
+            if Part and Part.Parent then
+                pcall(function()
+                    Part.CanCollide = OriginalCanCollide
+                end)
+            end
+        end
+
+        NoclipParts = setmetatable({}, { __mode = "k" })
+        NoclipCharacter = nil
+        NoclipActive = false
+    end
+
+    local function ActivateNoclip(Character)
+        if NoclipActive and NoclipCharacter == Character then
+            return
+        end
+
+        RestoreNoclip()
+        NoclipCharacter = Character
+        NoclipActive = true
+
+        for _, Descendant in ipairs(Character:GetDescendants()) do
+            TrackNoclipPart(Descendant)
+        end
+
+        NoclipDescendantConnection = Character.DescendantAdded:Connect(TrackNoclipPart)
+    end
+
+    local function StopNoclip()
+        RestoreNoclip()
+        if NoclipConnection then
+            NoclipConnection:Disconnect()
+            NoclipConnection = nil
+        end
+    end
+
+    State.StopNoclip = StopNoclip
+
     local WaterConnection
     WaterConnection = RunService.Heartbeat:Connect(function(DeltaTime)
         if State.Generation ~= Generation or not UI.ScreenGui.Parent then
@@ -239,12 +324,60 @@ return function(Context)
         end
     end
 
+    local function ToggleNoclip()
+        Config.NoclipEnabled = not Config.NoclipEnabled
+        RefreshNoclipToggle(NoclipButton)
+        if type(SaveSettings) == "function" then
+            SaveSettings()
+        end
+    end
+
+    local LastAutoFarmState = Config.AutoFarmEnabled == true
+    NoclipConnection = RunService.Stepped:Connect(function()
+        if State.Generation ~= Generation or not UI.ScreenGui.Parent then
+            StopNoclip()
+            return
+        end
+
+        local Character = LocalPlayer.Character
+        local AutoFarmEnabled = Config.AutoFarmEnabled == true
+        if AutoFarmEnabled ~= LastAutoFarmState then
+            LastAutoFarmState = AutoFarmEnabled
+            RefreshNoclipToggle(NoclipButton)
+        end
+
+        local ShouldEnable = Config.NoclipEnabled == true or AutoFarmEnabled
+        if NoclipActive and NoclipCharacter ~= Character then
+            RestoreNoclip()
+        end
+
+        if ShouldEnable and Character then
+            if not NoclipActive then
+                ActivateNoclip(Character)
+            end
+        elseif NoclipActive then
+            RestoreNoclip()
+        end
+
+        if NoclipActive then
+            -- Reassert before physics; DescendantAdded covers new accessory/tool parts.
+            for Part in pairs(NoclipParts) do
+                if Part and Part.Parent and Part.CanCollide then
+                    Part.CanCollide = false
+                end
+            end
+        end
+    end)
+
     local HakiConnection = HakiButton.MouseButton1Click:Connect(ToggleAutoHaki)
     local WaterToggleConnection = WaterButton.MouseButton1Click:Connect(ToggleWalkOnWater)
+    local NoclipToggleConnection = NoclipButton.MouseButton1Click:Connect(ToggleNoclip)
 
     if type(Context.KeepUIConnection) == "function" then
         Context.KeepUIConnection(WaterConnection)
+        Context.KeepUIConnection(NoclipConnection)
         Context.KeepUIConnection(HakiConnection)
         Context.KeepUIConnection(WaterToggleConnection)
+        Context.KeepUIConnection(NoclipToggleConnection)
     end
 end
