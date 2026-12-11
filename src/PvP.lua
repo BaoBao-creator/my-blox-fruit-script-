@@ -476,60 +476,6 @@ return function(Context)
         return true
     end
 
-    local function StopPvp()
-        if Stopped then
-            return
-        end
-
-        Stopped = true
-        Enabled = false
-        HookState.enabled = false
-        HookState.bypassDepth = 0
-
-        if InputConnection then
-            InputConnection:Disconnect()
-            InputConnection = nil
-        end
-        if RenderConnection then
-            RenderConnection:Disconnect()
-            RenderConnection = nil
-        end
-
-        if FovCircle then
-            FovCircle.Visible = false
-            FovCircle:Destroy()
-        end
-    end
-
-    State.StopPvp = StopPvp
-
-    local function SetEnabled(Value)
-        if Stopped then
-            return
-        end
-
-        if Value then
-            if not InstallHook() then
-                Enabled = false
-                HookState.enabled = false
-                RefreshToggle()
-                SetStatus(HookState.error or "Could not install Soru interception.")
-                return
-            end
-
-            HookState.remote = CommE
-            Enabled = true
-            HookState.enabled = true
-            SetStatus("ON — native Soru calls are blocked. Press R to select a target and send one Soru request.")
-        else
-            Enabled = false
-            HookState.enabled = false
-            SetStatus("OFF — native game Soru is restored.")
-        end
-
-        RefreshToggle()
-    end
-
     InputConnection = UserInputService.InputBegan:Connect(function(Input)
         if not Enabled or Stopped or State.Generation ~= Generation then
             return
@@ -576,6 +522,10 @@ return function(Context)
         HookState.enabled = false
         HookState.bypassDepth = 0
 
+        if InputConnection then
+            InputConnection:Disconnect()
+            InputConnection = nil
+        end
         if RenderConnection then
             RenderConnection:Disconnect()
             RenderConnection = nil
