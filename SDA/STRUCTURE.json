@@ -22,7 +22,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261211-pvp-soru-characters-fix-49; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
+  "main.lua": "Modular loader build 20261211-pvp-soru-player-fix-50; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
@@ -41,7 +41,7 @@
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "PvP.lua": "Adds G-driven Soru Player targeting: scans Workspace.Characters first, resolves models to Players, falls back to Player.Character, selects a visible cursor-FOV player within 200 studs or uses raycast Part/surface fallback, and sends one direct custom request without intercepting native Soru calls."
+    "PvP.lua": "Adds G-driven Soru Player targeting: scans Workspace.Characters first, resolves models to Players, falls back to Player.Character, selects a visible cursor-FOV player within 200 studs using matching viewport coordinates, or uses raycast Part/surface fallback, and sends one direct custom request without intercepting native Soru calls."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
