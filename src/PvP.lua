@@ -1,5 +1,5 @@
 -- Blox Fruits | PvP Soru Player
--- Rewrites the game's existing Soru request once; it never sends a duplicate RemoteEvent.
+-- Blocks native Soru Remote calls while enabled; R sends one custom request through a guarded bypass.
 
 return function(Context)
     local Players = game:GetService("Players")
@@ -59,7 +59,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 33),
         Size = UDim2.new(1, -104, 0, 25),
         BackgroundTransparency = 1,
-        Text = "Redirect R to a visible player within 200 studs",
+        Text = "R selects a visible player; otherwise targets a Part within 200 studs",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -157,7 +157,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 29),
         Size = UDim2.new(1, -24, 0, 38),
         BackgroundTransparency = 1,
-        Text = "OFF — the game's original Soru request is unchanged.",
+        Text = "OFF — native Soru and the game's original validation remain active.",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -179,7 +179,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 8),
         Size = UDim2.new(1, -24, 1, -16),
         BackgroundTransparency = 1,
-        Text = "Press the game's normal R key. A visible player inside the cursor FOV and 200-stud range is selected. If no valid player is found, the original Soru destination is forwarded unchanged.",
+        Text = "When ON, native Soru Remote calls are blocked. Press R to select the closest visible player in the cursor FOV (within 200 studs); if none is found, the cursor ray targets a Part / surface within 200 studs.",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -224,17 +224,9 @@ return function(Context)
         FovCircle.Visible = Enabled
     end
 
-    local function GetSourcePosition(SourceValue)
-        if typeof(SourceValue) == "CFrame" then
-            return SourceValue.Position
-        elseif typeof(SourceValue) == "Vector3" then
-            return SourceValue
-        end
-
-        local Character = LocalPlayer.Character
-        local Root = Character and Character:FindFirstChild("HumanoidRootPart")
-        return Root and Root.Position or nil
-    end
+    local RandomGenerator = Random.new()
+    local LastRInputAt = 0
+    local InputConnection = nil
 
     local function HasLineOfSight(Camera, TargetPart, TargetCharacter)
         local LocalCharacter = LocalPlayer.Character
@@ -246,19 +238,13 @@ return function(Context)
         local Origin = Camera.CFrame.Position
         local Direction = TargetPart.Position - Origin
         local Result = Workspace:Raycast(Origin, Direction, Params)
-
-        -- No hit means no queryable obstruction; a hit is valid only on the target character.
         return Result == nil or Result.Instance:IsDescendantOf(TargetCharacter)
     end
 
-    local function FindTarget(SourcePosition)
+    local function FindPlayerTarget(SourcePosition)
         local Camera = Workspace.CurrentCamera
-        if not Camera or not SourcePosition then
-            return nil
-        end
-
         local LocalCharacter = LocalPlayer.Character
-        if not LocalCharacter then
+        if not Camera or not LocalCharacter or not SourcePosition then
             return nil
         end
 
@@ -267,7 +253,6 @@ return function(Context)
         local MouseViewport = MouseLocation - TopLeftInset
 
         local BestPlayer = nil
-        local BestCharacter = nil
         local BestRoot = nil
         local BestPart = nil
         local BestScreenDistance = FovRadius
@@ -310,7 +295,6 @@ return function(Context)
                             and PlayerBestScreenDistance < BestScreenDistance
                             and HasLineOfSight(Camera, PlayerBestPart, Character) then
                             BestPlayer = Player
-                            BestCharacter = Character
                             BestRoot = Root
                             BestPart = PlayerBestPart
                             BestScreenDistance = PlayerBestScreenDistance
@@ -320,68 +304,103 @@ return function(Context)
             end
         end
 
-        if BestPlayer and BestPart then
+        if BestPlayer and BestRoot and BestPart then
             local WorldDistance = (BestRoot.Position - SourcePosition).Magnitude
-            return BestPlayer, BestRoot, WorldDistance, BestScreenDistance
+            return BestRoot.Position, BestPlayer.Name, WorldDistance, BestScreenDistance
         end
 
         return nil
     end
 
-    local function RewriteSoruArguments(OriginalArgs)
-        if not Enabled or State.Generation ~= Generation then
+    local function FindMousePartTarget(Root)
+        local Camera = Workspace.CurrentCamera
+        if not Camera or not Root then
             return nil
         end
 
-        if OriginalArgs.n < 3 or typeof(OriginalArgs[3]) ~= "CFrame" then
-            SetStatus("Soru arguments did not match the observed CFrame pattern; original request passed through.")
+        -- GetMouseLocation includes the top-left inset; ScreenPointToRay expects screen coordinates.
+        local MouseLocation = UserInputService:GetMouseLocation()
+        local MouseRay = Camera:ScreenPointToRay(MouseLocation.X, MouseLocation.Y)
+
+        local Params = RaycastParams.new()
+        Params.FilterType = Enum.RaycastFilterType.Exclude
+        Params.FilterDescendantsInstances = LocalPlayer.Character and { LocalPlayer.Character } or {}
+        Params.IgnoreWater = false
+
+        local Result = Workspace:Raycast(
+            MouseRay.Origin,
+            MouseRay.Direction * 1500,
+            Params
+        )
+
+        if not Result then
             return nil
         end
 
-        local SourcePosition = GetSourcePosition(OriginalArgs[2])
-        local TargetPlayer, TargetRoot, WorldDistance, ScreenDistance = FindTarget(SourcePosition)
-
-        if not TargetPlayer then
-            SetStatus("No visible player inside the " .. tostring(FovRadius) .. " px FOV and 200-stud range. Native Soru unchanged.")
+        local Distance = (Result.Position - Root.Position).Magnitude
+        if Distance > MAX_SORU_DISTANCE then
             return nil
         end
 
-        local OriginalDestination = OriginalArgs[3]
-        local OriginalRotation = OriginalDestination - OriginalDestination.Position
-        local RewrittenArgs = table.create(OriginalArgs.n)
-
-        for Index = 1, OriginalArgs.n do
-            RewrittenArgs[Index] = OriginalArgs[Index]
-        end
-
-        RewrittenArgs.n = OriginalArgs.n
-        RewrittenArgs[3] = CFrame.new(TargetRoot.Position) * OriginalRotation
-
-        SetStatus(string.format(
-            "Target: %s  |  %.1f studs  |  %.0f px from cursor",
-            TargetPlayer.Name,
-            WorldDistance,
-            ScreenDistance
-        ))
-
-        return RewrittenArgs
+        return Result.Position, Result.Instance.Name, Distance
     end
 
-    -- Persist the dispatcher table across reloads so only one __namecall hook is installed.
-    local HookState = Env.__BF_PVP_SORU_HOOK
+    local function GetSoruDestination(Root)
+        if not Root then
+            return nil, "Your character has no HumanoidRootPart."
+        end
+
+        local Position, TargetName, Distance, ScreenDistance =
+            FindPlayerTarget(Root.Position)
+
+        if Position then
+            return Position, string.format(
+                "Player: %s | %.1f studs | %.0f px from cursor",
+                TargetName,
+                Distance,
+                ScreenDistance
+            )
+        end
+
+        Position, TargetName, Distance = FindMousePartTarget(Root)
+        if Position then
+            return Position, string.format(
+                "Part/surface: %s | %.1f studs",
+                TargetName,
+                Distance
+            )
+        end
+
+        return nil, "No player in FOV and no Part/surface hit within 200 studs."
+    end
+
+    -- Retire the previous rewrite-only dispatcher. Its already-installed hook now passes through.
+    local LegacyHookState = Env.__BF_PVP_SORU_HOOK
+    if type(LegacyHookState) == "table" then
+        LegacyHookState.enabled = false
+        LegacyHookState.handler = nil
+    end
+
+    -- Keep one mutable dispatcher in the executor environment across reloads.
+    local HookState = Env.__BF_PVP_SORU_HOOK_V2
     if type(HookState) ~= "table" then
         HookState = {
             installed = false,
             enabled = false,
-            handler = nil,
+            remote = nil,
+            bypassDepth = 0,
+            blockedCount = 0,
             error = nil,
         }
-        Env.__BF_PVP_SORU_HOOK = HookState
+        Env.__BF_PVP_SORU_HOOK_V2 = HookState
     end
 
+    HookState.remote = CommE
+    HookState.enabled = false
+    HookState.bypassDepth = 0
+
     local function InstallHook()
-        -- A place/character transition can replace CommE; install for the new RemoteEvent only then.
-        if HookState.installed and HookState.remote == CommE then
+        if HookState.installed then
             return true
         end
 
@@ -399,28 +418,12 @@ return function(Context)
 
                 if HookState.enabled
                     and Method == "FireServer"
-                    and Self == CommE
-                    and HookState.remote == CommE then
-                    local IsExecutorCall = false
-                    if type(checkcaller) == "function" then
-                        local CheckSuccess, CheckResult = pcall(checkcaller)
-                        IsExecutorCall = CheckSuccess and CheckResult == true
-                    end
-
-                    if not IsExecutorCall then
-                        local OriginalArgs = table.pack(...)
-                        if OriginalArgs[1] == "Soru" and type(HookState.handler) == "function" then
-                            local HandlerSuccess, RewrittenArgs = pcall(HookState.handler, OriginalArgs)
-                            if HandlerSuccess and type(RewrittenArgs) == "table" then
-                                return OldNamecall(Self, table.unpack(
-                                    RewrittenArgs,
-                                    1,
-                                    RewrittenArgs.n or #RewrittenArgs
-                                ))
-                            elseif not HandlerSuccess then
-                                HookState.error = tostring(RewrittenArgs)
-                            end
-                        end
+                    and Self == HookState.remote
+                    and (HookState.bypassDepth or 0) <= 0 then
+                    local Arguments = table.pack(...)
+                    if Arguments[1] == "Soru" then
+                        HookState.blockedCount = (HookState.blockedCount or 0) + 1
+                        return nil
                     end
                 end
 
@@ -430,7 +433,6 @@ return function(Context)
 
         if Success then
             HookState.installed = true
-            HookState.remote = CommE
             HookState.error = nil
             return true
         end
@@ -439,7 +441,129 @@ return function(Context)
         return false
     end
 
-    -- Install once while disabled. A failed install never suppresses the game's normal request.
+    local function SendSoru(DestinationPosition)
+        local Character = LocalPlayer.Character
+        local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+        if not Root then
+            return false, "Your character has no HumanoidRootPart."
+        end
+
+        local SourceCFrame = Root.CFrame
+        local DestinationCFrame =
+            CFrame.new(DestinationPosition) * SourceCFrame.Rotation
+
+        -- The observed fifth argument is a changing nine-digit value; generate a fresh request token.
+        local RequestToken = RandomGenerator:NextInteger(1, 1000000000)
+        local RequestTimestamp = tick()
+
+        -- The hook suppresses all other Soru calls while enabled. This scoped bypass permits only this send.
+        HookState.bypassDepth = (HookState.bypassDepth or 0) + 1
+        local Success, ErrorMessage = pcall(function()
+            CommE:FireServer(
+                "Soru",
+                SourceCFrame,
+                DestinationCFrame,
+                RequestTimestamp,
+                RequestToken
+            )
+        end)
+        HookState.bypassDepth = math.max(0, (HookState.bypassDepth or 1) - 1)
+
+        if not Success then
+            return false, tostring(ErrorMessage)
+        end
+
+        return true
+    end
+
+    local function StopPvp()
+        if Stopped then
+            return
+        end
+
+        Stopped = true
+        Enabled = false
+        HookState.enabled = false
+        HookState.bypassDepth = 0
+
+        if InputConnection then
+            InputConnection:Disconnect()
+            InputConnection = nil
+        end
+        if RenderConnection then
+            RenderConnection:Disconnect()
+            RenderConnection = nil
+        end
+
+        if FovCircle then
+            FovCircle.Visible = false
+            FovCircle:Destroy()
+        end
+    end
+
+    State.StopPvp = StopPvp
+
+    local function SetEnabled(Value)
+        if Stopped then
+            return
+        end
+
+        if Value then
+            if not InstallHook() then
+                Enabled = false
+                HookState.enabled = false
+                RefreshToggle()
+                SetStatus(HookState.error or "Could not install Soru interception.")
+                return
+            end
+
+            HookState.remote = CommE
+            Enabled = true
+            HookState.enabled = true
+            SetStatus("ON — native Soru calls are blocked. Press R to select a target and send one Soru request.")
+        else
+            Enabled = false
+            HookState.enabled = false
+            SetStatus("OFF — native game Soru is restored.")
+        end
+
+        RefreshToggle()
+    end
+
+    InputConnection = UserInputService.InputBegan:Connect(function(Input)
+        if not Enabled or Stopped or State.Generation ~= Generation then
+            return
+        end
+
+        if Input.UserInputType ~= Enum.UserInputType.Keyboard
+            or Input.KeyCode ~= Enum.KeyCode.R
+            or UserInputService:GetFocusedTextBox() then
+            return
+        end
+
+        local Now = os.clock()
+        if Now - LastRInputAt < 0.18 then
+            return
+        end
+        LastRInputAt = Now
+
+        local Character = LocalPlayer.Character
+        local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+        local DestinationPosition, Description = GetSoruDestination(Root)
+
+        if not DestinationPosition then
+            SetStatus(Description)
+            return
+        end
+
+        local Success, ErrorMessage = SendSoru(DestinationPosition)
+        if Success then
+            SetStatus("Soru sent | " .. Description)
+        else
+            SetStatus("Soru request failed: " .. tostring(ErrorMessage))
+        end
+    end)
+
     InstallHook()
 
     local function StopPvp()
@@ -450,7 +574,7 @@ return function(Context)
         Stopped = true
         Enabled = false
         HookState.enabled = false
-        HookState.handler = nil
+        HookState.bypassDepth = 0
 
         if RenderConnection then
             RenderConnection:Disconnect()
@@ -474,21 +598,19 @@ return function(Context)
             if not InstallHook() then
                 Enabled = false
                 HookState.enabled = false
-                HookState.handler = nil
                 RefreshToggle()
                 SetStatus(HookState.error or "Could not install Soru interception.")
                 return
             end
 
+            HookState.remote = CommE
             Enabled = true
-            HookState.handler = RewriteSoruArguments
             HookState.enabled = true
-            SetStatus("ON — press R. Visible players inside FOV and 200 studs are valid targets.")
+            SetStatus("ON — native Soru calls are blocked. Press R to send one custom Soru request.")
         else
             Enabled = false
             HookState.enabled = false
-            HookState.handler = nil
-            SetStatus("OFF — the game's original Soru request is unchanged.")
+            SetStatus("OFF — native game Soru is restored.")
         end
 
         RefreshToggle()
@@ -530,11 +652,12 @@ return function(Context)
         Context.KeepUIConnection(ToggleConnection)
         Context.KeepUIConnection(FovConnection)
         Context.KeepUIConnection(RenderConnection)
+        Context.KeepUIConnection(InputConnection)
     end
 
     RefreshToggle()
 
     if not HookState.installed then
-        SetStatus(HookState.error or "Soru hook unavailable. The original game request remains unchanged.")
+        SetStatus(HookState.error or "Soru hook unavailable. Native Soru blocking is disabled.")
     end
 end
