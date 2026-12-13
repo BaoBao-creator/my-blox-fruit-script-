@@ -14,10 +14,10 @@ Remove the PvP/Soru feature, make Fighting Style buttons send their purchase rem
 - Keep the task active until static verification and a live Roblox test are completed.
 
 ## Implementation
-Task opened; code changes pending.
+Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, direct Fighting Style purchase remotes, shared Movement shortcut-skip option, Sea-aware Teleport module, README, PROJECT, and STRUCTURE map.
 
 ## Verification
 - NOT RUN: Luau compilation, executor runtime, live Fighting Style remote behavior, Sea 3 portal model mapping, portal arrival, and live tween rollback/cancellation behavior.
 
 ## Next step
-Implement loader/UI/Shop/Movement/Teleport changes, update README and SDA architecture, then run source-level assertions and inspect the final GitHub diff.
+Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, landing positions, and all island tween targets; update this task with actual results.
