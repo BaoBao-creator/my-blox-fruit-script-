@@ -1,9 +1,7 @@
 -- Blox Fruits | Island Teleport
--- Uses shared Movement for normal islands and the Submarine Worker server route for Submerged Island.
+-- All island destinations use the shared Movement tween and route planner.
 
 return function(Context)
-    local ReplicatedStorage = Context.ReplicatedStorage
-    local Workspace = Context.Workspace
     local Movement = Context.Movement
     local UI = Context.UI
     local Create = UI.Create
@@ -52,7 +50,7 @@ return function(Context)
             {Name = "Cake Island", Position = Vector3.new(-1897, 14, -11576)},
             {Name = "Candy Cane Island", Position = Vector3.new(-1038, 10, -14076)},
             {Name = "Tiki Outpost", Position = Vector3.new(-16224, 9, 439)},
-            {Name = "Submerged Island", Special = "SubmergedIsland"},
+            {Name = "Submerged Island", Position = Vector3.new(-16269.704, -2100, 1373.660)},
         },
     }
 
@@ -199,133 +197,6 @@ return function(Context)
         StatusLabel.TextColor3 = IsError and Color3.fromRGB(226, 150, 150) or Colors.Muted
     end
 
-    local function FindSubmarineWorker()
-        local NPCFolder = Workspace:FindFirstChild("NPCs")
-        return NPCFolder and NPCFolder:FindFirstChild("Submarine Worker") or nil
-    end
-
-    local function WaitForSubmarineWorker(Timeout)
-        local Deadline = os.clock() + (Timeout or 10)
-        repeat
-            local Worker = FindSubmarineWorker()
-            if Worker then
-                return Worker
-            end
-            task.wait(0.2)
-        until os.clock() >= Deadline
-        return nil
-    end
-
-    local function WaitForSubmergedArrival(Origin, Timeout)
-        local Deadline = os.clock() + (Timeout or 12)
-        repeat
-            local Root = Movement.GetRoot()
-            if Root
-                and Root.Position.Y < -10
-                and (Root.Position - Origin).Magnitude > 70
-            then
-                return true
-            end
-            task.wait(0.2)
-        until os.clock() >= Deadline
-        return false
-    end
-
-    local function TrySubmergedIslandTravel()
-        if SeaId ~= 3 then
-            return false, "Submerged Island is only available in Sea 3."
-        end
-
-        local Root = Movement.GetRoot()
-        if not Root then
-            return false, "Character is unavailable."
-        end
-        if Root.Position.Y < -10 then
-            return true, "Already below sea level."
-        end
-
-        local TikiOutpost
-        for _, Candidate in ipairs(Islands) do
-            if Candidate.Name == "Tiki Outpost" then
-                TikiOutpost = Candidate
-                break
-            end
-        end
-        if not TikiOutpost then
-            return false, "Tiki Outpost destination is missing."
-        end
-
-        SetStatus("Traveling to Tiki Outpost...", false)
-        local ReachedTiki, TikiError = Movement.MoveTo(TikiOutpost.Position, 300, false)
-        if not ReachedTiki then
-            return false, TikiError or "Could not reach Tiki Outpost."
-        end
-
-        local Worker = WaitForSubmarineWorker(10)
-        if not Worker then
-            return false, "Submarine Worker did not load at Tiki Outpost."
-        end
-
-        local WorkerRoot = Worker:FindFirstChild("HumanoidRootPart")
-            or Worker.PrimaryPart
-            or Worker:FindFirstChildWhichIsA("BasePart", true)
-        if not WorkerRoot then
-            return false, "Submarine Worker has no usable position."
-        end
-
-        SetStatus("Approaching Submarine Worker...", false)
-        local Approached, ApproachError = Movement.MoveTo(
-            WorkerRoot.Position + Vector3.new(0, 0, 5),
-            300,
-            false
-        )
-        if not Approached then
-            return false, ApproachError or "Could not approach Submarine Worker."
-        end
-
-        local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
-        local OnTalkToNPC = Remotes and Remotes:FindFirstChild("OnTalkToNPC")
-        local Modules = ReplicatedStorage:FindFirstChild("Modules")
-        local Net = Modules and Modules:FindFirstChild("Net")
-        local RF = Net and Net:FindFirstChild("RF")
-        local SubmarineWorkerSpeak = RF and RF:FindFirstChild("SubmarineWorkerSpeak")
-
-        if not OnTalkToNPC or not OnTalkToNPC:IsA("RemoteEvent") then
-            return false, "OnTalkToNPC remote is unavailable."
-        end
-        if not SubmarineWorkerSpeak or not SubmarineWorkerSpeak:IsA("RemoteFunction") then
-            return false, "SubmarineWorkerSpeak RemoteFunction is unavailable."
-        end
-
-        local TalkSuccess, TalkError = pcall(function()
-            OnTalkToNPC:FireServer(Worker)
-        end)
-        if not TalkSuccess then
-            return false, "Could not open Submarine Worker interaction: " .. tostring(TalkError)
-        end
-
-        task.wait(0.2)
-        Root = Movement.GetRoot()
-        if not Root then
-            return false, "Character disappeared before submarine travel."
-        end
-        local Origin = Root.Position
-
-        SetStatus("Requesting Submerged Island travel...", false)
-        local CallSuccess, CallResult = pcall(function()
-            return SubmarineWorkerSpeak:InvokeServer("TravelToSubmergedIsland")
-        end)
-        if not CallSuccess then
-            return false, "Submarine travel remote failed: " .. tostring(CallResult)
-        end
-
-        if WaitForSubmergedArrival(Origin, 12) then
-            return true, "Submerged Island arrival verified."
-        end
-
-        return false, "Travel was not completed. The server may require Tyrant of the Skies to be defeated."
-    end
-
     TweenButton.MouseButton1Click:Connect(function()
         if IsBusy then return end
         local Island = Islands[SelectedIndex]
@@ -344,15 +215,23 @@ return function(Context)
                 if Movement.GetRoot() == nil then
                     return false, "Character is unavailable."
                 end
-                if Island.Special == "SubmergedIsland" then
-                    return TrySubmergedIslandTravel()
-                end
-
                 SetStatus("Planning shortest route to " .. Island.Name .. "...", false)
                 local Moved, MoveError = Movement.MoveTo(Island.Position, 300, false)
                 if not Moved then
                     return false, MoveError or "Movement was cancelled or rejected."
                 end
+
+                if Island.Name == "Submerged Island" then
+                    task.wait(0.35)
+                    local ArrivalRoot = Movement.GetRoot()
+                    if not ArrivalRoot
+                        or ArrivalRoot.Position.Y > -100
+                        or (ArrivalRoot.Position - Island.Position).Magnitude > 220
+                    then
+                        return false, "The server did not keep the underwater tween at the Submerged Island waypoint."
+                    end
+                end
+
                 return true, "Arrived near " .. Island.Name .. "."
             end)
 
