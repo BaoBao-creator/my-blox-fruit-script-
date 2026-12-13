@@ -955,8 +955,16 @@ return function(Context)
                     if ArrivedDuringApproach then
                         AlreadyTraversed = true
                     elseif not ReachedSource then
-                        return Root, TraversedAny,
-                            Token ~= MovementToken or State.Generation ~= Generation
+                        local WasCancelled = Token ~= MovementToken
+                            or State.Generation ~= Generation
+                        if Route.Mode == "Submarine" or Route.Mode == "SubmarineTransport" then
+                            if WasCancelled then
+                                return Root, TraversedAny, true
+                            end
+                            return Root, TraversedAny, false,
+                                "Could not tween to the measured Submarine Worker position for " .. Route.Name
+                        end
+                        return Root, TraversedAny, WasCancelled
                     end
                 end
 
@@ -978,11 +986,16 @@ return function(Context)
                 if not AlreadyTraversed then
                     local RemainingToSource = (Root.Position - Route.Source).Magnitude
                     if RemainingToSource > (Route.SourceTolerance or 20) then
-                        warn(string.format(
-                            "[BF Control] %s source approach rejected (%.1f studs); using direct Tween",
+                        local Message = string.format(
+                            "[BF Control] %s source approach rejected (%.1f studs).",
                             Route.Name,
                             RemainingToSource
-                        ))
+                        )
+                        warn(Message)
+
+                        if Route.Mode == "Submarine" or Route.Mode == "SubmarineTransport" then
+                            return Root, TraversedAny, false, Message
+                        end
                         return Root, TraversedAny, false
                     end
                 end
@@ -1345,7 +1358,7 @@ return function(Context)
         HoverTarget = nil
         ReleaseHover()
 
-        -- Try a source-aware entrance first; failed or rejected routes fall back to direct Tween.
+        -- Try a Dijkstra-selected gate chain first. Submarine route errors stop; ordinary gate failures retain direct Tween fallback.
         local RoutedRoot, _, WasCancelled, RouteError =
             TryEntranceShortcut(Root, TargetPosition, Token, Speed)
 
