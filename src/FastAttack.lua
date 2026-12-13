@@ -255,7 +255,10 @@ return function(Context)
         -- Keep the Auto Farm quest mob filter active while Auto Farm is enabled,
         -- even during travel / quest waits when the attack toggle is temporarily off.
         local UseRaidFilter = HasRaidAttack()
-        local NameFilter = UseRaidFilter and nil or State.AutoFarmTargetName
+        local NameFilter = State.AutoFarmTargetName
+        if UseRaidFilter then
+            NameFilter = nil
+        end
 
         -- Bring movement/reconciliation state never filters hit submission.
         local Targets = EnemyUtils.GetTargets(
