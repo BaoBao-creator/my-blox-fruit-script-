@@ -22,7 +22,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-sea3-teleport-toggle-overlay-64; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-fruit-storage-65; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; flushes pending changes and invalidates the prior generation before reload.",
@@ -40,7 +40,7 @@
     "Shop.lua": "Builds the collapsed-by-default Haki purchase group and sends the observed BuyHaki requests. Fighting Style purchase controls are intentionally omitted because the game enforces manual NPC proximity/interaction checks.",
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
-    "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
+    "Fruit.lua": "Provides Zioles Gacha and manual fruit storage: selects carried fruit Tools, stores and loads with verified CommF payloads, and refreshes the replicated PhysicalMoveset inventory.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel."
   },
   "SDA": {
@@ -65,11 +65,14 @@
         },
         "pvp-soru-player-retired": {
           "pvp-soru-player.md": "Paused after the user chose to remove PvP; preserved as historical implementation and handoff."
+        },
+        "remove-pvp-shop-teleport": {
+          "remove-pvp-shop-teleport.md": "Paused Teleport UI and coordinate work; code is committed, but live route, landing, dropdown layering, and cancellation tests remain outstanding."
         }
       },
       "ACTIVE": {
-        "remove-pvp-shop-teleport": {
-          "remove-pvp-shop-teleport.md": "Active cross-module work to remove PvP, simplify Fighting Style purchases, and add Sea-aware island Teleport."
+        "fruit-storage": {
+          "fruit-storage.md": "Active manual Fruit Storage UI work; StoreFruit, LoadFruit, and ItemReplicationService inventory reads were live-tested, while the integrated interface still needs verification."
         }
       }
     }
