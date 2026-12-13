@@ -30,7 +30,7 @@ Provide a dedicated Sea 2/3 Raid tab for farming Fragments. Select a normal/adva
 - PASS (static structure): 29/29 focused checks passed, including Lua token/block delimiter balance for Raid, FastAttack, AutoFarm, Config, main, and UI; STRUCTURE.json parses.
 - NOT RUN: Luau compiler, live RaidsNpc Check/Select, chip appearance, executor fireclickdetector, summon acceptance, StartTimer/Finished order, island progression, real server damage/kill credit, and Fragment rewards.
 
-Loader build: 20261213-raid-automation-70.
+Loader build: 20261213-raid-init-diagnostics-71. The Raid initializer is isolated with xpcall; if UI construction fails, the Raid page shows the captured traceback and other modules continue loading.
 
 ## Next step
 Live-test with a normal Raid in Sea 2 first: purchase one chip, confirm equip and summon, then watch island status and whether a newly spawned Raid NPC enters the grouped hit request. Verify completion gives Fragments before testing repeat raids/advanced types.
