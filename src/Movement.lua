@@ -135,25 +135,64 @@ return function(Context)
         },
         [3] = {
             {
-                Name = "Mansion",
-                Mode = "Remote",
-                Remote = Vector3.new(-12463.602539062, 378.32705688477, -7533.0830078125),
-                Arrival = Vector3.new(-12463.602539062, 378.32705688477, -7533.0830078125),
-                ArrivalTolerance = 1800,
+                Name = "Mansion -> Castle on the Sea",
+                Mode = "Touch",
+                Source = Vector3.new(-12462.983, 376.588, -7566.239),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(-5060.412, 316.763, -3193.225),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
             },
             {
-                Name = "Castle on the Sea",
-                Mode = "Remote",
-                Remote = Vector3.new(-5060.4116210938, 318.50201416016, -3160.2248535156),
-                Arrival = Vector3.new(-5060.4116210938, 318.50201416016, -3160.2248535156),
-                ArrivalTolerance = 1800,
+                Name = "Castle on the Sea -> Mansion",
+                Mode = "Touch",
+                Source = Vector3.new(-5060.412, 316.763, -3193.225),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(-12462.983, 376.588, -7566.239),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
             },
             {
-                Name = "Hydra Island",
-                Mode = "Remote",
-                Remote = Vector3.new(5650.9477539062, 1017.2747802734, -300.3791809082),
-                Arrival = Vector3.new(5650.9477539062, 1017.2747802734, -300.3791809082),
-                ArrivalTolerance = 1800,
+                Name = "Castle on the Sea -> Hydra Island",
+                Mode = "Touch",
+                Source = Vector3.new(-5027.030, 316.763, -3206.704),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(5650.948, 1015.535, -350.379),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
+            },
+            {
+                Name = "Hydra Island -> Castle on the Sea",
+                Mode = "Touch",
+                Source = Vector3.new(5650.948, 1015.535, -350.379),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(-5027.030, 316.763, -3206.704),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
+            },
+            {
+                Name = "Castle on the Sea -> Tiki Outpost",
+                Mode = "Touch",
+                Source = Vector3.new(-5095.885, 316.763, -3175.191),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(-16800.787, 60.235, 292.491),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
+            },
+            {
+                Name = "Tiki Outpost -> Castle on the Sea",
+                Mode = "Touch",
+                Source = Vector3.new(-16800.787, 60.235, 292.491),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(-5095.885, 316.763, -3175.191),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
             },
         },
     }
@@ -516,23 +555,25 @@ return function(Context)
         return false, GetRoot() or Root, false
     end
 
-    local function SelectEntranceRoute(SourcePosition, TargetPosition)
+    local function SelectEntranceRoute(SourcePosition, TargetPosition, ExcludedRoutes)
         local DirectDistance = (SourcePosition - TargetPosition).Magnitude
         local BestCost = DirectDistance
         local BestRoute = nil
 
-        -- Source-aware routes include the required approach to the gate.
-        -- Legacy remote routes without Source retain their previous zero-approach model.
+        -- Compare direct travel with approach-to-gate + exit-to-destination.
+        -- Exclude directed edges already traversed in this multi-gate trip.
         for _, Route in ipairs(EntranceRoutes[SeaId] or {}) do
-            local ApproachDistance = Route.Source
-                and (SourcePosition - Route.Source).Magnitude
-                or 0
-            local RemainingDistance = (Route.Arrival - TargetPosition).Magnitude
-            local RouteCost = ApproachDistance + RemainingDistance
+            if not (ExcludedRoutes and ExcludedRoutes[Route]) then
+                local ApproachDistance = Route.Source
+                    and (SourcePosition - Route.Source).Magnitude
+                    or 0
+                local RemainingDistance = (Route.Arrival - TargetPosition).Magnitude
+                local RouteCost = ApproachDistance + RemainingDistance
 
-            if RouteCost < BestCost then
-                BestCost = RouteCost
-                BestRoute = Route
+                if RouteCost < BestCost then
+                    BestCost = RouteCost
+                    BestRoute = Route
+                end
             end
         end
 
@@ -567,211 +608,218 @@ return function(Context)
             return Root, false, false
         end
 
-        local OriginalPosition = Root.Position
-        local Route, DirectDistance, RouteCost =
-            SelectEntranceRoute(OriginalPosition, TargetPosition)
-
-        if not Route then
+        local Routes = EntranceRoutes[SeaId] or {}
+        if #Routes == 0 then
             return Root, false, false
         end
 
-        local RouteOrigin = Route.Source or OriginalPosition
+        local ExcludedRoutes = {}
+        local TraversedAny = false
 
-        -- Always approach a measured source before invoking a position-checked remote
-        -- or entering a physical portal.
-        if Route.Source then
-            local SourceDistance = (Root.Position - Route.Source).Magnitude
-
-            if SourceDistance > 0.05 then
-                local ArrivalCheck
-                if Route.Mode == "Touch" or Route.Mode == "MeleePortal" then
-                    ArrivalCheck = function()
-                        return IsAtRouteArrival(Route, RouteOrigin) ~= nil
-                    end
-                end
-
-                local ReachedSource, NewRoot, ArrivedDuringApproach =
-                    TweenTo(Root, Route.SourceCFrame or CFrame.new(Route.Source), Speed, Token, ArrivalCheck)
-
-                Root = NewRoot or GetRoot() or Root
-
-                if ArrivedDuringApproach then
-                    return Root, true, false
-                end
-
-                if not ReachedSource then
-                    return Root, false,
-                        Token ~= MovementToken or State.Generation ~= Generation
-                end
+        -- Re-evaluate after each confirmed gate. Sea 3 can require multiple legs.
+        for _ = 1, #Routes do
+            if Token ~= MovementToken or State.Generation ~= Generation then
+                return GetRoot() or Root, TraversedAny, true
             end
 
             Root = GetRoot() or Root
             if not Root or not Root.Parent then
-                return Root, false, false
+                return Root, TraversedAny, false
             end
 
-            -- The portal can fire just after the approach tween completes.
-            -- Check for that race before requiring the root to remain at Source.
-            if Route.Mode == "Touch" or Route.Mode == "MeleePortal" then
-                local AlreadyArrived = IsAtRouteArrival(Route, RouteOrigin)
-                if AlreadyArrived then
-                    return AlreadyArrived, true, false
+            local Route, DirectDistance, RouteCost =
+                SelectEntranceRoute(Root.Position, TargetPosition, ExcludedRoutes)
+            if not Route then
+                break
+            end
+            ExcludedRoutes[Route] = true
+
+            local RouteOrigin = Route.Source or Root.Position
+            local AlreadyTraversed = false
+
+            if Route.Source then
+                local SourceDistance = (Root.Position - Route.Source).Magnitude
+                if SourceDistance > 0.05 then
+                    local ArrivalCheck
+                    if Route.Mode == "Touch" or Route.Mode == "MeleePortal" then
+                        ArrivalCheck = function()
+                            return IsAtRouteArrival(Route, RouteOrigin) ~= nil
+                        end
+                    end
+
+                    local ReachedSource, NewRoot, ArrivedDuringApproach =
+                        TweenTo(Root, Route.SourceCFrame or CFrame.new(Route.Source), Speed, Token, ArrivalCheck)
+                    Root = NewRoot or GetRoot() or Root
+
+                    if ArrivedDuringApproach then
+                        AlreadyTraversed = true
+                    elseif not ReachedSource then
+                        return Root, TraversedAny,
+                            Token ~= MovementToken or State.Generation ~= Generation
+                    end
+                end
+
+                if not AlreadyTraversed then
+                    Root = GetRoot() or Root
+                    if not Root or not Root.Parent then
+                        return Root, TraversedAny, false
+                    end
+
+                    if Route.Mode == "Touch" or Route.Mode == "MeleePortal" then
+                        local ArrivedRoot = IsAtRouteArrival(Route, RouteOrigin)
+                        if ArrivedRoot then
+                            Root = ArrivedRoot
+                            AlreadyTraversed = true
+                        end
+                    end
+                end
+
+                if not AlreadyTraversed then
+                    local RemainingToSource = (Root.Position - Route.Source).Magnitude
+                    if RemainingToSource > (Route.SourceTolerance or 20) then
+                        warn(string.format(
+                            "[BF Control] %s source approach rejected (%.1f studs); using direct Tween",
+                            Route.Name,
+                            RemainingToSource
+                        ))
+                        return Root, TraversedAny, false
+                    end
                 end
             end
 
-            local RemainingToSource = (Root.Position - Route.Source).Magnitude
-            if RemainingToSource > (Route.SourceTolerance or 20) then
-                warn(string.format(
-                    "[BF Control] %s source approach rejected (%.1f studs); using direct Tween",
-                    Route.Name,
-                    RemainingToSource
-                ))
-                return Root, false, false
-            end
-        end
+            if AlreadyTraversed then
+                TraversedAny = true
+            elseif Route.Mode == "MeleePortal" then
+                if not WeaponUtils then
+                    warn("[BF Control] Melee portal unavailable: WeaponUtils not initialized")
+                    return Root, TraversedAny, false
+                end
 
-        -- Sky 1 -> Sky 2 is a cloud-clear gate: use the equipped Melee Tool's
-        -- simulated left mouse input so the game receives its normal M1 input path.
-        -- Do not use FastAttack's NPC-only RegisterAttack/RegisterHit batch here.
-        if Route.Mode == "MeleePortal" then
-            if not WeaponUtils then
-                warn("[BF Control] Melee portal unavailable: WeaponUtils not initialized")
-                return Root, false, false
-            end
+                local Tool = WeaponUtils.Equip("Melee")
+                if not Tool then
+                    warn("[BF Control] Melee portal unavailable: no Melee tool could be equipped")
+                    return Root, TraversedAny, false
+                end
 
-            local Tool = WeaponUtils.Equip("Melee")
-            if not Tool then
-                warn("[BF Control] Melee portal unavailable: no Melee tool could be equipped")
-                return Root, false, false
-            end
+                local Deadline = os.clock() + (Route.ActivationTimeout or 25)
+                local AttackInterval = math.clamp(tonumber(Route.AttackInterval) or 0.18, 0.12, 0.5)
+                local NextAttack = 0
+                local NextEquipAttempt = 0
+                local ReportedInputBackend = false
+                local LastClickError = nil
 
-            local Deadline = os.clock() + (Route.ActivationTimeout or 25)
-            local AttackInterval = math.clamp(tonumber(Route.AttackInterval) or 0.18, 0.12, 0.5)
-            local NextAttack = 0
-            local NextEquipAttempt = 0
-            local ReportedInputBackend = false
-            local LastClickError = nil
+                warn("[BF Control] Sky portal: clearing clouds with simulated left mouse clicks")
+                repeat
+                    local ArrivedRoot = IsAtRouteArrival(Route, RouteOrigin)
+                    if ArrivedRoot then
+                        return ArrivedRoot, true, false
+                    end
+                    if Token ~= MovementToken or State.Generation ~= Generation then
+                        return GetRoot() or Root, TraversedAny, true
+                    end
 
-            warn("[BF Control] Sky portal: clearing clouds with simulated left mouse clicks")
+                    local Character = LocalPlayer.Character
+                    if (not Tool or Tool.Parent ~= Character) and os.clock() >= NextEquipAttempt then
+                        Tool = WeaponUtils.Equip("Melee")
+                        NextEquipAttempt = os.clock() + 0.5
+                    end
 
-            repeat
+                    if Tool and Tool.Parent == Character and os.clock() >= NextAttack then
+                        local Clicked, ClickResult = WeaponUtils.ClickMouse1(Tool)
+                        if Clicked then
+                            if not ReportedInputBackend then
+                                warn("[BF Control] Sky M1 input backend: " .. tostring(ClickResult))
+                                ReportedInputBackend = true
+                            end
+                            LastClickError = nil
+                            NextAttack = os.clock() + AttackInterval
+                        else
+                            if LastClickError ~= ClickResult then
+                                warn("[BF Control] Melee portal click failed: " .. tostring(ClickResult))
+                                LastClickError = ClickResult
+                            end
+                            if ClickResult == "Melee tool is not equipped" then
+                                Tool = nil
+                            end
+                            NextAttack = os.clock() + 0.5
+                        end
+                    end
+                    task.wait(0.04)
+                until os.clock() >= Deadline
+
                 local ArrivedRoot = IsAtRouteArrival(Route, RouteOrigin)
                 if ArrivedRoot then
                     return ArrivedRoot, true, false
                 end
-
-                if Token ~= MovementToken or State.Generation ~= Generation then
-                    return GetRoot() or Root, false, true
-                end
-
-                local Character = LocalPlayer.Character
-                if (not Tool or Tool.Parent ~= Character) and os.clock() >= NextEquipAttempt then
-                    Tool = WeaponUtils.Equip("Melee")
-                    NextEquipAttempt = os.clock() + 0.5
-                end
-
-                if Tool and Tool.Parent == Character and os.clock() >= NextAttack then
-                    local Clicked, ClickResult = WeaponUtils.ClickMouse1(Tool)
-                    if Clicked then
-                        if not ReportedInputBackend then
-                            warn("[BF Control] Sky M1 input backend: " .. tostring(ClickResult))
-                            ReportedInputBackend = true
-                        end
-                        LastClickError = nil
-                        NextAttack = os.clock() + AttackInterval
-                    else
-                        -- Do not spam the same diagnostic every attack cycle.
-                        if LastClickError ~= ClickResult then
-                            warn("[BF Control] Melee portal click failed: " .. tostring(ClickResult))
-                            LastClickError = ClickResult
-                        end
-                        if ClickResult == "Melee tool is not equipped" then
-                            Tool = nil
-                        end
-                        NextAttack = os.clock() + 0.5
-                    end
-                end
-
-                task.wait(0.04)
-            until os.clock() >= Deadline
-
-            local ArrivedRoot = IsAtRouteArrival(Route, RouteOrigin)
-            if ArrivedRoot then
-                return ArrivedRoot, true, false
-            end
-
-            warn(string.format(
-                "[BF Control] Sky 1 -> Sky 2 cloud gate did not teleport within %.1fs; using direct Tween",
-                Route.ActivationTimeout or 25
-            ))
-            return GetRoot() or Root, false, false
-        end
-
-        -- Sky 2 -> Sky 1 is a physical portal: entering the measured trigger point
-        -- lets the game perform the transition. No unverified Remote argument is sent.
-        if Route.Mode == "Touch" then
-            local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
-                Route,
-                RouteOrigin,
-                Root,
-                Token,
-                Route.ActivationTimeout or 8
-            )
-
-            if Arrived then
-                return ArrivedRoot, true, false
-            end
-
-            if not WasCancelled then
                 warn(string.format(
-                    "[BF Control] %s did not activate within %.1fs; using direct Tween",
+                    "[BF Control] %s activation timed out after %.1fs; using direct Tween (direct %.1f, route %.1f)",
                     Route.Name,
-                    Route.ActivationTimeout or 8
+                    Route.ActivationTimeout or 25,
+                    DirectDistance,
+                    RouteCost
                 ))
+                return GetRoot() or Root, TraversedAny, false
+            elseif Route.Mode == "Touch" then
+                local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
+                    Route,
+                    RouteOrigin,
+                    Root,
+                    Token,
+                    Route.ActivationTimeout or 8
+                )
+                if not Arrived then
+                    if not WasCancelled then
+                        warn(string.format(
+                            "[BF Control] %s did not activate within %.1fs; using direct Tween",
+                            Route.Name,
+                            Route.ActivationTimeout or 8
+                        ))
+                    end
+                    return ArrivedRoot, TraversedAny, WasCancelled
+                end
+                Root = ArrivedRoot
+                TraversedAny = true
+            elseif Route.Mode == "Remote" then
+                if not CommF or not CommF:IsA("RemoteFunction") then
+                    return Root, TraversedAny, false
+                end
+
+                local Success, Result = pcall(function()
+                    return CommF:InvokeServer("requestEntrance", Route.Remote)
+                end)
+                if not Success then
+                    warn("[BF Control] requestEntrance " .. Route.Name .. " failed: " .. tostring(Result))
+                    return GetRoot() or Root, TraversedAny, false
+                end
+
+                local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
+                    Route,
+                    RouteOrigin,
+                    Root,
+                    Token,
+                    Route.ActivationTimeout or 2.5
+                )
+                if not Arrived then
+                    if not WasCancelled then
+                        warn(string.format(
+                            "[BF Control] requestEntrance %s failed landing validation (direct %.1f, route %.1f); using direct Tween",
+                            Route.Name,
+                            DirectDistance,
+                            RouteCost
+                        ))
+                    end
+                    return ArrivedRoot, TraversedAny, WasCancelled
+                end
+                Root = ArrivedRoot
+                TraversedAny = true
+            else
+                warn("[BF Control] Unsupported entrance route mode: " .. tostring(Route.Mode))
+                return Root, TraversedAny, false
             end
-
-            return ArrivedRoot, false, WasCancelled
         end
 
-        -- Direct Remote shortcuts have no physical Source; their route cost is Arrival -> target.
-        if Route.Mode ~= "Remote" then
-            warn("[BF Control] Unsupported entrance route mode: " .. tostring(Route.Mode))
-            return Root, false, false
-        end
-
-        if not CommF or not CommF:IsA("RemoteFunction") then
-            return Root, false, false
-        end
-
-        local Success, Result = pcall(function()
-            return CommF:InvokeServer("requestEntrance", Route.Remote)
-        end)
-
-        if not Success then
-            warn("[BF Control] requestEntrance " .. Route.Name .. " failed: " .. tostring(Result))
-            return GetRoot() or Root, false, false
-        end
-
-        local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
-            Route,
-            RouteOrigin,
-            Root,
-            Token,
-            2.5
-        )
-
-        if not Arrived and not WasCancelled then
-            warn(string.format(
-                "[BF Control] requestEntrance %s failed landing validation (direct %.1f, route %.1f); using direct Tween",
-                Route.Name,
-                DirectDistance,
-                RouteCost
-            ))
-        end
-
-        return ArrivedRoot, Arrived, WasCancelled
+        return GetRoot() or Root, TraversedAny, false
     end
-
     local function MoveTo(Target, Speed, HoldAfter, SkipEntranceShortcut)
         Target = ClampMovementTarget(Target)
         local TargetPosition = typeof(Target) == "Vector3"
