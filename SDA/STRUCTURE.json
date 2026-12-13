@@ -41,7 +41,7 @@
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "Teleport.lua": "Provides Sea-aware island selection, shared TweenService movement, Sea 3 BoatCastleTeleporters attempts for Tiki/Mansion/Hydra, landing validation, and direct Movement fallback."
+    "Teleport.lua": "Provides Sea-aware island selection and shared TweenService movement; routes Submerged Island via Submarine Worker OnTalkToNPC + SubmarineWorkerSpeak server travel (without bypassing Movement's Y>=10 clamp), validates underwater arrival, and supports guarded Sea 3 BoatCastleTeleporters with direct Movement fallback."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
