@@ -893,9 +893,14 @@ return function(Context)
         end)
     end)
 
-    if QuantityChangedOk and QuantityChangedConnection
+    if QuantityChangedOk and type(QuantityChangedConnection) == "function"
         and type(Context.KeepUIConnection) == "function" then
-        Context.KeepUIConnection(QuantityChangedConnection)
+        -- ConnectOnKeyChanged returns a cleanup function, unlike RBXScriptConnection.
+        Context.KeepUIConnection({
+            Disconnect = function()
+                pcall(QuantityChangedConnection)
+            end,
+        })
     elseif not QuantityChangedOk then
         warn("[BF Control] Auto Store quantity event unavailable; periodic scan remains active: "
             .. tostring(QuantityChangedConnection))
