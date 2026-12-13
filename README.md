@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, direct Fighting Style purchase requests, island Teleport, Zioles Fruit Gacha automation, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, island Teleport, Zioles Fruit Gacha automation, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
 
 ## Launch
 
@@ -82,7 +82,6 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - Each button sends the observed `CommF_:InvokeServer("BuyHaki", itemName)` request for its item.
 - Shop groups use one reusable dropdown builder. Add future categories by appending a group and its item request callbacks in `src/Shop.lua`.
 - A **Sent** label means the remote call returned without a local error; it is not proof that the game server accepted or completed the purchase.
-- Fighting Style buttons send purchase commands directly, without client-side prerequisite, ownership, NPC, dialogue, quest, access, or status checks. Dragon Claw sends its observed two-call BlackbeardReward sequence; the server still decides whether requirements are met.
 
 
 ## 6. Fruit
