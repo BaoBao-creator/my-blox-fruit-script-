@@ -22,7 +22,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-fruit-storage-65; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-fruit-storage-66; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; flushes pending changes and invalidates the prior generation before reload.",
