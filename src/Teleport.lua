@@ -231,14 +231,11 @@ return function(Context)
         local Portal = GetCastlePortal(Island.Name)
         if not Portal or not Portal:IsA("Model") then return false end
 
-        local Found, Remote = pcall(function()
-            return ReplicatedStorage
-                :WaitForChild("Modules")
-                :WaitForChild("Net")
-                :WaitForChild("RF")
-                :WaitForChild("BoatCastleTeleporters")
-        end)
-        if not Found or not Remote or not Remote:IsA("RemoteFunction") then
+        local Modules = ReplicatedStorage:FindFirstChild("Modules")
+        local Net = Modules and Modules:FindFirstChild("Net")
+        local RF = Net and Net:FindFirstChild("RF")
+        local Remote = RF and RF:FindFirstChild("BoatCastleTeleporters")
+        if not Remote or not Remote:IsA("RemoteFunction") then
             return false
         end
 
