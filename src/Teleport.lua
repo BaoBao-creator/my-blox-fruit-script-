@@ -38,18 +38,17 @@ return function(Context)
             {Name = "Mansion", Position = Vector3.new(-4607, 86, 4187)},
         },
         [3] = {
-            {Name = "Port Town", Position = Vector3.new(-334, 14, 5300)},
-            {Name = "Hydra Island", Position = Vector3.new(5756, 610, -282)},
+            {Name = "Port Town", Position = Vector3.new(-339.234, 20.893, 5531.772)},
+            {Name = "Hydra Island", Position = Vector3.new(5293.455, 1005.636, 392.921)},
             {Name = "Great Tree", Position = Vector3.new(2040.978, 21.984, -6523.986)},
             {Name = "Great Tree Peak", Position = Vector3.new(3033.624, 2281.360, -7325.256)},
-            {Name = "Floating Turtle", Position = Vector3.new(-12528, 332, -8658)},
-            {Name = "Mansion", Position = Vector3.new(-12471, 374, -7551)},
-            {Name = "Castle on the Sea", Position = Vector3.new(-5073, 315, -3153)},
+            {Name = "Floating Turtle", Position = Vector3.new(-12551.173, 337.451, -7503.148)},
+            {Name = "Castle on the Sea", Position = Vector3.new(-4959.602, 314.798, -3023.848)},
             {Name = "Haunted Castle", Position = Vector3.new(-9517, 142, 5528)},
             {Name = "Peanut Island", Position = Vector3.new(-2062, 50, -10232)},
             {Name = "Ice Cream Island", Position = Vector3.new(-902, 79, -10988)},
             {Name = "Cake Island", Position = Vector3.new(-1897, 14, -11576)},
-            {Name = "Candy Cane Island", Position = Vector3.new(-1038, 10, -14076)},
+            {Name = "Candy Cane Island", Position = Vector3.new(-1050.972, 24.522, -14190.076)},
             {Name = "Tiki Outpost", Position = Vector3.new(-16224, 9, 439)},
             {Name = "Submerged Island", Position = Vector3.new(11520.801, -2154.739, 9829.513)},
         },
@@ -57,12 +56,13 @@ return function(Context)
 
     local Islands = IslandsBySea[SeaId] or {}
     local SelectedIndex = 1
-    local IsBusy = false
+    local IsTeleporting = false
+    local TeleportSession = 0
 
     local Card = Create("Frame", {
         Name = "IslandTeleportCard",
         Position = UDim2.fromOffset(12, 12),
-        Size = UDim2.new(1, -24, 0, 294),
+        Size = UDim2.new(1, -24, 0, 164),
         BackgroundColor3 = Colors.Panel,
         BorderSizePixel = 0,
     }, Page)
@@ -103,6 +103,7 @@ return function(Context)
         Font = Enum.Font.Gotham,
         AutoButtonColor = true,
         TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 3,
     }, Card)
     AddCorner(DropdownButton, 5)
     AddStroke(DropdownButton, Colors.Border, 0.25)
@@ -115,6 +116,7 @@ return function(Context)
         BorderSizePixel = 0,
         Visible = false,
         Active = true,
+        ZIndex = 8,
         CanvasSize = UDim2.new(0, 0, 0, 0),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -148,10 +150,11 @@ return function(Context)
             Font = Enum.Font.Gotham,
             AutoButtonColor = true,
             TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 9,
         }, DropdownList)
         AddCorner(Option, 4)
         Option.MouseButton1Click:Connect(function()
-            if IsBusy then return end
+            if IsTeleporting then return end
             SelectedIndex = Index
             DropdownButton.Text = Island.Name
             DropdownList.Visible = false
@@ -159,18 +162,18 @@ return function(Context)
     end
 
     DropdownButton.MouseButton1Click:Connect(function()
-        if not IsBusy and #Islands > 0 then
+        if not IsTeleporting and #Islands > 0 then
             DropdownList.Visible = not DropdownList.Visible
         end
     end)
 
     local TweenButton = Create("TextButton", {
-        Name = "TweenToIsland",
-        Position = UDim2.fromOffset(12, 230),
+        Name = "TeleportToggle",
+        Position = UDim2.fromOffset(12, 84),
         Size = UDim2.new(1, -24, 0, 36),
-        BackgroundColor3 = Colors.PanelHover,
+        BackgroundColor3 = Colors.Panel,
         BorderSizePixel = 0,
-        Text = "Tween",
+        Text = "Teleport: OFF",
         TextColor3 = Colors.Text,
         TextSize = 11,
         Font = Enum.Font.GothamSemibold,
@@ -182,10 +185,10 @@ return function(Context)
 
     local StatusLabel = Create("TextLabel", {
         Name = "TeleportStatus",
-        Position = UDim2.fromOffset(12, 270),
-        Size = UDim2.new(1, -24, 0, 16),
+        Position = UDim2.fromOffset(12, 126),
+        Size = UDim2.new(1, -24, 0, 20),
         BackgroundTransparency = 1,
-        Text = SeaId and "Select an island, then press Tween." or "This place is not mapped to Sea 1, Sea 2, or Sea 3.",
+        Text = SeaId and "Select an island, then turn Teleport ON." or "This place is not mapped to Sea 1, Sea 2, or Sea 3.",
         TextColor3 = Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -198,24 +201,42 @@ return function(Context)
         StatusLabel.TextColor3 = IsError and Color3.fromRGB(226, 150, 150) or Colors.Muted
     end
 
+    local function SetTeleportToggle(Enabled)
+        IsTeleporting = Enabled == true
+        TweenButton.Text = IsTeleporting and "Teleport: ON (click to stop)" or "Teleport: OFF"
+        TweenButton.BackgroundColor3 = IsTeleporting and Colors.PanelHover or Colors.Panel
+        TweenButton.AutoButtonColor = #Islands > 0
+    end
+
     TweenButton.MouseButton1Click:Connect(function()
-        if IsBusy then return end
+        if IsTeleporting then
+            TeleportSession = TeleportSession + 1
+            SetTeleportToggle(false)
+            Movement.Stop()
+            SetStatus("Teleport cancelled. Movement stopped.", false)
+            return
+        end
+
         local Island = Islands[SelectedIndex]
         if not Island then
             SetStatus("No destination is available for this Sea.", true)
             return
         end
 
-        IsBusy = true
+        TeleportSession = TeleportSession + 1
+        local Session = TeleportSession
+        SetTeleportToggle(true)
         DropdownList.Visible = false
-        TweenButton.Text = "Tweening..."
-        TweenButton.AutoButtonColor = false
 
         task.spawn(function()
             local Success, Result, Detail = pcall(function()
+                if Session ~= TeleportSession or not IsTeleporting then
+                    return false, "Teleport cancelled."
+                end
                 if Movement.GetRoot() == nil then
                     return false, "Character is unavailable."
                 end
+
                 SetStatus("Planning shortest route to " .. Island.Name .. "...", false)
                 local Moved, MoveError = Movement.MoveTo(Island.Position, 300, false)
                 if not Moved then
@@ -224,6 +245,9 @@ return function(Context)
 
                 if Island.Name == "Submerged Island" then
                     task.wait(0.35)
+                    if Session ~= TeleportSession or not IsTeleporting then
+                        return false, "Teleport cancelled."
+                    end
                     local ArrivalRoot = Movement.GetRoot()
                     if not ArrivalRoot
                         or ArrivalRoot.Position.Y > -100
@@ -236,6 +260,10 @@ return function(Context)
                 return true, "Arrived near " .. Island.Name .. "."
             end)
 
+            if Session ~= TeleportSession then
+                return
+            end
+
             if Success and Result == true then
                 SetStatus(Detail or ("Arrived near " .. Island.Name .. "."), false)
             elseif Success then
@@ -245,9 +273,7 @@ return function(Context)
                 warn("[BF Control] Island teleport failed: " .. tostring(Result))
             end
 
-            IsBusy = false
-            TweenButton.Text = "Tween"
-            TweenButton.AutoButtonColor = #Islands > 0
+            SetTeleportToggle(false)
         end)
     end)
 end
