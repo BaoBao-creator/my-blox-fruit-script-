@@ -17,7 +17,9 @@ Remove the PvP/Soru feature, make Fighting Style buttons send their purchase rem
 Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, direct Fighting Style purchase remotes, shared Movement shortcut-skip option, Sea-aware Teleport module, README, PROJECT, and STRUCTURE map.
 
 ## Verification
-- NOT RUN: Luau compilation, executor runtime, live Fighting Style remote behavior, Sea 3 portal model mapping, portal arrival, and live tween rollback/cancellation behavior.
+- PASS: static source assertions confirm one Teleport loader initialization, no PvP loader/UI references, direct Fighting Style remotes without client prerequisite/NPC/quest checks, the two Dragon Claw calls, shared Movement use, and a valid SDA JSON map.
+- PASS: repository diff confirms src/PvP.lua was deleted and src/Teleport.lua was added.
+- NOT RUN: Luau compilation, executor runtime, live Fighting Style remote behavior, the provisional MapTeleportA/B/C destination mapping, portal arrival, island coordinate accuracy, and live tween rollback/cancellation behavior.
 
 ## Next step
 Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, landing positions, and all island tween targets; update this task with actual results.
