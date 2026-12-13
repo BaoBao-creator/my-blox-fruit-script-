@@ -8,6 +8,7 @@ return function(Context)
     local CommF = Context.CommF
     local WeaponUtils = Context.WeaponUtils
     local Workspace = Context.Workspace or workspace
+    local ReplicatedStorage = Context.ReplicatedStorage or game:GetService("ReplicatedStorage")
     local RunService = Context.RunService or game:GetService("RunService")
 
     -- Preserve the exact requested altitude, including targets below sea level.
@@ -195,6 +196,17 @@ return function(Context)
                 ArrivalTolerance = 240,
                 MinimumDisplacement = 500,
                 ActivationTimeout = 12,
+            },
+            {
+                Name = "Tiki Outpost -> Submerged Island",
+                Mode = "Submarine",
+                Source = Vector3.new(-16268.519, 25.473, 1374.306),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(11520.801, -2154.739, 9829.513),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 20,
+                TargetOnly = true,
             },
         },
     }
@@ -565,7 +577,9 @@ return function(Context)
         -- Compare direct travel with approach-to-gate + exit-to-destination.
         -- Exclude directed edges already traversed in this multi-gate trip.
         for _, Route in ipairs(EntranceRoutes[SeaId] or {}) do
-            if not (ExcludedRoutes and ExcludedRoutes[Route]) then
+            local TargetMatches = not Route.TargetOnly
+                or (Route.Arrival - TargetPosition).Magnitude <= (Route.TargetTolerance or 5)
+            if TargetMatches and not (ExcludedRoutes and ExcludedRoutes[Route]) then
                 local ApproachDistance = Route.Source
                     and (SourcePosition - Route.Source).Magnitude
                     or 0
@@ -821,6 +835,88 @@ return function(Context)
                 end
                 Root = ArrivedRoot
                 TraversedAny = true
+            elseif Route.Mode == "Submarine" then
+                if Token ~= MovementToken or State.Generation ~= Generation then
+                    return GetRoot() or Root, TraversedAny, true
+                end
+
+                local NPCFolder = Workspace:FindFirstChild("NPCs")
+                local Worker = NPCFolder and NPCFolder:FindFirstChild("Submarine Worker")
+                if not Worker or not Worker:IsA("Model") then
+                    local Message = "Submarine Worker was not found at Tiki Outpost."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                local WorkerRoot = Worker:FindFirstChild("HumanoidRootPart")
+                    or Worker.PrimaryPart
+                    or Worker:FindFirstChildWhichIsA("BasePart", true)
+                if not WorkerRoot or (WorkerRoot.Position - Route.Source).Magnitude > 80 then
+                    local Message = "Submarine Worker is not at the measured Tiki Outpost position."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                local Remotes = ReplicatedStorage and ReplicatedStorage:FindFirstChild("Remotes")
+                local OnTalkToNPC = Remotes and Remotes:FindFirstChild("OnTalkToNPC")
+                local Modules = ReplicatedStorage and ReplicatedStorage:FindFirstChild("Modules")
+                local Net = Modules and Modules:FindFirstChild("Net")
+                local SubmarineWorkerSpeak = Net and Net:FindFirstChild("RF/SubmarineWorkerSpeak")
+
+                if not OnTalkToNPC or not OnTalkToNPC:IsA("RemoteEvent") then
+                    local Message = "OnTalkToNPC RemoteEvent is unavailable."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+                if not SubmarineWorkerSpeak or not SubmarineWorkerSpeak:IsA("RemoteFunction") then
+                    local Message = "RF/SubmarineWorkerSpeak RemoteFunction is unavailable."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                local TalkSuccess, TalkError = pcall(function()
+                    OnTalkToNPC:FireServer(Worker)
+                end)
+                if not TalkSuccess then
+                    local Message = "Submarine Worker interaction failed: " .. tostring(TalkError)
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                task.wait(0.2)
+                if Token ~= MovementToken or State.Generation ~= Generation then
+                    return GetRoot() or Root, TraversedAny, true
+                end
+
+                local CallSuccess, CallResult = pcall(function()
+                    return SubmarineWorkerSpeak:InvokeServer("TravelToSubmergedIsland")
+                end)
+                if not CallSuccess then
+                    local Message = "TravelToSubmergedIsland failed: " .. tostring(CallResult)
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
+                    Route,
+                    RouteOrigin,
+                    Root,
+                    Token,
+                    Route.ActivationTimeout or 20
+                )
+                if not Arrived then
+                    local Message = WasCancelled
+                        and "Submerged Island travel was cancelled."
+                        or "Submarine remote returned, but the measured Submerged Island landing was not confirmed."
+                    if not WasCancelled then
+                        warn("[BF Control] " .. Message)
+                    end
+                    return ArrivedRoot, TraversedAny, WasCancelled, Message
+                end
+
+                Root = ArrivedRoot
+                TraversedAny = true
+                warn("[BF Control] Submarine route arrival confirmed at Submerged Island.")
             else
                 warn("[BF Control] Unsupported entrance route mode: " .. tostring(Route.Mode))
                 return Root, TraversedAny, false
@@ -856,11 +952,14 @@ return function(Context)
         ReleaseHover()
 
         -- Try a source-aware entrance first; failed or rejected routes fall back to direct Tween.
-        local RoutedRoot, _, WasCancelled =
+        local RoutedRoot, _, WasCancelled, RouteError =
             TryEntranceShortcut(Root, TargetPosition, Token, Speed)
 
         if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
-            return false, "Cancelled"
+            return false, RouteError or "Cancelled"
+        end
+        if RouteError then
+            return false, RouteError
         end
 
         Root = RoutedRoot or GetRoot() or Root
