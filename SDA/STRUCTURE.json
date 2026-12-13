@@ -18,18 +18,18 @@
       "src/Misc.lua": "CORE",
       "src/WeaponUtils.lua": "CORE",
       "src/Fruit.lua": "CORE",
-      "src/PvP.lua": "CORE"
+      "src/Teleport.lua": "CORE"
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261211-pvp-soru-player-fix-50; cache-busted module downloads, generation-token protection against concurrent executions, executor-command and Misc-button same-server reload.",
+  "main.lua": "Modular loader build 20261213-island-teleport-shop-cleanup-51; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
-    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Settings, and PvP tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
+    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Settings, and Teleport tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
-    "Movement.lua": "Owns cancellable linear CFrame travel clamped to world Y>=10, preserves starting rotation for Vector3 targets, detects server rollback, remembers reduced speed across moves and gradually recovers after success, retains explicit CFrame portal alignment, and maintains persistent AlignPosition hover.",
+    "Movement.lua": "Owns cancellable linear CFrame travel clamped to world Y>=10, source-aware entrance shortcuts, rollback detection/retries, persistent AlignPosition hover, and an optional per-move flag to skip shortcuts during physical portal approach.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; performs direct PivotTo, position verification, and Bring-only retry cooldowns without target-freeze state.",
     "FastAttack.lua": "Runs automatically whenever AutoFarmTargetName is set, preserves manual standalone attack, and submits up to 10 nearest matching in-range targets; contains no NPC freeze functionality.",
     "AutoFarm.lua": "Caches quest selection and equipped weapon, keeps hover continuous through quest/anchor/spawn waits with bounded 48-stud/s descent toward lower targets, drives target-name-based FastAttack, uses 300-stud/s CFrame travel with rollback-aware speed reduction and a 0.1s controller cadence, and delegates Level 700+ Sea 1 progression to SeaUnlock.",
@@ -37,11 +37,11 @@
     "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; uses 240-stud/s Tween travel and queues Auto Farm resume after transfer when supported.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
     "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
-    "Shop.lua": "Builds Haki and Fighting Styles purchase controls; opens nearby NPC interaction, performs server status/purchase calls, handles Electro quest, Fishman access, Uzoth handshake, Electric Claw trial and Dragon Claw multi-call, reports server results and verifies new styles in Character/Backpack.",
+    "Shop.lua": "Builds Haki and Fighting Styles purchase controls; Fighting Style actions send direct CommF commands with no client-side purchase/prerequisite checks, and Dragon Claw sends its two observed BlackbeardReward calls.",
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "PvP.lua": "Adds G-driven Soru Player targeting: scans Workspace.Characters first, resolves models to Players, falls back to Player.Character, selects a visible cursor-FOV player within 200 studs using matching viewport coordinates, or uses raycast Part/surface fallback, and sends one direct custom request without intercepting native Soru calls."
+    "Teleport.lua": "Provides Sea-aware island selection, shared TweenService movement, Sea 3 BoatCastleTeleporters attempts for Tiki/Mansion/Hydra, landing validation, and direct Movement fallback."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
@@ -62,9 +62,16 @@
         },
         "misc-tab-walk-on-water": {
           "misc-tab-walk-on-water.md": "Paused fixed sea-level platform implementation; one anchored 100x1x100 Part has its top face at world Y=0. Integrated live executor verification remains pending."
+        },
+        "pvp-soru-player-retired": {
+          "pvp-soru-player.md": "Paused after the user chose to remove PvP; preserved as historical implementation and handoff."
         }
       },
-      "ACTIVE": {}
+      "ACTIVE": {
+        "remove-pvp-shop-teleport": {
+          "remove-pvp-shop-teleport.md": "Active cross-module work to remove PvP, simplify Fighting Style purchases, and add Sea-aware island Teleport."
+        }
+      }
     }
   }
 }
