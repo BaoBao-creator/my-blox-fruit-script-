@@ -11,6 +11,7 @@ return function(Context)
     local CommF = Context.CommF
     local Movement = Context.Movement
     local EnemyUtils = Context.EnemyUtils
+    local WeaponUtils = Context.WeaponUtils
     local Page = Context.UI.RaidPage
 
     local UI = Context.UI
@@ -692,13 +693,23 @@ return function(Context)
                 and UI.ScreenGui.Parent do
                 if IsRaidActive() then
                     local Island, Count, NearestMob = RefreshRaidIsland()
-                    if type(State.SetRaidAttackEnabled) == "function" then
-                        State.SetRaidAttackEnabled(true, IsRaidTarget)
-                    end
-
                     local IslandText = Island and Island.Name or "unknown island"
+
                     if Count > 0 and Island and NearestMob then
-                        SetStatus("Raid active • " .. IslandText .. " • " .. tostring(Count) .. " target(s).")
+                        local RaidWeapon = WeaponUtils and WeaponUtils.Equip
+                            and WeaponUtils.Equip(Context.Config.FarmWeapon or "Melee")
+                        if not RaidWeapon or RaidWeapon.Parent ~= LocalPlayer.Character then
+                            if type(State.SetRaidAttackEnabled) == "function" then
+                                State.SetRaidAttackEnabled(false)
+                            end
+                            SetStatus("Raid active • " .. IslandText
+                                .. " • waiting for " .. tostring(Context.Config.FarmWeapon or "Melee") .. " weapon.")
+                        else
+                            if type(State.SetRaidAttackEnabled) == "function" then
+                                State.SetRaidAttackEnabled(true, IsRaidTarget)
+                            end
+                            SetStatus("Raid active • " .. IslandText .. " • " .. tostring(Count) .. " target(s).")
+                        end
 
                         local EnemyRoot = EnemyUtils and EnemyUtils.GetRoot and EnemyUtils.GetRoot(NearestMob)
                         local PlayerRoot = Movement and Movement.GetRoot and Movement.GetRoot()
