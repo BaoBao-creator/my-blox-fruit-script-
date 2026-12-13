@@ -22,7 +22,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-island-teleport-shop-cleanup-51; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-submerged-island-direct-tween-59; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
@@ -41,7 +41,7 @@
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "Teleport.lua": "Provides Sea-aware island selection, shared Movement tweening, the measured Cursed Ship interior target used by Sea 2's bidirectional exterior/interior Touch pair and Sea 2's Mansion/Swan Room Touch pair, Sea 3 bidirectional physical Touch routes for Mansion/Castle/Hydra/Tiki with multi-gate path selection, and Submarine Worker-based Submerged Island travel with underwater arrival verification."
+    "Teleport.lua": "Provides Sea-aware island selection; every island including Submerged Island uses shared Movement.MoveTo, with a provisional below-sea-level waypoint and post-tween underwater position validation; retains measured Sea 2 and Sea 3 multi-hop Touch routing."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
