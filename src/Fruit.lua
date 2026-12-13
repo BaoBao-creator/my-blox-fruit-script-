@@ -509,6 +509,12 @@ return function(Context)
             return nil
         end
 
+        local LooksLikeFruit = Tool.Name:match(" Fruit$") ~= nil
+            or Tool:FindFirstChild("Fruit") ~= nil
+        if not LooksLikeFruit then
+            return nil
+        end
+
         local OriginalName = Tool:GetAttribute("OriginalName")
         if type(OriginalName) == "string" and OriginalName:find("-", 1, true) then
             return OriginalName
@@ -797,20 +803,26 @@ return function(Context)
         return true
     end
 
-    local function RefreshStorage()
+    local function RefreshStorage(KeepCurrentStatus)
         RefreshCarriedOptions()
         local Success = RefreshStoredOptions()
+        local Total = 0
+
         if Success then
-            local Total = 0
             for _, Entry in ipairs(StoredFruits) do
                 Total = Total + Entry.Count
             end
-            SetStorageStatus(string.format(
-                "Storage: %d fruit type(s), %d total. Backpack / Character list refreshed.",
-                #StoredFruits,
-                Total
-            ), false)
+
+            if not KeepCurrentStatus then
+                SetStorageStatus(string.format(
+                    "Storage: %d fruit type(s), %d total. Backpack / Character list refreshed.",
+                    #StoredFruits,
+                    Total
+                ), false)
+            end
         end
+
+        return Success, #StoredFruits, Total
     end
 
     local function IsFruitToolStillAvailable(Entry)
@@ -871,18 +883,22 @@ return function(Context)
                 return CommF:InvokeServer("StoreFruit", StorageKey, Tool)
             end)
 
-            if Ok and (Result == true or Result == 1) then
-                SetStorageStatus("Stored " .. DisplayStorageName(StorageKey) .. ".", false)
-            else
-                SetStorageStatus(
-                    Ok and ("StoreFruit response: " .. SummarizeResult(Result))
-                        or ("StoreFruit error: " .. tostring(Result)),
-                    true
-                )
-            end
+            local OperationSuccess = Ok and (Result == true or Result == 1)
+            local OperationMessage = OperationSuccess
+                and ("Stored " .. DisplayStorageName(StorageKey) .. ".")
+                or (Ok and ("StoreFruit response: " .. SummarizeResult(Result))
+                    or ("StoreFruit error: " .. tostring(Result)))
 
             task.wait(0.45)
-            RefreshStorage()
+            local RefreshSuccess = RefreshStorage(true)
+            if OperationSuccess then
+                SetStorageStatus(OperationMessage
+                    .. (RefreshSuccess and " Inventory refreshed."
+                        or " Inventory refresh failed: " .. tostring(StorageStatus.Text)), not RefreshSuccess)
+            else
+                SetStorageStatus(OperationMessage
+                    .. (RefreshSuccess and "" or " Inventory refresh failed: " .. tostring(StorageStatus.Text)), true)
+            end
             SetStorageBusy(false)
         end)
     end)
@@ -907,18 +923,22 @@ return function(Context)
                 return CommF:InvokeServer("LoadFruit", Entry.Name)
             end)
 
-            if Ok and (Result == true or Result == 1) then
-                SetStorageStatus("Loaded " .. Entry.DisplayName .. ".", false)
-            else
-                SetStorageStatus(
-                    Ok and ("LoadFruit response: " .. SummarizeResult(Result))
-                        or ("LoadFruit error: " .. tostring(Result)),
-                    true
-                )
-            end
+            local OperationSuccess = Ok and (Result == true or Result == 1)
+            local OperationMessage = OperationSuccess
+                and ("Loaded " .. Entry.DisplayName .. ".")
+                or (Ok and ("LoadFruit response: " .. SummarizeResult(Result))
+                    or ("LoadFruit error: " .. tostring(Result)))
 
             task.wait(0.45)
-            RefreshStorage()
+            local RefreshSuccess = RefreshStorage(true)
+            if OperationSuccess then
+                SetStorageStatus(OperationMessage
+                    .. (RefreshSuccess and " Inventory refreshed."
+                        or " Inventory refresh failed: " .. tostring(StorageStatus.Text)), not RefreshSuccess)
+            else
+                SetStorageStatus(OperationMessage
+                    .. (RefreshSuccess and "" or " Inventory refresh failed: " .. tostring(StorageStatus.Text)), true)
+            end
             SetStorageBusy(false)
         end)
     end)
