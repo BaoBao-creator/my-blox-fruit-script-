@@ -1,6 +1,6 @@
 # Remove PvP and Fighting Style purchase UI; add island Teleport
 
-Status: ACTIVE
+Status: PAUSED
 
 ## Goal
 Remove the PvP/Soru feature and the ineffective Fighting Style purchase UI, then add a Sea-aware island dropdown with shared Movement tweening and Sea 2/3 portal routing, including all measured Submarine routes and Dijkstra multi-hop planning.
@@ -35,6 +35,9 @@ Latest Teleport UI refinement: updated the Sea 3 Port Town, Hydra Island, Floati
 - PASS: Movement no longer forces Vector3/CFrame targets to Y>=10; target validation preserves the requested Y value. Portal transitions still use the game's physical trigger.
 - PASS: repository diff confirms src/PvP.lua was deleted and src/Teleport.lua was added.
 - NOT RUN: Luau compilation, executor runtime, live Dijkstra route choice against all 15 Submarine destinations, both Submarine Worker NPC lookups, server price/name matching, paid-route toggle persistence in a real executor, actual Submarine landings and server result shape, physical portal activation, and tween rollback/cancellation behavior.
+
+## Handoff
+Teleport UI and coordinate changes are committed. Live route, landing, dropdown layering, and mid-tween cancellation tests remain outstanding; resume this task to continue those checks.
 
 ## Next step
 Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, both Great Tree waypoints (especially summit footing), the five updated Sea 3 landing positions, dropdown overlay behavior, and stopping an active teleport; update this task with actual results.
