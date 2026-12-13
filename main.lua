@@ -17,7 +17,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
 local MAIN_URL = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"
-local MODULE_BUILD = "20261211-pvp-soru-player-fix-50"
+local MODULE_BUILD = "20261213-island-teleport-shop-cleanup-51"
 
 local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
 Env.BloxFruitLoaderToken = LoaderToken
@@ -51,6 +51,25 @@ local function ReloadScript(OnFinished)
 end
 
 Env.BloxFruitReload = ReloadScript
+
+-- Earlier builds installed persistent Soru namecall wrappers. Disable their
+-- custom dispatchers before the retired PvP module is no longer loaded.
+local function DisableLegacySoruDispatchers()
+    local LegacyHookState = Env.__BF_PVP_SORU_HOOK
+    if type(LegacyHookState) == "table" then
+        LegacyHookState.enabled = false
+        LegacyHookState.handler = nil
+    end
+
+    local PreviousHookState = Env.__BF_PVP_SORU_HOOK_V2
+    if type(PreviousHookState) == "table" then
+        PreviousHookState.enabled = false
+        PreviousHookState.bypassDepth = 0
+        PreviousHookState.remote = nil
+    end
+end
+
+DisableLegacySoruDispatchers()
 
 local function LoadModule(Name)
     local Success, Result = pcall(function()
@@ -86,7 +105,7 @@ local SeaUnlockFactory = LoadModule("SeaUnlock")
 local AutoFarmFactory = LoadModule("AutoFarm")
 local AutoHakiFactory = LoadModule("AutoHaki")
 local MiscFactory = LoadModule("Misc")
-local PvPFactory = LoadModule("PvP")
+local TeleportFactory = LoadModule("Teleport")
 
 -- Ignore an older loader invocation if another execution began while modules were downloading.
 if Env.BloxFruitLoaderToken ~= LoaderToken then
@@ -136,10 +155,10 @@ AutoStatFactory(Context)
 MiscFactory(Context)
 SettingsFactory(Context)
 ShopFactory(Context)
+TeleportFactory(Context)
 FruitFactory(Context)
 AutoFarmFactory(Context)
 AutoHakiFactory(Context)
-PvPFactory(Context)
 
 Env.BloxFruitActiveBuild = MODULE_BUILD
 warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Use getgenv().BloxFruitReload() or Misc > Reload Script to update in the same server.")
