@@ -10,6 +10,7 @@ Keep one Auto Store Fruit toggle. Automatically store newly acquired physical fr
 - Load helper: `CommF_:InvokeServer("LoadFruit", storageKey)`; the user observed a true response and confirmed Spin Fruit appeared in Backpack/Character.
 - Inventory: read `KEYS.QUANTITY` through `ItemReplicationService:GetItems`, filter `PhysicalMoveset`, and resolve `StorageKey` through `ItemId.getDataFromId`. The user tested this flow and saw 17 fruit types including Spin-Spin (ItemID 1411, Quantity 1).
 - Quantity replication: the decompiled current client service exposes `ConnectOnKeyChanged(KEYS.QUANTITY, callback)`; callback arguments are ItemId, NetworkedUID, new value, previous value, and a local flag.
+- The quantity listener returns a cleanup function rather than an RBXScriptConnection; it is wrapped in a `Disconnect()` adapter so the loader's reload cleanup can unsubscribe it.
 - The game inventory controller handles a fruit load with `CommF_:InvokeServer("LoadFruit", storageKey)`.
 
 ## Storage capacity
