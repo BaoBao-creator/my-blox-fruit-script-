@@ -1,5 +1,5 @@
 -- Blox Fruits | Shop
--- Fighting Style buttons send the purchase request directly; the server validates eligibility.
+-- Shop actions invoke their configured server remotes directly.
 
 return function(Context)
     local CommF = Context.CommF
@@ -40,15 +40,6 @@ return function(Context)
         return "Server response: " .. tostring(Value)
     end
 
-    local function BuyStyle(Item)
-        -- Send only the configured purchase command. Prerequisites and ownership
-        -- decisions remain server-side; no client-side status/check remote is sent.
-        local Value, ErrorMessage = InvokeCommF(Item.Command)
-        if ErrorMessage then
-            return MakeResult("error", "Remote call failed: " .. ErrorMessage)
-        end
-        return MakeResult("sent", Item.Name .. " purchase remote sent.", Value)
-    end
     local ShopGroups = {
         {
             Name = "Haki",
@@ -80,72 +71,7 @@ return function(Context)
                 },
             },
         },
-        {
-            Name = "Fighting Styles",
-            Subtitle = "Direct server purchase requests",
-            Items = {
-                {
-                    Name = "Dark Step",
-                    Command = "BuyBlackLeg",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Electro",
-                    Command = "BuyElectro",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Water Kung Fu",
-                    Command = "BuyFishmanKarate",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Dragon Claw",
-                    Request = function()
-                        local First, FirstError = InvokeCommF("BlackbeardReward", "DragonClaw", "1")
-                        if FirstError then return MakeResult("error", FirstError) end
-                        local Second, SecondError = InvokeCommF("BlackbeardReward", "DragonClaw", "2")
-                        if SecondError then return MakeResult("error", SecondError) end
-                        return MakeResult("sent", "Dragon Claw purchase remotes sent.", Second)
-                    end,
-                },
-                {
-                    Name = "Superhuman",
-                    Command = "BuySuperhuman",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Death Step",
-                    Command = "BuyDeathStep",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Sharkman Karate",
-                    Command = "BuySharkmanKarate",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Electric Claw",
-                    Command = "BuyElectricClaw",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Dragon Talon",
-                    Command = "BuyDragonTalon",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Godhuman",
-                    Command = "BuyGodhuman",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-                {
-                    Name = "Sanguine Art",
-                    Command = "BuySanguineArt",
-                    Request = function(Item) return BuyStyle(Item) end,
-                },
-            },
-        },
+
     }
 
     local Scroll = Create("ScrollingFrame", {
