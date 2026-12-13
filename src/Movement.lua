@@ -10,6 +10,7 @@ return function(Context)
     local Workspace = Context.Workspace or workspace
     local ReplicatedStorage = Context.ReplicatedStorage or game:GetService("ReplicatedStorage")
     local RunService = Context.RunService or game:GetService("RunService")
+    local Config = Context.Config or {}
 
     -- Preserve the exact requested altitude, including targets below sea level.
     local function NormalizeMovementTarget(Target)
@@ -206,7 +207,187 @@ return function(Context)
                 ArrivalTolerance = 220,
                 MinimumDisplacement = 1000,
                 ActivationTimeout = 20,
-                TargetOnly = true,
+            },
+            -- Submerged Island -> Sea 3 Submarine destinations (user-recorded landings).
+            {
+                Name = "Submerged Island -> Turtle Mountain",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-9536.580, 7.502, -8347.786),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Turtle Mountain",
+                Price = 10000,
+            },
+            {
+                Name = "Submerged Island -> Hydra Town",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(3251.449, 5.514, 2431.682),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Hydra Town",
+                Price = 20000,
+            },
+            {
+                Name = "Submerged Island -> Turtle Entrance",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-9536.580, 7.502, -8347.786),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Turtle Entrance",
+                Price = 10000,
+            },
+            {
+                Name = "Submerged Island -> Tiki Outpost",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-16851.676, 9.343, 484.483),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Tiki Outpost",
+                Price = 0,
+            },
+            {
+                Name = "Submerged Island -> Turtle Mansion",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-9536.580, 7.502, -8347.786),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Turtle Mansion",
+                Price = 10000,
+            },
+            {
+                Name = "Submerged Island -> Chocolate Land",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-154.833, 8.227, -11937.479),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Chocolate Land",
+                Price = 20000,
+            },
+            {
+                Name = "Submerged Island -> Sea Castle",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-6070.943, 16.703, -2154.074),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Sea Castle",
+                Price = 10000,
+            },
+            {
+                Name = "Submerged Island -> Haunted Castle",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-9516.991, 21.387, 4565.639),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Haunted Castle",
+                Price = 10000,
+            },
+            {
+                Name = "Submerged Island -> Port",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(6.208, 10.893, 5397.023),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Port",
+                Price = 15000,
+            },
+            {
+                Name = "Submerged Island -> Peanut Land",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-2041.080, 4.957, -9825.529),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Peanut Land",
+                Price = 20000,
+            },
+            {
+                Name = "Submerged Island -> Great Tree",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(2040.978, 21.984, -6523.986),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Great Tree",
+                Price = 20000,
+            },
+            {
+                Name = "Submerged Island -> Hydra Arena",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(3251.449, 5.514, 2431.682),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Hydra Arena",
+                Price = 20000,
+            },
+            {
+                Name = "Submerged Island -> Ice Cream Land",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-1006.978, 8.050, -10744.630),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Ice Cream Land",
+                Price = 20000,
+            },
+            {
+                Name = "Submerged Island -> Cake Land",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-1988.501, 9.848, -11410.469),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Cake Land",
+                Price = 20000,
+            },
+            {
+                Name = "Submerged Island -> Turtle Center",
+                Mode = "SubmarineTransport",
+                Source = Vector3.new(11427.613, -2154.762, 9727.649),
+                SourceTolerance = 80,
+                Arrival = Vector3.new(-9536.580, 7.502, -8347.786),
+                ArrivalTolerance = 220,
+                MinimumDisplacement = 1000,
+                ActivationTimeout = 25,
+                DestinationName = "Turtle Center",
+                Price = 10000,
             },
         },
     }
@@ -228,6 +409,38 @@ return function(Context)
         local Character = LocalPlayer.Character
         return Character and Character:FindFirstChild("HumanoidRootPart") or nil
     end
+
+    local function FindSubmarineWorkerAt(Position, MaxDistance)
+        local NPCFolder = Workspace:FindFirstChild("NPCs")
+        if not NPCFolder then
+            return nil, nil, math.huge
+        end
+
+        local BestWorker = nil
+        local BestRoot = nil
+        local BestDistance = MaxDistance or 100
+
+        for _, Candidate in ipairs(NPCFolder:GetChildren()) do
+            if Candidate:IsA("Model")
+                and string.find(string.lower(Candidate.Name), "submarine worker", 1, true) then
+                local CandidateRoot = Candidate:FindFirstChild("HumanoidRootPart")
+                    or Candidate.PrimaryPart
+                    or Candidate:FindFirstChildWhichIsA("BasePart", true)
+
+                if CandidateRoot then
+                    local Distance = (CandidateRoot.Position - Position).Magnitude
+                    if Distance <= BestDistance then
+                        BestWorker = Candidate
+                        BestRoot = CandidateRoot
+                        BestDistance = Distance
+                    end
+                end
+            end
+        end
+
+        return BestWorker, BestRoot, BestDistance
+    end
+
 
     local function ReleaseAntiGravity()
         if AntiGravityForce then
@@ -569,31 +782,96 @@ return function(Context)
         return false, GetRoot() or Root, false
     end
 
+    -- Dijkstra over directed travel gates. Each gate is a node whose outgoing
+    -- transition cost is the tween distance from its arrival to the next gate source.
+    -- The final leg is the distance from a gate arrival to the requested target.
     local function SelectEntranceRoute(SourcePosition, TargetPosition, ExcludedRoutes)
         local DirectDistance = (SourcePosition - TargetPosition).Magnitude
-        local BestCost = DirectDistance
-        local BestRoute = nil
+        local Routes = EntranceRoutes[SeaId] or {}
+        local Candidates = {}
 
-        -- Compare direct travel with approach-to-gate + exit-to-destination.
-        -- Exclude directed edges already traversed in this multi-gate trip.
-        for _, Route in ipairs(EntranceRoutes[SeaId] or {}) do
-            local TargetMatches = not Route.TargetOnly
-                or (Route.Arrival - TargetPosition).Magnitude <= (Route.TargetTolerance or 5)
-            if TargetMatches and not (ExcludedRoutes and ExcludedRoutes[Route]) then
-                local ApproachDistance = Route.Source
-                    and (SourcePosition - Route.Source).Magnitude
-                    or 0
-                local RemainingDistance = (Route.Arrival - TargetPosition).Magnitude
-                local RouteCost = ApproachDistance + RemainingDistance
+        for _, Route in ipairs(Routes) do
+            local PaidRouteBlocked = (tonumber(Route.Price) or 0) > 0
+                and Config.AllowPaidSubmarineTravel ~= true
+            local TargetOnlyMismatch = Route.TargetOnly
+                and (Route.Arrival - TargetPosition).Magnitude > (Route.TargetTolerance or 5)
 
-                if RouteCost < BestCost then
-                    BestCost = RouteCost
-                    BestRoute = Route
+            if not PaidRouteBlocked
+                and not TargetOnlyMismatch
+                and not (ExcludedRoutes and ExcludedRoutes[Route]) then
+                Candidates[#Candidates + 1] = Route
+            end
+        end
+
+        local Distances = {}
+        local Previous = {}
+        local Visited = {}
+
+        for Index, Route in ipairs(Candidates) do
+            Distances[Index] = Route.Source
+                and (SourcePosition - Route.Source).Magnitude
+                or 0
+        end
+
+        local BestTotalCost = DirectDistance
+        local BestTerminalIndex = nil
+
+        for _ = 1, #Candidates do
+            local CurrentIndex = nil
+            local CurrentDistance = math.huge
+
+            for Index = 1, #Candidates do
+                if not Visited[Index] and Distances[Index] < CurrentDistance then
+                    CurrentIndex = Index
+                    CurrentDistance = Distances[Index]
+                end
+            end
+
+            if not CurrentIndex then
+                break
+            end
+
+            Visited[CurrentIndex] = true
+            local CurrentRoute = Candidates[CurrentIndex]
+            local FinishCost = CurrentDistance + (CurrentRoute.Arrival - TargetPosition).Magnitude
+
+            if FinishCost < BestTotalCost then
+                BestTotalCost = FinishCost
+                BestTerminalIndex = CurrentIndex
+            end
+
+            for NextIndex, NextRoute in ipairs(Candidates) do
+                if not Visited[NextIndex] then
+                    local TransitionDistance = NextRoute.Source
+                        and (CurrentRoute.Arrival - NextRoute.Source).Magnitude
+                        or 0
+                    local CandidateDistance = CurrentDistance + TransitionDistance
+
+                    if CandidateDistance < Distances[NextIndex] then
+                        Distances[NextIndex] = CandidateDistance
+                        Previous[NextIndex] = CurrentIndex
+                    end
                 end
             end
         end
 
-        return BestRoute, DirectDistance, BestCost
+        if not BestTerminalIndex then
+            return nil, DirectDistance, DirectDistance, {}
+        end
+
+        local FirstIndex = BestTerminalIndex
+        while Previous[FirstIndex] do
+            FirstIndex = Previous[FirstIndex]
+        end
+
+        local PlannedRoutes = {}
+        local Cursor = BestTerminalIndex
+        while Cursor do
+            table.insert(PlannedRoutes, 1, Candidates[Cursor])
+            Cursor = Previous[Cursor]
+        end
+
+        return Candidates[FirstIndex], DirectDistance, BestTotalCost, PlannedRoutes
     end
 
     local function WaitForRouteArrival(Route, OriginPosition, Root, Token, Timeout)
@@ -840,19 +1118,9 @@ return function(Context)
                     return GetRoot() or Root, TraversedAny, true
                 end
 
-                local NPCFolder = Workspace:FindFirstChild("NPCs")
-                local Worker = NPCFolder and NPCFolder:FindFirstChild("Submarine Worker")
-                if not Worker or not Worker:IsA("Model") then
-                    local Message = "Submarine Worker was not found at Tiki Outpost."
-                    warn("[BF Control] " .. Message)
-                    return GetRoot() or Root, TraversedAny, false, Message
-                end
-
-                local WorkerRoot = Worker:FindFirstChild("HumanoidRootPart")
-                    or Worker.PrimaryPart
-                    or Worker:FindFirstChildWhichIsA("BasePart", true)
-                if not WorkerRoot or (WorkerRoot.Position - Route.Source).Magnitude > 80 then
-                    local Message = "Submarine Worker is not at the measured Tiki Outpost position."
+                local Worker, WorkerRoot = FindSubmarineWorkerAt(Route.Source, 80)
+                if not Worker or not WorkerRoot then
+                    local Message = "Submarine Worker was not found near the measured Tiki Outpost position."
                     warn("[BF Control] " .. Message)
                     return GetRoot() or Root, TraversedAny, false, Message
                 end
@@ -917,6 +1185,126 @@ return function(Context)
                 Root = ArrivedRoot
                 TraversedAny = true
                 warn("[BF Control] Submarine route arrival confirmed at Submerged Island.")
+            elseif Route.Mode == "SubmarineTransport" then
+                if Token ~= MovementToken or State.Generation ~= Generation then
+                    return GetRoot() or Root, TraversedAny, true
+                end
+
+                local Worker, WorkerRoot = FindSubmarineWorkerAt(Route.Source, 100)
+                if not Worker or not WorkerRoot then
+                    local Message = "Submarine Worker2 was not found near the measured Submerged Island position."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
+                local OnTalkToNPC = Remotes and Remotes:FindFirstChild("OnTalkToNPC")
+                local Modules = ReplicatedStorage:FindFirstChild("Modules")
+                local Net = Modules and Modules:FindFirstChild("Net")
+                local Transportation = Net and Net:FindFirstChild("RF/SubmarineTransportation")
+
+                if not OnTalkToNPC or not OnTalkToNPC:IsA("RemoteEvent") then
+                    local Message = "OnTalkToNPC RemoteEvent is unavailable."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+                if not Transportation or not Transportation:IsA("RemoteFunction") then
+                    local Message = "RF/SubmarineTransportation RemoteFunction is unavailable."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                local TalkSuccess, TalkError = pcall(function()
+                    OnTalkToNPC:FireServer(Worker)
+                end)
+                if not TalkSuccess then
+                    local Message = "Submarine Worker2 interaction failed: " .. tostring(TalkError)
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                task.wait(0.2)
+                if Token ~= MovementToken or State.Generation ~= Generation then
+                    return GetRoot() or Root, TraversedAny, true
+                end
+
+                local ListSuccess, AvailableLocations = pcall(function()
+                    return Transportation:InvokeServer("GetAvailableLocations")
+                end)
+                if not ListSuccess then
+                    local Message = "GetAvailableLocations failed: " .. tostring(AvailableLocations)
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+                if AvailableLocations == -1 then
+                    local Message = "Submarine travel is unavailable while fighting."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+                if type(AvailableLocations) ~= "table" then
+                    local Message = "Submarine destination list was invalid."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                local ServerPrice = nil
+                for _, Item in pairs(AvailableLocations) do
+                    if type(Item) == "table" and Item.Name == Route.DestinationName then
+                        ServerPrice = tonumber(Item.TransportationPrice) or tonumber(Route.Price) or 0
+                        break
+                    end
+                end
+
+                if ServerPrice == nil then
+                    local Message = "Submarine destination is not available: " .. tostring(Route.DestinationName)
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+                if ServerPrice > 0 and Config.AllowPaidSubmarineTravel ~= true then
+                    local Message = "Paid Submarine routes are disabled in Settings."
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                if Token ~= MovementToken or State.Generation ~= Generation then
+                    return GetRoot() or Root, TraversedAny, true
+                end
+
+                local CallSuccess, CallResult = pcall(function()
+                    return Transportation:InvokeServer("InitiateTeleport", Route.DestinationName)
+                end)
+                if not CallSuccess then
+                    local Message = "InitiateTeleport failed for " .. tostring(Route.DestinationName) .. ": " .. tostring(CallResult)
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
+
+                warn(string.format(
+                    "[BF Control] Submarine route %s accepted by client API (%d Beli); validating landing.",
+                    tostring(Route.DestinationName),
+                    ServerPrice
+                ))
+
+                local ArrivedRoot, Arrived, WasCancelled = WaitForRouteArrival(
+                    Route,
+                    RouteOrigin,
+                    Root,
+                    Token,
+                    Route.ActivationTimeout or 25
+                )
+                if not Arrived then
+                    local Message = WasCancelled
+                        and "Submarine transportation was cancelled."
+                        or ("Submarine did not land at the measured position for " .. tostring(Route.DestinationName) .. ".")
+                    if not WasCancelled then
+                        warn("[BF Control] " .. Message)
+                    end
+                    return ArrivedRoot, TraversedAny, WasCancelled, Message
+                end
+
+                Root = ArrivedRoot
+                TraversedAny = true
+                warn("[BF Control] Confirmed Submarine landing: " .. tostring(Route.DestinationName))
             else
                 warn("[BF Control] Unsupported entrance route mode: " .. tostring(Route.Mode))
                 return Root, TraversedAny, false
