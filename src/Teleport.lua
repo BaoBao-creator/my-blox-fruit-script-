@@ -56,14 +56,6 @@ return function(Context)
         },
     }
 
-    -- Provisional name mapping: landing position is checked after every remote call.
-    -- A wrong/unavailable portal never counts as success; shared tween is the fallback.
-    local PortalNameByIsland = {
-        ["Tiki Outpost"] = "MapTeleportA",
-        ["Mansion"] = "MapTeleportB",
-        ["Hydra Island"] = "MapTeleportC",
-    }
-
     local Islands = IslandsBySea[SeaId] or {}
     local SelectedIndex = 1
     local IsBusy = false
@@ -207,26 +199,6 @@ return function(Context)
         StatusLabel.TextColor3 = IsError and Color3.fromRGB(226, 150, 150) or Colors.Muted
     end
 
-    local function GetCastlePortal(IslandName)
-        local PortalName = PortalNameByIsland[IslandName]
-        if not PortalName then return nil end
-        local Map = Workspace:FindFirstChild("Map")
-        local BoatCastle = Map and Map:FindFirstChild("Boat Castle")
-        return BoatCastle and BoatCastle:FindFirstChild(PortalName) or nil
-    end
-
-    local function WaitForDestination(Target, Timeout)
-        local Deadline = os.clock() + (Timeout or 5)
-        repeat
-            local Root = Movement.GetRoot()
-            if Root and (Root.Position - Target).Magnitude <= 1400 then
-                return true
-            end
-            task.wait(0.15)
-        until os.clock() >= Deadline
-        return false
-    end
-
     local function FindSubmarineWorker()
         local NPCFolder = Workspace:FindFirstChild("NPCs")
         return NPCFolder and NPCFolder:FindFirstChild("Submarine Worker") or nil
@@ -354,44 +326,6 @@ return function(Context)
         return false, "Travel was not completed. The server may require Tyrant of the Skies to be defeated."
     end
 
-    local function TryCastlePortal(Island)
-        if SeaId ~= 3 then return false end
-        local Portal = GetCastlePortal(Island.Name)
-        if not Portal or not Portal:IsA("Model") then return false end
-
-        local Modules = ReplicatedStorage:FindFirstChild("Modules")
-        local Net = Modules and Modules:FindFirstChild("Net")
-        local RF = Net and Net:FindFirstChild("RF")
-        local Remote = RF and RF:FindFirstChild("BoatCastleTeleporters")
-        if not Remote or not Remote:IsA("RemoteFunction") then
-            return false
-        end
-
-        local PortalCFrame
-        local PivotSuccess = pcall(function()
-            PortalCFrame = Portal:GetPivot()
-        end)
-        if not PivotSuccess or not PortalCFrame then return false end
-
-        SetStatus("Moving to Castle portal: " .. Island.Name, false)
-        local Approached = Movement.MoveTo(
-            PortalCFrame.Position + Vector3.new(0, 5, 0),
-            300,
-            false,
-            true
-        )
-        if not Approached then return false end
-
-        local CallSuccess, CallError = pcall(function()
-            Remote:InvokeServer("InitiateTeleport", Portal)
-        end)
-        if not CallSuccess then
-            warn("[BF Control] Castle portal request failed: " .. tostring(CallError))
-            return false
-        end
-        return WaitForDestination(Island.Position, 5)
-    end
-
     TweenButton.MouseButton1Click:Connect(function()
         if IsBusy then return end
         local Island = Islands[SelectedIndex]
@@ -412,10 +346,6 @@ return function(Context)
                 end
                 if Island.Special == "SubmergedIsland" then
                     return TrySubmergedIslandTravel()
-                end
-
-                if TryCastlePortal(Island) then
-                    return true, "Portal arrival verified."
                 end
 
                 SetStatus("Using shared TweenService movement...", false)
