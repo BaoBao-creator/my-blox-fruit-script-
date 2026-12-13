@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, island Teleport, Zioles Fruit Gacha automation, manual Fruit Storage, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, island Teleport, Zioles Fruit Gacha automation, Auto Store Fruit, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
 
 ## Launch
 
@@ -89,9 +89,10 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - **Random once** checks Zioles Gacha, then sends the observed `RF/GachaNetworkRF` Purchase request for `ZiolesGacha`. The Check payload includes `SpokeNPC = "Blox Fruit Gacha"`; the Purchase payload uses `Context = "Purchase"`.
 - **Auto Random Fruit** sends one attempt when enabled, then waits two hours before the next automatic attempt. It does not spam the RemoteFunction while the standard gacha cooldown is active. The normal gacha requires level 50+ and spends Beli; the server remains authoritative for eligibility, price, cooldown, and the actual result.
 - The status line reports the RemoteFunction return value, not proof that the server accepted or granted a fruit. The toggle is session-only.
-- **Store Selected Fruit** lists fruit Tools in Character/Backpack and calls `CommF_:InvokeServer("StoreFruit", storageKey, fruitTool)` for the selected Tool.
-- **Load Selected Fruit** calls `CommF_:InvokeServer("LoadFruit", storageKey)` for a selected stored fruit. **Refresh** reads stored Blox Fruits from `ItemReplicationService:GetItems(KEYS.QUANTITY)`, filters `PhysicalMoveset`, and resolves the storage key through `ItemId`.
-- Storage controls are manual; they do not auto-store or auto-load. The `getInventoryFruits` CommF request returned nil in the live test, so the tab uses the replicated item service instead.
+- **Auto Store Fruit** scans physical fruit Tools in Backpack first, then Character, and stores one candidate at a time using `CommF_:InvokeServer("StoreFruit", OriginalName, fruitTool)`.
+- The stored-fruit reader uses `ItemReplicationService:GetItems(KEYS.QUANTITY)`, filters `PhysicalMoveset`, and resolves each `StorageKey` through `ItemId`. The `getInventoryFruits` CommF request returned nil in the live test and is not used.
+- Base storage is one copy of each fruit. The server's numeric `StoreFruit` response gives the per-fruit capacity when that type is full; Auto Store remembers that capacity and skips further copies of that type. The repeatable `+1 Fruit Storage` product increases capacity by one for every fruit per purchase. Auto Store never purchases it.
+- Reusable helpers are exposed as `Context.FruitStorage` (`GetStoredFruits`, `GetStoredFruitCounts`, `GetCarriedFruits`, `StoreFruitTool`, and `LoadStoredFruit`); only the Auto Store toggle is shown in the UI.
 
 ## Saved settings
 
@@ -122,7 +123,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Settings.lua` — farm weapon, Bring Distance, and the opt-in paid Submarine route toggle.
 - `Misc.lua` — Auto Haki, one invisible local anchored 100×1×100 Walk on Water platform with its top fixed at Y=0, horizontal edge recentering, and toggle/respawn/reload cleanup.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
-- `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, and manual fruit storage inventory/store/load controls.
+- `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, an Auto Store Fruit toggle, and reusable storage inventory/store/load helpers.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation on the Misc page.
 
