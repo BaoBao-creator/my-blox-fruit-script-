@@ -650,7 +650,7 @@ return function(Context)
     local function StopAutoRaid(Reason)
         AutoRaidEnabled = false
         AutoRaidToken = AutoRaidToken + 1
-        State.RaidAutomationEnabled = IsRaidActive() and AutoFarmWasEnabled == true
+        State.RaidAutomationEnabled = IsRaidActive()
 
         if type(State.SetRaidAttackEnabled) == "function" then
             State.SetRaidAttackEnabled(false)
@@ -665,8 +665,8 @@ return function(Context)
 
         MoveInProgress = false
 
-        if IsRaidActive() and AutoFarmWasEnabled then
-            SetStatus("Auto Raid is OFF. Auto Farm will stay paused until this Raid finishes.")
+        if IsRaidActive() then
+            SetStatus("Auto Raid is OFF. Auto Farm remains locked until this Raid finishes.")
             task.spawn(function()
                 local Deadline = os.clock() + 900
                 while State.Generation == Generation
@@ -676,7 +676,9 @@ return function(Context)
                 end
                 if State.Generation == Generation and not IsRaidActive() then
                     RestoreAutoFarm()
-                    SetStatus("Raid finished. Previous Auto Farm state restored.")
+                    SetStatus(AutoFarmWasEnabled
+                        and "Raid finished. Previous Auto Farm state restored."
+                        or "Raid finished. Auto Farm is available again.")
                 end
             end)
         else
