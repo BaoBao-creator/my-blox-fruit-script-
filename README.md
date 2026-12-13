@@ -89,9 +89,9 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - **Random once** checks Zioles Gacha, then sends the observed `RF/GachaNetworkRF` Purchase request for `ZiolesGacha`. The Check payload includes `SpokeNPC = "Blox Fruit Gacha"`; the Purchase payload uses `Context = "Purchase"`.
 - **Auto Random Fruit** sends one attempt when enabled, then waits two hours before the next automatic attempt. It does not spam the RemoteFunction while the standard gacha cooldown is active. The normal gacha requires level 50+ and spends Beli; the server remains authoritative for eligibility, price, cooldown, and the actual result.
 - The status line reports the RemoteFunction return value, not proof that the server accepted or granted a fruit. The toggle is session-only.
-- **Auto Store Fruit** scans physical fruit Tools in Backpack first, then Character, and stores one candidate at a time using `CommF_:InvokeServer("StoreFruit", OriginalName, fruitTool)`.
+- **Auto Store Fruit** listens for new Tools in Backpack/Character and processes physical fruits after a short load-detection window. It also listens to `ItemReplicationService:ConnectOnKeyChanged(KEYS.QUANTITY)` and protects a Tool when a matching stored-fruit quantity decreases, so a fruit manually loaded from storage is not immediately stored again. A 5-second inventory scan remains as a fallback; eligible fruits are stored one at a time using `CommF_:InvokeServer("StoreFruit", OriginalName, fruitTool)`.
 - The stored-fruit reader uses `ItemReplicationService:GetItems(KEYS.QUANTITY)`, filters `PhysicalMoveset`, and resolves each `StorageKey` through `ItemId`. The `getInventoryFruits` CommF request returned nil in the live test and is not used.
-- Base storage is one copy of each fruit. The server's numeric `StoreFruit` response gives the per-fruit capacity when that type is full; Auto Store remembers that capacity and skips further copies of that type. The repeatable `+1 Fruit Storage` product increases capacity by one for every fruit per purchase. Auto Store never purchases it.
+- Base storage is one copy of each fruit. The server's numeric `StoreFruit` response gives the per-fruit capacity when that type is full; Auto Store remembers that capacity and skips further copies of that type. Quantity-change events refresh the local count so loading a fruit frees the slot correctly. The repeatable `+1 Fruit Storage` product increases capacity by one for every fruit per purchase. Auto Store never purchases it.
 - Reusable helpers are exposed as `Context.FruitStorage` (`GetStoredFruits`, `GetStoredFruitCounts`, `GetCarriedFruits`, `StoreFruitTool`, and `LoadStoredFruit`); only the Auto Store toggle is shown in the UI.
 
 ## Saved settings
@@ -123,7 +123,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Settings.lua` — farm weapon, Bring Distance, and the opt-in paid Submarine route toggle.
 - `Misc.lua` — Auto Haki, one invisible local anchored 100×1×100 Walk on Water platform with its top fixed at Y=0, horizontal edge recentering, and toggle/respawn/reload cleanup.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
-- `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, an Auto Store Fruit toggle, and reusable storage inventory/store/load helpers.
+- `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, event-driven Auto Store Fruit with a periodic inventory fallback, and reusable storage inventory/store/load helpers.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation on the Misc page.
 
