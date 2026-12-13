@@ -56,8 +56,6 @@ return function(Context)
 
     local SelectedRaid = NormalRaids[1] or "Flame"
     local AdvancedUnlocks = nil
-    local RaidCheckAt = 0
-    local RaidCheckBusy = false
     local ChipPurchaseBusy = false
     local SummonBusy = false
     local AutoRaidEnabled = false
@@ -70,7 +68,6 @@ return function(Context)
     local CurrentRaidIsland = nil
     local CurrentRaidMobCount = 0
     local CurrentRaidNearestMob = nil
-    local LastMoveIsland = nil
     local MoveInProgress = false
     local AutoFarmWasEnabled = false
     local RestoredAutoFarm = false
@@ -225,7 +222,6 @@ return function(Context)
         end
 
         AdvancedUnlocks = type(Unlocks) == "table" and Unlocks or {}
-        RaidCheckAt = os.clock()
         return true, AdvancedUnlocks
     end
 
@@ -438,7 +434,24 @@ return function(Context)
         end
 
         local Distance = (Root.Position - CurrentRaidIsland.Position).Magnitude
-        return Distance <= RAID_ISLAND_RADIUS
+        if Distance > RAID_ISLAND_RADIUS then
+            return false
+        end
+
+        -- If Raid markers overlap, a model belongs to the closest marker only.
+        local ClosestMarker
+        local ClosestDistance = math.huge
+        for _, Marker in ipairs(GetRaidIslandMarkers()) do
+            local MarkerDistance = (Root.Position - Marker.Position).Magnitude
+            if MarkerDistance < ClosestDistance then
+                ClosestMarker = Marker
+                ClosestDistance = MarkerDistance
+            end
+        end
+
+        return ClosestMarker ~= nil
+            and ClosestMarker.Instance == CurrentRaidIsland.Instance
+            and ClosestDistance <= RAID_ISLAND_RADIUS
     end
 
     local function GetSummonClickDetector()
@@ -619,10 +632,27 @@ return function(Context)
         end
 
         MoveInProgress = false
-        LastMoveIsland = nil
-        RestoreAutoFarm()
+
+        if IsRaidActive() and AutoFarmWasEnabled then
+            SetStatus("Auto Raid is OFF. Auto Farm will stay paused until this Raid finishes.")
+            task.spawn(function()
+                local Deadline = os.clock() + 900
+                while State.Generation == Generation
+                    and IsRaidActive()
+                    and os.clock() < Deadline do
+                    task.wait(0.5)
+                end
+                if State.Generation == Generation and not IsRaidActive() then
+                    RestoreAutoFarm()
+                    SetStatus("Raid finished. Previous Auto Farm state restored.")
+                end
+            end)
+        else
+            RestoreAutoFarm()
+            SetStatus(Reason or "Auto Raid is OFF.")
+        end
+
         RefreshAutoButton()
-        SetStatus(Reason or "Auto Raid is OFF.")
     end
 
     local function SetAutoRaid(Enabled)
@@ -679,6 +709,7 @@ return function(Context)
                             MoveInProgress = true
                             task.spawn(function()
                                 local Ok, Result = pcall(function()
+                                    SetStatus("Raid active • moving to " .. IslandText .. "...")
                                     return Movement.MoveTo(
                                         EnemyRoot.Position + Vector3.new(0, 22, 0),
                                         300,
@@ -929,7 +960,6 @@ return function(Context)
                 RaidEventState = true
                 RaidEventAt = os.clock()
                 RaidFinishedUntil = 0
-                LastMoveIsland = nil
                 SetStatus("Raid started. Waiting for the first wave...")
             elseif Kind == "Finished" then
                 RaidEventState = false
@@ -948,8 +978,12 @@ return function(Context)
                     Movement.Stop()
                 end
                 MoveInProgress = false
-                LastMoveIsland = nil
-                SetStatus("Raid finished. Preparing the next chip.")
+                if not AutoRaidEnabled then
+                    RestoreAutoFarm()
+                    SetStatus("Raid finished. Previous Auto Farm state restored.")
+                else
+                    SetStatus("Raid finished. Preparing the next chip.")
+                end
             end
         end)
         if type(Context.KeepUIConnection) == "function" then
