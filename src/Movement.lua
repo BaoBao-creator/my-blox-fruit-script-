@@ -10,20 +10,10 @@ return function(Context)
     local Workspace = Context.Workspace or workspace
     local RunService = Context.RunService or game:GetService("RunService")
 
-    -- Keep controlled travel and hover above the sea surface.
-    local MIN_MOVEMENT_ALTITUDE = 10
-
-    local function ClampMovementTarget(Target)
-        if typeof(Target) == "Vector3" then
-            return Vector3.new(
-                Target.X,
-                math.max(Target.Y, MIN_MOVEMENT_ALTITUDE),
-                Target.Z
-            )
-        elseif typeof(Target) == "CFrame" then
-            local Position = Target.Position
-            local ClampedY = math.max(Position.Y, MIN_MOVEMENT_ALTITUDE)
-            return Target + Vector3.new(0, ClampedY - Position.Y, 0)
+    -- Preserve the exact requested altitude, including targets below sea level.
+    local function NormalizeMovementTarget(Target)
+        if typeof(Target) == "Vector3" or typeof(Target) == "CFrame" then
+            return Target
         end
 
         return nil
@@ -359,7 +349,7 @@ return function(Context)
     end
 
     local function HoldPosition(Target)
-        local ClampedTarget = ClampMovementTarget(Target)
+        local ClampedTarget = NormalizeMovementTarget(Target)
         local Position = ClampedTarget and (
             typeof(ClampedTarget) == "CFrame" and ClampedTarget.Position
             or ClampedTarget
@@ -414,7 +404,7 @@ return function(Context)
     -- ArrivalCheck lets a physical portal interrupt the approach tween if teleport occurs
     -- before the tween reaches its exact endpoint.
     local function TweenTo(Root, Target, Speed, Token, ArrivalCheck)
-        Target = ClampMovementTarget(Target)
+        Target = NormalizeMovementTarget(Target)
         local PositionOnly = typeof(Target) == "Vector3"
         local TargetPosition = PositionOnly
             and Target
@@ -840,7 +830,7 @@ return function(Context)
         return GetRoot() or Root, TraversedAny, false
     end
     local function MoveTo(Target, Speed, HoldAfter)
-        Target = ClampMovementTarget(Target)
+        Target = NormalizeMovementTarget(Target)
         local TargetPosition = typeof(Target) == "Vector3"
             and Target
             or (typeof(Target) == "CFrame" and Target.Position or nil)
