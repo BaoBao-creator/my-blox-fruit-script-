@@ -1278,6 +1278,12 @@ return function(Context)
                     warn("[BF Control] " .. Message)
                     return GetRoot() or Root, TraversedAny, false, Message
                 end
+                if type(CallResult) ~= "table" then
+                    local Message = "Server rejected Submarine destination "
+                        .. tostring(Route.DestinationName) .. ": " .. tostring(CallResult)
+                    warn("[BF Control] " .. Message)
+                    return GetRoot() or Root, TraversedAny, false, Message
+                end
 
                 warn(string.format(
                     "[BF Control] Submarine route %s accepted by client API (%d Beli); validating landing.",
