@@ -331,14 +331,25 @@ return function(Context)
         SetFarmTargetName(nil)
     end
 
-    FarmToggleButton.MouseButton1Click:Connect(function()
-        Config.AutoFarmEnabled = not Config.AutoFarmEnabled
+    local function SetAutoFarmEnabled(Enabled)
+        local ShouldEnable = Enabled == true
+        if ShouldEnable and State.RaidAutomationEnabled == true then
+            SetStatus("Auto Farm is paused while Raid automation is active.", true)
+            return false
+        end
+
+        if Config.AutoFarmEnabled == ShouldEnable then
+            RefreshFarmToggle()
+            return true
+        end
+
+        Config.AutoFarmEnabled = ShouldEnable
         if type(Movement.SetAutoFarmFlight) == "function" then
-            Movement.SetAutoFarmFlight(Config.AutoFarmEnabled)
+            Movement.SetAutoFarmFlight(ShouldEnable)
         end
         RefreshFarmToggle()
 
-        if not Config.AutoFarmEnabled then
+        if not ShouldEnable then
             StopFarmMotion()
             PendingQuestKey = nil
             SetStatus("OFF")
@@ -347,6 +358,16 @@ return function(Context)
             SetFarmAttack(false)
             SetStatus("STARTING")
         end
+
+        return true
+    end
+
+    -- Raid automation can temporarily suspend the quest controller without
+    -- reaching into this module's local movement/hover state.
+    State.SetAutoFarmEnabled = SetAutoFarmEnabled
+
+    FarmToggleButton.MouseButton1Click:Connect(function()
+        SetAutoFarmEnabled(not Config.AutoFarmEnabled)
     end)
 
     BringToggleButton.MouseButton1Click:Connect(function()
