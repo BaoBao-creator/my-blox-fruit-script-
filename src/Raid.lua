@@ -892,6 +892,10 @@ return function(Context)
     end
 
     RaidTypeButton.MouseButton1Click:Connect(function()
+        if ChipAlreadyPresent then
+            SetStatus("Use the carried chip before selecting a different Raid type.", true)
+            return
+        end
         ChoicePanel.Visible = not ChoicePanel.Visible
     end)
 
