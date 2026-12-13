@@ -1,28 +1,32 @@
-# Fruit Storage UI
+# Auto Store Fruit
 
 Status: ACTIVE
 
 ## Goal
-Add manual controls to the existing Fruit tab to store a carried Blox Fruit in the player's storage and load a selected stored fruit back into Backpack, with a live inventory list.
+Add one Auto Store Fruit toggle to the existing Fruit tab. Keep inventory read, manual StoreFruit, and LoadFruit operations as reusable helper functions without exposing separate manual controls.
 
 ## Verified contracts
-- Store: CommF_:InvokeServer("StoreFruit", storageKey, fruitTool); the user observed both true and 1 responses during live tests.
-- Load: CommF_:InvokeServer("LoadFruit", storageKey); the user observed a true response and confirmed Spin Fruit appeared in Backpack/Character.
+- Store: CommF_:InvokeServer("StoreFruit", OriginalName, fruitTool); true means accepted, while the game's Store dialogue interprets a numeric response as storage full and the number as current capacity per fruit.
+- Load helper: CommF_:InvokeServer("LoadFruit", storageKey); the user observed a true response and confirmed Spin Fruit appeared in Backpack/Character.
 - Inventory: require ReplicatedStorage.ItemReplicationService, ReplicatedStorage.ItemConfig, and ReplicatedStorage.Economy.ItemId. Read KEYS.QUANTITY through ItemReplicationService:GetItems, filter ItemConfig matches of PhysicalMoveset, and resolve StorageKey through ItemId.getDataFromId. The user tested this exact flow and saw 17 fruit types including Spin-Spin (ItemID 1411, Quantity 1).
 - CommF_:InvokeServer("getInventoryFruits") returned nil in the user's live test and must not be used.
 
+## Storage capacity
+- The base capacity is 1 copy of each fruit. The repeatable `+1 Fruit Storage` product adds one slot for every fruit per purchase and can stack. The Auto Store worker does not buy this product.
+- The game’s Store dialogue treats a numeric `StoreFruit` result as the current capacity for each fruit. The worker learns this value on the first full response and skips later copies of that type while stored count is at capacity. Re-enabling the toggle clears the cached capacity and probes the server again, so newly purchased capacity can be detected.
+
 ## Implementation
 - Keep Zioles Gacha and Auto Random Fruit unchanged.
-- Implemented manual carried-fruit selection for fruit Tools in Character/Backpack (visible fruit-name / Fruit child filter, OriginalName preferred with duplicated storage-key fallback), Store Selected, stored-fruit dropdown with quantity, Refresh, and Load Selected in src/Fruit.lua. Successful and failed Store/Load responses remain visible after the follow-up inventory refresh.
-- Do not auto-store or auto-load fruits.
-- Refresh both carried and stored lists after each operation.
+- Removed manual Store/Load/Refresh buttons and both dropdowns from the visible UI. Added only the `Auto Store Fruit` ON/OFF toggle.
+- Auto Store scans Backpack before Character, validates each Tool as a `PhysicalMoveset` using ItemId/ItemConfig, requires the exact `OriginalName`, and sends one store request at a time.
+- Exposed `GetStoredFruits`, `GetStoredFruitCounts`, `GetCarriedFruits`, `StoreFruitTool`, and `LoadStoredFruit` via `Context.FruitStorage` for future features; only Auto Store is exposed in the UI.
 
 ## Verification
 - PASS: user live-tested StoreFruit, LoadFruit, and the ItemReplicationService inventory read.
-- PASS (static): Fruit.lua wires separate Store, Load, Refresh, and dropdown controls; store/load use the confirmed remote argument order; inventory reads filter PhysicalMoveset and resolve StorageKey; dropdown option connections are recreated with options and core UI connections are tracked; action status is preserved after refresh.
-- NOT RUN: Luau compilation, integrated Fruit tab UI, dynamic option refresh, full fruit-name/tool mapping beyond Spin Fruit, and live multi-item store/load interaction.
+- PASS (static): only one Auto Store button remains visible; inventory reads filter PhysicalMoveset and resolve StorageKey; StoreFruit treats numeric result as capacity-full, true as success; duplicate counts are compared with the learned per-fruit capacity; manual LoadFruit and inventory helpers remain exposed through Context.FruitStorage.
+- NOT RUN: Luau compilation, live Auto Store UI, multi-fruit processing, and server capacity behavior with/without +1 Fruit Storage product.
 
-Loader build: 20261213-fruit-storage-66.
+Loader build: 20261213-auto-store-fruit-67.
 
 ## Next step
-Test the integrated Fruit Storage UI in Roblox with at least two different fruit Tools, one stored fruit selection, and repeated refresh/load cycles. Correct any runtime incompatibility from executor output.
+Test Auto Store in Roblox with one fruit type already at default capacity, a different fruit type with an empty slot, and (if available) a duplicate-capacity product. Confirm it stores eligible fruits, skips full types, and resumes when the toggle is re-enabled.
