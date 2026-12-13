@@ -34,7 +34,7 @@ return function(Context)
             {Name = "Graveyard", Position = Vector3.new(-5434, 12, -793)},
             {Name = "Snow Mountain", Position = Vector3.new(609, 400, -5258)},
             {Name = "Hot and Cold", Position = Vector3.new(-6224, 16, -4902)},
-            {Name = "Cursed Ship", Position = Vector3.new(923.657, 125.339, 32843.531)},
+            {Name = "Cursed Ship", Position = Vector3.new(924.317, 125.339, 32842.887)},
             {Name = "Ice Castle", Position = Vector3.new(6170, 290, -6734)},
             {Name = "Forgotten Island", Position = Vector3.new(-3053, 240, -10112)},
             {Name = "Mansion", Position = Vector3.new(-4607, 86, 4187)},
