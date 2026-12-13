@@ -28,7 +28,7 @@ return function(Context)
     local RAID_MARKER_MAX_DISTANCE = 4200
     local RAID_APPROACH_DISTANCE = 62
     local RAID_WORK_INTERVAL = 0.35
-    local CHIP_RETRY_INTERVAL = 15
+    local CHIP_RETRY_INTERVAL = 30
     local SUMMON_RETRY_INTERVAL = 14
     local FINISH_SETTLE_TIME = 5
 
@@ -242,11 +242,13 @@ return function(Context)
 
         local CheckOk, CheckResult = CheckRaidNpc()
         if not CheckOk then
+            NextChipAttemptAt = os.clock() + 60
             ChipPurchaseBusy = false
             return false, CheckResult
         end
 
         if IsAdvancedRaid(SelectedRaid) and not IsAdvancedUnlocked(SelectedRaid) then
+            NextChipAttemptAt = os.clock() + 120
             ChipPurchaseBusy = false
             return false, SelectedRaid .. " Raid is locked for this account."
         end
@@ -257,17 +259,22 @@ return function(Context)
         ChipPurchaseBusy = false
 
         if not Ok then
+            NextChipAttemptAt = os.clock() + 60
             return false, "Chip request failed: " .. tostring(Result)
         end
         if Result == 1 or Result == true then
             return true, "Chip purchase accepted for " .. SelectedRaid .. ". Waiting for Tool..."
         end
         if Result == 0 then
+            NextChipAttemptAt = os.clock() + 600
             return false, "You must be Level 1100 to buy a Raid Microchip."
         end
         if type(Result) == "string" then
+            -- The Scientist can return server text for cooldown, money, or unlock failures.
+            NextChipAttemptAt = os.clock() + 120
             return false, Result
         end
+        NextChipAttemptAt = os.clock() + 60
         return false, "Chip request returned: " .. tostring(Result)
     end
 
@@ -538,6 +545,7 @@ return function(Context)
 
         local Detector, ButtonPosition = GetSummonClickDetector()
         if not Detector then
+            NextSummonAttemptAt = os.clock() + SUMMON_RETRY_INTERVAL
             SetStatus(ButtonPosition, true)
             return
         end
