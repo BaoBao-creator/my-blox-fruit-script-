@@ -168,6 +168,9 @@ return function(Env)
     State.Generation = (State.Generation or 0) + 1
 
     -- Explicitly stop movement/misc systems before disconnecting their shared events.
+    if type(State.StopRaid) == "function" then
+        pcall(State.StopRaid)
+    end
     if type(State.StopMisc) == "function" then
         pcall(State.StopMisc)
     end
@@ -181,6 +184,10 @@ return function(Env)
         pcall(State.StopPvp)
     end
 
+    State.StopRaid = nil
+    State.RaidAutomationEnabled = false
+    State.RaidAttackEnabled = false
+    State.RaidTargetFilter = nil
     State.StopMisc = nil
     State.StopMovement = nil
     State.StopNoclip = nil
