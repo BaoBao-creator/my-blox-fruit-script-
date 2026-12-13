@@ -25,7 +25,7 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 through 5 remain readable; version 6 persists the manual Noclip preference.
+        -- Versions 1 through 6 remain readable; version 7 adds the paid Submarine route preference.
         if not DecodeSuccess or type(Data) ~= "table"
             or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= 5 and Data.Version ~= 6 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
