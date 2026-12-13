@@ -98,9 +98,9 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 - Auto Stat batch size and stat priorities.
 - Farm weapon category, Bring Distance, Auto Haki, Walk on Water, manual Noclip, and Bring enabled preferences.
 
-Settings version 6 reads versions 1–5 and removes the retired NPC immobilization preference. Legacy 300-stud Bring defaults are migrated to 200 only for pre-v4 files; custom distances remain unchanged.
+Settings version 7 reads versions 1–6 and adds the saved opt-in for paid Submarine routes; the retired NPC immobilization preference remains removed. Legacy 300-stud Bring defaults are migrated to 200 only for pre-v4 files; custom distances remain unchanged.
 
-The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF.
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF. Paid Submarine routing defaults OFF and can be enabled in Settings; when OFF, only free Submarine routes are eligible.
 
 ## Runtime modules
 
@@ -116,7 +116,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Bring.lua` — solves final player-centered destinations inside each NPC's spawn sphere and the player's attack sphere, then attempts one direct PivotTo per NPC with 1-second Bring-only retry cooldowns.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
 - `SeaUnlock.lua` — Level 700+ Sea 1 progression via Military Detective, Key/UseKey, Ice Admiral, Detective report, and Experienced Captain; validates the server `UsedKey` / `KilledIceBoss` flags and queues Auto Farm resumption after the sea transfer when the executor supports it.
-- `Settings.lua` — farm weapon and Bring Distance controls.
+- `Settings.lua` — farm weapon, Bring Distance, and the opt-in paid Submarine route toggle.
 - `Misc.lua` — Auto Haki, one invisible local anchored 100×1×100 Walk on Water platform with its top fixed at Y=0, horizontal edge recentering, and toggle/respawn/reload cleanup.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, and a cooldown-aware Auto Random Fruit toggle.
@@ -194,4 +194,4 @@ This is a Roblox client-side Remote API inspector, **not** a raw network packet 
 - Sea 2 has no `requestEntrance` Remote shortcuts. Its measured physical Touch routes connect outside ↔ inside Cursed Ship and Mansion ↔ Swan Room, with both directions configured for each pair. Movement compares approach-to-source plus exit-to-destination against direct tweening and validates the landing before continuing. The Cursed Ship dropdown target is the measured interior entrance; Dock, Cafe, and Ice Castle use ordinary Movement tweening.
 - Sea 3 uses the measured physical portals as bidirectional Touch routes: Mansion ↔ Castle on the Sea, Castle on the Sea ↔ Hydra Island, and Castle on the Sea ↔ Tiki Outpost. Movement compares the distance to each portal plus the remaining distance from its exit to the destination, then re-evaluates after each confirmed portal so multi-leg trips can use multiple gates. It approaches the measured trigger position and waits for the character to appear at the opposite end before continuing.
 - Island coordinates are navigation targets, not server-authoritative spawn points. The three Sea 3 source/exit coordinates were supplied from in-game measurements and still need live validation.
-- Submerged Island uses the same `Movement.MoveTo` path as every other island. The Sea 3 route planner approaches Submarine Worker at Tiki Outpost (`-16268.519, 25.473, 1374.306`), fires `OnTalkToNPC`, invokes `RF/SubmarineWorkerSpeak` with `TravelToSubmergedIsland`, and validates arrival near (`11520.801, -2154.739, 9829.513`). The route is only eligible when Submerged Island itself is the requested target; failures stop instead of attempting a direct tween across the map.
+- Submerged Island uses the same `Movement.MoveTo` path as every other island. The Sea 3 route planner approaches Submarine Worker at Tiki Outpost (`-16268.519, 25.473, 1374.306`), fires `OnTalkToNPC`, invokes `RF/SubmarineWorkerSpeak` with `TravelToSubmergedIsland`, and validates arrival near (`11520.801, -2154.739, 9829.513`). The Submarine route graph includes all 15 user-recorded paid/free destinations from the underwater Worker; paid routes are excluded unless Settings > Paid Submarine routes is ON. Route selection uses Dijkstra across all directed gates, including multiple Touch/Submarine hops, and failures stop instead of attempting a direct tween across the map.
