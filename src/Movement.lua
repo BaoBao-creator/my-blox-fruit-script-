@@ -634,6 +634,13 @@ return function(Context)
             end
             ExcludedRoutes[Route] = true
 
+            warn(string.format(
+                "[BF Control] Selected entrance route %s (direct %.0f, via %.0f)",
+                Route.Name,
+                DirectDistance,
+                RouteCost
+            ))
+
             local RouteOrigin = Route.Source or Root.Position
             local AlreadyTraversed = false
 
@@ -820,7 +827,7 @@ return function(Context)
 
         return GetRoot() or Root, TraversedAny, false
     end
-    local function MoveTo(Target, Speed, HoldAfter, SkipEntranceShortcut)
+    local function MoveTo(Target, Speed, HoldAfter)
         Target = ClampMovementTarget(Target)
         local TargetPosition = typeof(Target) == "Vector3"
             and Target
@@ -847,10 +854,8 @@ return function(Context)
         ReleaseHover()
 
         -- Try a source-aware entrance first; failed or rejected routes fall back to direct Tween.
-        local RoutedRoot, _, WasCancelled = Root, false, false
-        if SkipEntranceShortcut ~= true then
-            RoutedRoot, _, WasCancelled = TryEntranceShortcut(Root, TargetPosition, Token, Speed)
-        end
+        local RoutedRoot, _, WasCancelled =
+            TryEntranceShortcut(Root, TargetPosition, Token, Speed)
 
         if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
             return false, "Cancelled"
