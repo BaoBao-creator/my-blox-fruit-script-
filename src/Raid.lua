@@ -56,6 +56,7 @@ return function(Context)
     }
 
     local SelectedRaid = NormalRaids[1] or "Flame"
+    local ChipAlreadyPresent = false
     local AdvancedUnlocks = nil
     local ChipPurchaseBusy = false
     local SummonBusy = false
@@ -112,11 +113,22 @@ return function(Context)
     end
 
     local function UpdateRaidTypeButton()
-        RaidTypeButton.Text = "Raid Type: " .. tostring(SelectedRaid) .. "  v"
+        if ChipAlreadyPresent then
+            RaidTypeButton.Text = "Raid Type: chip already held"
+            RaidTypeButton.AutoButtonColor = false
+        else
+            RaidTypeButton.Text = "Raid Type: " .. tostring(SelectedRaid) .. "  v"
+            RaidTypeButton.AutoButtonColor = true
+        end
     end
 
     local function SetSelectedRaid(Name)
         if type(Name) ~= "string" or Name == "" then
+            return
+        end
+        if ChipAlreadyPresent then
+            SetStatus("A Special Microchip is already held. Its Raid type was set when it was purchased; use it before selecting another.", true)
+            ChoicePanel.Visible = false
             return
         end
 
@@ -231,6 +243,8 @@ return function(Context)
             return false, "Chip purchase request is already running."
         end
         if GetChipTool() then
+            ChipAlreadyPresent = true
+            UpdateRaidTypeButton()
             return true, "Special Microchip already in Backpack/Character."
         end
         if os.clock() < NextChipAttemptAt then
@@ -700,6 +714,12 @@ return function(Context)
                 and AutoRaidToken == Token
                 and State.Generation == Generation
                 and UI.ScreenGui.Parent do
+                local HasChipNow = GetChipTool() ~= nil
+                if HasChipNow ~= ChipAlreadyPresent then
+                    ChipAlreadyPresent = HasChipNow
+                    UpdateRaidTypeButton()
+                end
+
                 if IsRaidActive() then
                     local Island, Count, NearestMob = RefreshRaidIsland()
                     local IslandText = Island and Island.Name or "unknown island"
@@ -964,6 +984,8 @@ return function(Context)
     BuyChipButton.MouseButton1Click:Connect(function()
         task.spawn(function()
             if GetChipTool() then
+                ChipAlreadyPresent = true
+                UpdateRaidTypeButton()
                 SetStatus("Special Microchip is already in your inventory.")
                 return
             end
