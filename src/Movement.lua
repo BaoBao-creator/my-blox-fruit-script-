@@ -109,7 +109,7 @@ return function(Context)
                 Mode = "Touch",
                 Source = Vector3.new(-6505.018, 83.469, -121.978),
                 SourceTolerance = 35,
-                Arrival = Vector3.new(923.657, 125.339, 32843.531),
+                Arrival = Vector3.new(924.317, 125.339, 32842.887),
                 ArrivalTolerance = 240,
                 MinimumDisplacement = 500,
                 ActivationTimeout = 12,
@@ -117,7 +117,7 @@ return function(Context)
             {
                 Name = "Inside Cursed Ship -> Outside Cursed Ship",
                 Mode = "Touch",
-                Source = Vector3.new(923.657, 125.339, 32843.531),
+                Source = Vector3.new(924.317, 125.339, 32842.887),
                 SourceTolerance = 35,
                 Arrival = Vector3.new(-6505.018, 83.469, -121.978),
                 ArrivalTolerance = 240,
