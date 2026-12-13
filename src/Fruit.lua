@@ -491,6 +491,32 @@ return function(Context)
         return Counts
     end
 
+    local function GetStorageKeyFromItemId(ItemIdValue)
+        if type(ItemIdValue) ~= "number" then
+            return nil
+        end
+
+        local Config = ResolveItemConfig(ItemIdValue)
+        local Definition = Config and (Config.Index or Config.Data or Config)
+        if type(Definition) ~= "table" or Definition.IdType ~= "PhysicalMoveset" then
+            return nil
+        end
+
+        local Ok, DataResult = pcall(function()
+            return StorageModules.ItemId.getDataFromId(ItemIdValue)
+        end)
+        if not Ok then
+            return nil
+        end
+
+        local Data = UnwrapModuleResult(DataResult)
+        local StorageKey = type(Data) == "table" and Data.StorageKey or nil
+        if type(StorageKey) == "string" and StorageKey ~= "" then
+            return StorageKey
+        end
+        return nil
+    end
+
     local function StoreFruitTool(Tool)
         if not CommF then
             return false, "unavailable", "CommF_ is unavailable."
@@ -610,6 +636,13 @@ return function(Context)
     local AutoStoreCapacity = nil
     local AutoStoreTried = setmetatable({}, { __mode = "k" })
     local AutoStoreLocalCounts = {}
+    local AutoStoreObservedTools = setmetatable({}, { __mode = "k" })
+    local AutoStoreProtectedTools = setmetatable({}, { __mode = "k" })
+    local AutoStorePendingTools = setmetatable({}, { __mode = "k" })
+    local AutoStoreLoadSuppressions = {}
+    local AutoStoreScanQueued = false
+    local NEW_TOOL_GRACE = 1.6
+    local LOAD_EVENT_WINDOW = 5
 
     local function SetAutoStoreStatus(Message, IsError)
         if AutoStoreStatus and AutoStoreStatus.Parent then
@@ -653,27 +686,42 @@ return function(Context)
         local Carried = GetCarriedFruits()
         local Candidate = nil
         local HasFullFruit = false
+        local HasProtectedFruit = false
+        local HasPendingFruit = false
 
         for _, Entry in ipairs(Carried) do
-            local StoredCount = Counts[Entry.Name] or 0
-            local RetryAt = AutoStoreTried[Entry.Tool]
-            local RetryReady = RetryAt == nil or os.clock() >= RetryAt
-            local HasCapacity = AutoStoreCapacity == nil or StoredCount < AutoStoreCapacity
+            local Tool = Entry.Tool
+            AutoStoreObservedTools[Tool] = true
 
-            if not HasCapacity then
-                HasFullFruit = true
-            elseif RetryReady then
-                Candidate = Entry
-                break
+            if AutoStoreProtectedTools[Tool] then
+                HasProtectedFruit = true
+            elseif AutoStorePendingTools[Tool] then
+                HasPendingFruit = true
+            else
+                local StoredCount = Counts[Entry.Name] or 0
+                local RetryAt = AutoStoreTried[Tool]
+                local RetryReady = RetryAt == nil or os.clock() >= RetryAt
+                local HasCapacity = AutoStoreCapacity == nil or StoredCount < AutoStoreCapacity
+
+                if not HasCapacity then
+                    HasFullFruit = true
+                elseif RetryReady then
+                    Candidate = Entry
+                    break
+                end
             end
         end
 
         if not Candidate then
             if #Carried == 0 then
                 SetAutoStoreStatus("ON. No physical fruit in Backpack / Character.", false)
+            elseif HasPendingFruit then
+                SetAutoStoreStatus("ON. Checking newly added fruit...", false)
             elseif HasFullFruit then
                 SetAutoStoreStatus("ON. Carried duplicates are at storage capacity ("
                     .. tostring(AutoStoreCapacity) .. " per fruit).", false)
+            elseif HasProtectedFruit then
+                SetAutoStoreStatus("ON. Fruit loaded from storage is left in your inventory.", false)
             else
                 SetAutoStoreStatus("ON. Waiting before retrying a fruit that the server rejected.", false)
             end
@@ -710,6 +758,149 @@ return function(Context)
         end)
     end
 
+    local function QueueAutoStoreStep()
+        if not AutoStoreEnabled or AutoStoreScanQueued then
+            return
+        end
+
+        AutoStoreScanQueued = true
+        task.delay(0.12, function()
+            AutoStoreScanQueued = false
+            if AutoStoreEnabled and State.Generation == Generation and UI.ScreenGui.Parent then
+                AutoStoreStep()
+            end
+        end)
+    end
+
+    local function OnNewFruitTool(Tool)
+        if not AutoStoreEnabled or not Tool:IsA("Tool") or AutoStoreObservedTools[Tool] then
+            return
+        end
+
+        -- The same Tool moves Backpack <-> Character when equipped. Observe it only once.
+        AutoStoreObservedTools[Tool] = true
+        AutoStorePendingTools[Tool] = true
+
+        task.delay(NEW_TOOL_GRACE, function()
+            AutoStorePendingTools[Tool] = nil
+            if not AutoStoreEnabled or State.Generation ~= Generation then
+                return
+            end
+
+            local StorageKey = GetFruitToolInfo(Tool)
+            if not StorageKey then
+                QueueAutoStoreStep()
+                return
+            end
+
+            local Backpack = LocalPlayer:FindFirstChild("Backpack")
+            if Tool.Parent ~= Backpack and Tool.Parent ~= LocalPlayer.Character then
+                return
+            end
+
+            local Suppression = AutoStoreLoadSuppressions[StorageKey]
+            if Suppression then
+                if os.clock() <= Suppression.ExpiresAt and Suppression.Count > 0 then
+                    Suppression.Count = Suppression.Count - 1
+                    if Suppression.Count <= 0 then
+                        AutoStoreLoadSuppressions[StorageKey] = nil
+                    end
+
+                    -- A quantity decrease in storage paired with this new Tool means
+                    -- the player loaded this fruit intentionally. Do not put it back.
+                    AutoStoreProtectedTools[Tool] = true
+                    AutoStoreTried[Tool] = math.huge
+                    SetAutoStoreStatus("Loaded " .. tostring(StorageKey)
+                        .. " from storage. Leaving it in your inventory.", false)
+                    return
+                elseif os.clock() > Suppression.ExpiresAt then
+                    AutoStoreLoadSuppressions[StorageKey] = nil
+                end
+            end
+
+            QueueAutoStoreStep()
+        end)
+    end
+
+    local WatchedContainers = setmetatable({}, { __mode = "k" })
+    local function WatchContainer(Container)
+        if not Container or WatchedContainers[Container] then
+            return
+        end
+
+        WatchedContainers[Container] = true
+        local Connection = Container.ChildAdded:Connect(OnNewFruitTool)
+        if type(Context.KeepUIConnection) == "function" then
+            Context.KeepUIConnection(Connection)
+        end
+    end
+
+    WatchContainer(LocalPlayer:FindFirstChild("Backpack"))
+    WatchContainer(LocalPlayer.Character)
+
+    local BackpackAddedConnection = LocalPlayer.ChildAdded:Connect(function(Child)
+        if Child.Name == "Backpack" then
+            WatchContainer(Child)
+        end
+    end)
+    local CharacterAddedConnection = LocalPlayer.CharacterAdded:Connect(WatchContainer)
+    if type(Context.KeepUIConnection) == "function" then
+        Context.KeepUIConnection(BackpackAddedConnection)
+        Context.KeepUIConnection(CharacterAddedConnection)
+    end
+
+    -- Blox Fruits exposes quantity replication events. A decrease paired with a new
+    -- carried Tool identifies a manual LoadFruit action and protects that Tool.
+    local QuantityChangedOk, QuantityChangedConnection = pcall(function()
+        local Service = StorageModules.ItemReplicationService
+        local Keys = StorageModules.Keys
+        assert(type(Service.ConnectOnKeyChanged) == "function", "ConnectOnKeyChanged unavailable")
+
+        return Service:ConnectOnKeyChanged(Keys.QUANTITY, function(ItemIdValue, NetworkedUID, NewValue, OldValue)
+            if State.Generation ~= Generation then
+                return
+            end
+
+            local StorageKey = GetStorageKeyFromItemId(ItemIdValue)
+            if not StorageKey then
+                return
+            end
+
+            local NewCount = tonumber(NewValue) or 0
+            local OldCount = tonumber(OldValue) or 0
+            if NewCount < OldCount then
+                local Suppression = AutoStoreLoadSuppressions[StorageKey]
+                if not Suppression or os.clock() > Suppression.ExpiresAt then
+                    Suppression = { Count = 0, ExpiresAt = os.clock() + LOAD_EVENT_WINDOW }
+                    AutoStoreLoadSuppressions[StorageKey] = Suppression
+                end
+                Suppression.Count = Suppression.Count + math.max(1, math.ceil(OldCount - NewCount))
+                Suppression.ExpiresAt = os.clock() + LOAD_EVENT_WINDOW
+            end
+
+            task.defer(function()
+                if State.Generation ~= Generation then
+                    return
+                end
+
+                local Counts = GetStoredFruitCounts()
+                if Counts then
+                    -- Replace stale local counts with the replicated server value.
+                    AutoStoreLocalCounts[StorageKey] = Counts[StorageKey] or 0
+                end
+                QueueAutoStoreStep()
+            end)
+        end)
+    end)
+
+    if QuantityChangedOk and QuantityChangedConnection
+        and type(Context.KeepUIConnection) == "function" then
+        Context.KeepUIConnection(QuantityChangedConnection)
+    elseif not QuantityChangedOk then
+        warn("[BF Control] Auto Store quantity event unavailable; periodic scan remains active: "
+            .. tostring(QuantityChangedConnection))
+    end
+
     local function SetAutoStore(Enabled)
         AutoStoreEnabled = Enabled == true
         AutoStoreToken = AutoStoreToken + 1
@@ -734,7 +925,7 @@ return function(Context)
                 and State.Generation == Generation
                 and UI.ScreenGui.Parent do
                 AutoStoreStep()
-                task.wait(2)
+                task.wait(5) -- fallback reconciliation; item/quantity events trigger immediate scans
             end
         end)
     end
