@@ -1017,7 +1017,6 @@ return function(Context)
     local CharacterConnection = LocalPlayer.CharacterAdded:Connect(function()
         if AutoRaidEnabled then
             MoveInProgress = false
-            LastMoveIsland = nil
             if Movement and Movement.Stop then
                 Movement.Stop()
             end
