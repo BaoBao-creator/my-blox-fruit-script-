@@ -2,7 +2,7 @@
 
 ## Purpose
 A modular collection of client-side Roblox executor scripts for Blox Fruits:
-- \`main.lua\` loads Auto Farm Level, the Sea 2 unlock state machine, Fast Attack, Auto Stat, Shop, Fruit Gacha, and their shared UI/configuration modules.
+- \`main.lua\` loads Auto Farm Level, the Sea 2 unlock state machine, Fast Attack, Auto Stat, Shop, Fruit Gacha and Fruit Storage, and their shared UI/configuration modules.
 - \`logger.lua\` is a separate Remote Inspector for client-visible Remote API calls.
 
 ## Architecture
@@ -17,7 +17,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - `src/SeaUnlock.lua` performs the Level 700+ First-to-Second-Sea flow using server `DressrosaQuestProgress` flags, NPC talk events, Key/UseKey, Ice Admiral combat through Fast Attack, the post-boss Detective report, and Experienced Captain / `TravelDressrosa`. It records a resume flag and uses `queue_on_teleport` when the executor exposes it.
 - `src/Settings.lua` exposes the farm weapon category, Bring Distance, and an opt-in paid Submarine route toggle; Fast Attack timing/range controls live on the Attack page.
 - `src/Shop.lua` builds the collapsed-by-default Haki group and sends its observed `BuyHaki` requests directly. Fighting Style purchase controls are intentionally omitted because the game performs NPC proximity/interaction checks that a remote-only button cannot satisfy.
-- \`src/Fruit.lua\` uses the observed \`RF/GachaNetworkRF\` Check/Purchase payloads for Zioles Gacha; Auto Random Fruit waits two hours between automatic attempts and leaves eligibility/payment decisions to the server.
+- `src/Fruit.lua` retains Zioles Gacha and adds manual Fruit Storage controls: carried fruit Tools are selected from Character/Backpack and stored through `CommF_:InvokeServer("StoreFruit", storageKey, fruitTool)`; stored fruit is read from `ItemReplicationService:GetItems(KEYS.QUANTITY)`, filtered by `ItemConfig` / `ItemId` as `PhysicalMoveset`, then loaded with `CommF_:InvokeServer("LoadFruit", storageKey)`. Store/Load and the inventory reader were confirmed in the user’s live session; integrated UI interaction remains pending.
 - `src/Teleport.lua` provides a Sea-aware island dropdown; every destination, including Submerged Island, uses shared `Movement.MoveTo` at 300 studs/s. The Teleport toggle can cancel an active move through `Movement.Stop`; the island dropdown overlays the compact panel instead of reserving vertical space. Sea 3 exposes user-measured Port Town, Hydra Island, Floating Turtle, Castle on the Sea, and Candy Cane Island waypoints; its Mansion entry is omitted. Great Tree retains separate normal landing `(2040.978, 21.984, -6523.986)` and summit `(3033.624, 2281.360, -7325.256)` targets; live landing/footing remains unverified. The Cursed Ship target is its measured interior entrance; Sea 2 retains its Mansion/Swan Room and Cursed Ship Touch pairs, while Sea 3 retains bidirectional Mansion/Castle/Hydra/Tiki Touch routes and the Tiki → Submerged entry plus 15 Submerged Worker exits. Submerged Island landing target: `11520.801, -2154.739, 9829.513`.
 - \`src/AutoHaki.lua\` checks the active character's \`HasBuso\` marker and rate-limits \`CommF_:InvokeServer("Buso")\` activation requests.
 - \`src/AutoStat.lua\` handles stat batch sizing, priority selection, and allocation.
@@ -55,7 +55,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 
 ## Loader lifecycle and safe reload
-- `main.lua` build `20261213-sea3-teleport-toggle-overlay-64` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
+- `main.lua` build `20261213-fruit-storage-65` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
 - `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
 - Reload remains in the current game server. Session-only Auto Farm, Auto Stat, Fast Attack, and Auto Random Fruit are not automatically resumed; a Sea 2 teleport resume flag remains supported. Saved preferences are retained.
