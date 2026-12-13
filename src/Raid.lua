@@ -76,6 +76,11 @@ return function(Context)
     local RestoredAutoFarm = false
     local LastStatus = ""
     local LastStatusAt = 0
+    local RaidTypeButton = nil
+    local ChoicePanel = nil
+    local AutoRaidButton = nil
+    local StatusLabel = nil
+    local RefreshAutoButton = nil
 
     local function SetStatus(Message, IsError)
         Message = tostring(Message)
@@ -740,7 +745,7 @@ return function(Context)
         TextXAlignment = Enum.TextXAlignment.Left,
     }, ControlCard)
 
-    local RaidTypeButton = Create("TextButton", {
+    RaidTypeButton = Create("TextButton", {
         Name = "RaidType",
         Position = UDim2.fromOffset(12, 35),
         Size = UDim2.new(1, -24, 0, 30),
@@ -756,7 +761,7 @@ return function(Context)
     AddCorner(RaidTypeButton, 5)
     AddStroke(RaidTypeButton, Colors.Border, 0.3)
 
-    local ChoicePanel = Create("ScrollingFrame", {
+    ChoicePanel = Create("ScrollingFrame", {
         Name = "RaidTypeChoices",
         Position = UDim2.fromOffset(12, 69),
         Size = UDim2.new(1, -24, 0, 112),
@@ -801,9 +806,6 @@ return function(Context)
         Button.MouseButton1Click:Connect(function()
             SetSelectedRaid(Name)
         end)
-        if type(Context.KeepUIConnection) == "function" then
-            Context.KeepUIConnection(Button.MouseButton1Click:Connect(function() end))
-        end
     end
 
     for _, Name in ipairs(NormalRaids) do
@@ -832,7 +834,7 @@ return function(Context)
     AddCorner(BuyChipButton, 5)
     AddStroke(BuyChipButton, Colors.Border, 0.3)
 
-    local AutoRaidButton = Create("TextButton", {
+    AutoRaidButton = Create("TextButton", {
         Name = "AutoRaid",
         Position = UDim2.fromOffset(12, 228),
         Size = UDim2.new(1, -24, 0, 30),
@@ -881,7 +883,7 @@ return function(Context)
         TextXAlignment = Enum.TextXAlignment.Left,
     }, StatusCard)
 
-    local StatusLabel = Create("TextLabel", {
+    StatusLabel = Create("TextLabel", {
         Name = "RaidStatusText",
         Position = UDim2.fromOffset(12, 30),
         Size = UDim2.new(1, -24, 0, 60),
@@ -895,7 +897,7 @@ return function(Context)
         TextYAlignment = Enum.TextYAlignment.Top,
     }, StatusCard)
 
-    local function RefreshAutoButton()
+    RefreshAutoButton = function()
         AutoRaidButton.Text = AutoRaidEnabled and "Auto Raid: ON" or "Auto Raid: OFF"
         AutoRaidButton.TextColor3 = AutoRaidEnabled and Colors.Text or Colors.Muted
         AutoRaidButton.BackgroundColor3 = AutoRaidEnabled
@@ -992,6 +994,8 @@ return function(Context)
     end
 
     local function StopRaid()
+        -- Reload cleanup must not resume Auto Farm while the old generation is invalidated.
+        AutoFarmWasEnabled = false
         StopAutoRaid("Raid automation stopped for reload.")
         State.RaidAttackEnabled = false
         State.RaidTargetFilter = nil
