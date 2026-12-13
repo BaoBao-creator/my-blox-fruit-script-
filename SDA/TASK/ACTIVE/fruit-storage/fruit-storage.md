@@ -13,13 +13,14 @@ Add manual controls to the existing Fruit tab to store a carried Blox Fruit in t
 
 ## Implementation
 - Keep Zioles Gacha and Auto Random Fruit unchanged.
-- Add manual carried-fruit selection for Tool instances in Character/Backpack, Store Selected, a stored-fruit dropdown with quantity, Refresh, and Load Selected.
+- Implemented manual carried-fruit selection for Tool instances in Character/Backpack, Store Selected, a stored-fruit dropdown with quantity, Refresh, and Load Selected in src/Fruit.lua.
 - Do not auto-store or auto-load fruits.
 - Refresh both carried and stored lists after each operation.
 
 ## Verification
 - PASS: user live-tested StoreFruit, LoadFruit, and the ItemReplicationService inventory read.
-- NOT RUN: integrated Fruit tab UI, dynamic option refresh, full fruit-name/tool mapping beyond Spin Fruit, and live multi-item store/load interaction.
+- PASS (static): Fruit.lua wires separate Store, Load, Refresh, and dropdown controls; store/load use the confirmed remote argument order; inventory reads filter PhysicalMoveset and resolve StorageKey.
+- NOT RUN: Luau compilation, integrated Fruit tab UI, dynamic option refresh, full fruit-name/tool mapping beyond Spin Fruit, and live multi-item store/load interaction.
 
 ## Next step
 Test the integrated Fruit Storage UI in Roblox with at least two different fruit Tools, one stored fruit selection, and repeated refresh/load cycles. Correct any runtime incompatibility from executor output.
