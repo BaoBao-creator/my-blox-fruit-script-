@@ -124,6 +124,26 @@ return function(Context)
                 MinimumDisplacement = 500,
                 ActivationTimeout = 12,
             },
+            {
+                Name = "Mansion -> Swan Room",
+                Mode = "Touch",
+                Source = Vector3.new(-288.183, 306.143, 591.541),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(2285.114, 15.434, 911.555),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
+            },
+            {
+                Name = "Swan Room -> Mansion",
+                Mode = "Touch",
+                Source = Vector3.new(2285.114, 15.434, 911.555),
+                SourceTolerance = 35,
+                Arrival = Vector3.new(-288.183, 306.143, 591.541),
+                ArrivalTolerance = 240,
+                MinimumDisplacement = 500,
+                ActivationTimeout = 12,
+            },
         },
         [3] = {
             {
