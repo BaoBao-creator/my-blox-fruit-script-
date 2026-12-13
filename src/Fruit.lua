@@ -1,5 +1,5 @@
--- Blox Fruits | Zioles Random Fruit Gacha
--- Uses the observed RF/GachaNetworkRF payloads and respects the normal 2-hour roll interval.
+-- Blox Fruits | Zioles Gacha and Fruit Storage
+-- Storage uses verified StoreFruit/LoadFruit payloads and ItemReplicationService inventory reads.
 
 return function(Context)
     local LocalPlayer = Context.LocalPlayer
@@ -253,6 +253,700 @@ return function(Context)
         end)
     end
 
+
+    -- Fruit storage ---------------------------------------------------------
+    -- The service/API paths below were verified in the user's live client.
+    local StorageModules = {}
+    local StorageModuleError = nil
+    do
+        local Ok, Result = pcall(function()
+            local ItemReplicationModule = ReplicatedStorage:FindFirstChild("ItemReplicationService")
+            local ItemConfigModule = ReplicatedStorage:FindFirstChild("ItemConfig")
+            local Economy = ReplicatedStorage:FindFirstChild("Economy")
+            local ItemIdModule = Economy and Economy:FindFirstChild("ItemId")
+            assert(ItemReplicationModule and ItemConfigModule and ItemIdModule,
+                "ItemReplicationService / ItemConfig / Economy.ItemId unavailable")
+
+            local ItemReplicationService = require(ItemReplicationModule)
+            local ItemConfig = require(ItemConfigModule)
+            local ItemId = require(ItemIdModule)
+
+            local Keys
+            local KeysModule = ItemReplicationModule:FindFirstChild("KEYS")
+            if KeysModule then
+                local KeysOk, KeysResult = pcall(require, KeysModule)
+                if KeysOk then Keys = KeysResult end
+            end
+            Keys = Keys or ItemReplicationService.KEYS
+            assert(Keys and Keys.QUANTITY, "ItemReplicationService QUANTITY key unavailable")
+
+            return {
+                ItemReplicationService = ItemReplicationService,
+                ItemConfig = ItemConfig,
+                ItemId = ItemId,
+                Keys = Keys,
+            }
+        end)
+
+        if Ok then
+            StorageModules = Result
+        else
+            StorageModuleError = tostring(Result)
+        end
+    end
+
+    local CommF = Context.CommF
+        or (ReplicatedStorage:FindFirstChild("Remotes")
+            and ReplicatedStorage.Remotes:FindFirstChild("CommF_"))
+
+    local StorageCard = Create("Frame", {
+        Name = "FruitStorageCard",
+        Position = UDim2.fromOffset(12, 188),
+        Size = UDim2.new(1, -24, 0, 394),
+        BackgroundColor3 = Colors.Panel,
+        BorderSizePixel = 0,
+    }, Page)
+    AddCorner(StorageCard, 6)
+    AddStroke(StorageCard, Colors.Border, 0.35)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 9),
+        Size = UDim2.new(1, -132, 0, 22),
+        BackgroundTransparency = 1,
+        Text = "Fruit Storage",
+        TextColor3 = Colors.Text,
+        TextSize = 12,
+        Font = Enum.Font.GothamSemibold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, StorageCard)
+
+    local RefreshStorageButton = Create("TextButton", {
+        Name = "RefreshFruitStorage",
+        Position = UDim2.new(1, -112, 0, 8),
+        Size = UDim2.fromOffset(100, 26),
+        BackgroundColor3 = Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "Refresh",
+        TextColor3 = Colors.Text,
+        TextSize = 9,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, StorageCard)
+    AddCorner(RefreshStorageButton, 5)
+    AddStroke(RefreshStorageButton, Colors.Border, 0.3)
+
+    local StoreDropdown = Create("TextButton", {
+        Name = "CarriedFruitDropdown",
+        Position = UDim2.fromOffset(12, 40),
+        Size = UDim2.new(1, -24, 0, 32),
+        BackgroundColor3 = Colors.Background,
+        BorderSizePixel = 0,
+        Text = "Select fruit in Backpack / Character",
+        TextColor3 = Colors.Text,
+        TextSize = 10,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        AutoButtonColor = true,
+        ZIndex = 3,
+    }, StorageCard)
+    AddCorner(StoreDropdown, 5)
+    AddStroke(StoreDropdown, Colors.Border, 0.25)
+
+    local StoreList = Create("ScrollingFrame", {
+        Name = "CarriedFruitOptions",
+        Position = UDim2.fromOffset(12, 76),
+        Size = UDim2.new(1, -24, 0, 84),
+        BackgroundColor3 = Colors.Background,
+        BorderSizePixel = 0,
+        Visible = false,
+        Active = true,
+        ZIndex = 8,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Colors.Muted,
+    }, StorageCard)
+    AddCorner(StoreList, 5)
+    AddStroke(StoreList, Colors.Border, 0.25)
+
+    Create("UIPadding", {
+        PaddingTop = UDim.new(0, 4),
+        PaddingBottom = UDim.new(0, 4),
+        PaddingLeft = UDim.new(0, 4),
+        PaddingRight = UDim.new(0, 4),
+    }, StoreList)
+    Create("UIListLayout", {
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 3),
+    }, StoreList)
+
+    local StoreButton = Create("TextButton", {
+        Name = "StoreSelectedFruit",
+        Position = UDim2.fromOffset(12, 166),
+        Size = UDim2.new(1, -24, 0, 30),
+        BackgroundColor3 = Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "Store Selected Fruit",
+        TextColor3 = Colors.Text,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, StorageCard)
+    AddCorner(StoreButton, 5)
+    AddStroke(StoreButton, Colors.Border, 0.3)
+
+    local StoredDropdown = Create("TextButton", {
+        Name = "StoredFruitDropdown",
+        Position = UDim2.fromOffset(12, 204),
+        Size = UDim2.new(1, -24, 0, 32),
+        BackgroundColor3 = Colors.Background,
+        BorderSizePixel = 0,
+        Text = "Select stored fruit",
+        TextColor3 = Colors.Text,
+        TextSize = 10,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        AutoButtonColor = true,
+        ZIndex = 3,
+    }, StorageCard)
+    AddCorner(StoredDropdown, 5)
+    AddStroke(StoredDropdown, Colors.Border, 0.25)
+
+    local StoredList = Create("ScrollingFrame", {
+        Name = "StoredFruitOptions",
+        Position = UDim2.fromOffset(12, 240),
+        Size = UDim2.new(1, -24, 0, 84),
+        BackgroundColor3 = Colors.Background,
+        BorderSizePixel = 0,
+        Visible = false,
+        Active = true,
+        ZIndex = 8,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Colors.Muted,
+    }, StorageCard)
+    AddCorner(StoredList, 5)
+    AddStroke(StoredList, Colors.Border, 0.25)
+
+    Create("UIPadding", {
+        PaddingTop = UDim.new(0, 4),
+        PaddingBottom = UDim.new(0, 4),
+        PaddingLeft = UDim.new(0, 4),
+        PaddingRight = UDim.new(0, 4),
+    }, StoredList)
+    Create("UIListLayout", {
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 3),
+    }, StoredList)
+
+    local LoadButton = Create("TextButton", {
+        Name = "LoadSelectedFruit",
+        Position = UDim2.fromOffset(12, 330),
+        Size = UDim2.new(1, -24, 0, 30),
+        BackgroundColor3 = Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "Load Selected Fruit",
+        TextColor3 = Colors.Text,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, StorageCard)
+    AddCorner(LoadButton, 5)
+    AddStroke(LoadButton, Colors.Border, 0.3)
+
+    local StorageStatus = Create("TextLabel", {
+        Name = "FruitStorageStatus",
+        Position = UDim2.fromOffset(12, 364),
+        Size = UDim2.new(1, -24, 0, 24),
+        BackgroundTransparency = 1,
+        Text = "Loading fruit storage...",
+        TextColor3 = Colors.Muted,
+        TextSize = 9,
+        Font = Enum.Font.Gotham,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+    }, StorageCard)
+
+    local CarriedFruits = {}
+    local StoredFruits = {}
+    local SelectedCarriedIndex = nil
+    local SelectedStoredIndex = nil
+    local StorageBusy = false
+    local ActiveStorageDropdown = nil
+
+    local function SetStorageStatus(Message, IsError)
+        if StorageStatus and StorageStatus.Parent then
+            StorageStatus.Text = tostring(Message)
+            StorageStatus.TextColor3 = IsError
+                and Color3.fromRGB(226, 150, 150)
+                or Colors.Muted
+        end
+    end
+
+    local function DisplayStorageName(StorageKey)
+        if type(StorageKey) ~= "string" then
+            return tostring(StorageKey)
+        end
+
+        local Middle = math.floor(#StorageKey / 2) + 1
+        if #StorageKey % 2 == 1 and StorageKey:sub(Middle, Middle) == "-" then
+            local Left = StorageKey:sub(1, Middle - 1)
+            local Right = StorageKey:sub(Middle + 1)
+            if Left == Right then
+                return Left .. " Fruit"
+            end
+        end
+
+        return StorageKey
+    end
+
+    local function GetFruitStorageKey(Tool)
+        if not Tool or not Tool:IsA("Tool") then
+            return nil
+        end
+
+        local OriginalName = Tool:GetAttribute("OriginalName")
+        if type(OriginalName) == "string" and OriginalName:find("-", 1, true) then
+            return OriginalName
+        end
+
+        -- Fruit tool names follow the visible "<name> Fruit" format.
+        -- The duplicated key is only a fallback when OriginalName is absent.
+        local BaseName = Tool.Name:match("^(.*) Fruit$")
+        if BaseName and BaseName ~= "" then
+            return BaseName .. "-" .. BaseName
+        end
+
+        return nil
+    end
+
+    local function GetCarriedFruits()
+        local Result = {}
+        local Seen = {}
+
+        local function Scan(Container, Location)
+            if not Container then return end
+
+            for _, Item in ipairs(Container:GetChildren()) do
+                if Item:IsA("Tool") then
+                    local StorageKey = GetFruitStorageKey(Item)
+                    if StorageKey and not Seen[Item] then
+                        Seen[Item] = true
+                        table.insert(Result, {
+                            Tool = Item,
+                            StorageKey = StorageKey,
+                            Location = Location,
+                        })
+                    end
+                end
+            end
+        end
+
+        Scan(LocalPlayer.Character, "Equipped")
+        Scan(LocalPlayer:FindFirstChild("Backpack"), "Backpack")
+
+        table.sort(Result, function(A, B)
+            local AName = DisplayStorageName(A.StorageKey)
+            local BName = DisplayStorageName(B.StorageKey)
+            if AName == BName then
+                return A.Location < B.Location
+            end
+            return AName < BName
+        end)
+
+        return Result
+    end
+
+    local function UnwrapModuleResult(Value)
+        if type(Value) ~= "table" then
+            return Value
+        end
+
+        if type(Value.isOk) == "function" then
+            if Value:isOk() then
+                return Value:unwrap()
+            end
+            return nil
+        end
+
+        if type(Value.unwrap) == "function" then
+            local Ok, Result = pcall(function()
+                return Value:unwrap()
+            end)
+            if Ok then return Result end
+            return nil
+        end
+
+        return Value
+    end
+
+    local function GetStoredFruits()
+        if StorageModuleError then
+            return nil, StorageModuleError
+        end
+        if not CommF then
+            return nil, "CommF_ is unavailable."
+        end
+
+        local Service = StorageModules.ItemReplicationService
+        local ItemConfig = StorageModules.ItemConfig
+        local ItemId = StorageModules.ItemId
+        local Keys = StorageModules.Keys
+
+        local OkItems, Items = pcall(function()
+            return Service:GetItems(Keys.QUANTITY)
+        end)
+        if not OkItems then
+            return nil, "GetItems failed: " .. tostring(Items)
+        end
+        if type(Items) ~= "table" then
+            return nil, "GetItems did not return a table."
+        end
+
+        local ByName = {}
+        for _, Entry in pairs(Items) do
+            if type(Entry) == "table" then
+                local Quantity = tonumber(Entry.Value) or 0
+                local ItemIdValue = Entry.ItemId
+
+                if Quantity > 0 and ItemIdValue ~= nil then
+                    local Matched
+                    local MatchOk, MatchResult = pcall(function()
+                        return ItemConfig.match(ItemIdValue)
+                    end)
+                    if MatchOk then
+                        local UnwrapOk, Unwrapped = pcall(UnwrapModuleResult, MatchResult)
+                        if UnwrapOk then Matched = Unwrapped end
+                    end
+
+                    if type(Matched) == "table" then
+                        local Definition = Matched.Index or Matched.Data or Matched
+                        local ItemType = type(Definition) == "table"
+                            and (Definition.IdType or Definition.Type)
+                            or nil
+
+                        if ItemType == "PhysicalMoveset" then
+                            local StorageKey
+                            local DataOk, DataResult = pcall(function()
+                                return ItemId.getDataFromId(ItemIdValue)
+                            end)
+                            if DataOk then
+                                local UnwrapOk, Data = pcall(UnwrapModuleResult, DataResult)
+                                if UnwrapOk and type(Data) == "table" then
+                                    StorageKey = Data.StorageKey
+                                end
+                            end
+
+                            if type(StorageKey) == "string" and StorageKey ~= "" then
+                                ByName[StorageKey] = (ByName[StorageKey] or 0) + Quantity
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        local Result = {}
+        for StorageKey, Quantity in pairs(ByName) do
+            table.insert(Result, {
+                Name = StorageKey,
+                Count = Quantity,
+                DisplayName = DisplayStorageName(StorageKey),
+            })
+        end
+
+        table.sort(Result, function(A, B)
+            return A.DisplayName < B.DisplayName
+        end)
+
+        return Result
+    end
+
+    local function ClearOptions(List)
+        for _, Child in ipairs(List:GetChildren()) do
+            if Child:IsA("TextButton") then
+                Child:Destroy()
+            end
+        end
+        List.CanvasPosition = Vector2.zero
+    end
+
+    local function SetActiveDropdown(Name)
+        ActiveStorageDropdown = Name
+        StoreList.Visible = Name == "carried"
+        StoredList.Visible = Name == "stored"
+    end
+
+    local function RefreshCarriedOptions()
+        local PreviousTool = CarriedFruits[SelectedCarriedIndex or 0]
+            and CarriedFruits[SelectedCarriedIndex].Tool
+
+        CarriedFruits = GetCarriedFruits()
+        SelectedCarriedIndex = nil
+
+        for Index, Entry in ipairs(CarriedFruits) do
+            if Entry.Tool == PreviousTool then
+                SelectedCarriedIndex = Index
+                break
+            end
+        end
+        if not SelectedCarriedIndex and #CarriedFruits > 0 then
+            SelectedCarriedIndex = 1
+        end
+
+        ClearOptions(StoreList)
+        for Index, Entry in ipairs(CarriedFruits) do
+            local Label = DisplayStorageName(Entry.StorageKey) .. "  ·  " .. Entry.Location
+            local Option = Create("TextButton", {
+                Name = "CarriedFruitOption" .. tostring(Index),
+                LayoutOrder = Index,
+                Size = UDim2.new(1, -4, 0, 25),
+                BackgroundColor3 = Colors.Panel,
+                BorderSizePixel = 0,
+                Text = Label,
+                TextColor3 = Colors.Text,
+                TextSize = 9,
+                Font = Enum.Font.Gotham,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                AutoButtonColor = true,
+                ZIndex = 9,
+            }, StoreList)
+            AddCorner(Option, 4)
+            Option.MouseButton1Click:Connect(function()
+                SelectedCarriedIndex = Index
+                StoreDropdown.Text = Label
+                SetActiveDropdown(nil)
+            end)
+        end
+
+        if SelectedCarriedIndex then
+            local Entry = CarriedFruits[SelectedCarriedIndex]
+            StoreDropdown.Text = DisplayStorageName(Entry.StorageKey) .. "  ·  " .. Entry.Location
+        else
+            StoreDropdown.Text = "No fruit Tool found in Backpack / Character"
+        end
+    end
+
+    local function RefreshStoredOptions()
+        local PreviousName = StoredFruits[SelectedStoredIndex or 0]
+            and StoredFruits[SelectedStoredIndex].Name
+
+        local Items, ErrorMessage = GetStoredFruits()
+        if not Items then
+            StoredFruits = {}
+            SelectedStoredIndex = nil
+            ClearOptions(StoredList)
+            StoredDropdown.Text = "Stored fruit list unavailable"
+            SetStorageStatus(ErrorMessage or "Could not read stored fruits.", true)
+            return false
+        end
+
+        StoredFruits = Items
+        SelectedStoredIndex = nil
+        for Index, Entry in ipairs(StoredFruits) do
+            if Entry.Name == PreviousName then
+                SelectedStoredIndex = Index
+                break
+            end
+        end
+        if not SelectedStoredIndex and #StoredFruits > 0 then
+            SelectedStoredIndex = 1
+        end
+
+        ClearOptions(StoredList)
+        for Index, Entry in ipairs(StoredFruits) do
+            local Label = Entry.DisplayName
+                .. "  ×" .. tostring(Entry.Count)
+                .. "  [" .. Entry.Name .. "]"
+
+            local Option = Create("TextButton", {
+                Name = "StoredFruitOption" .. tostring(Index),
+                LayoutOrder = Index,
+                Size = UDim2.new(1, -4, 0, 25),
+                BackgroundColor3 = Colors.Panel,
+                BorderSizePixel = 0,
+                Text = Label,
+                TextColor3 = Colors.Text,
+                TextSize = 9,
+                Font = Enum.Font.Gotham,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                AutoButtonColor = true,
+                ZIndex = 9,
+            }, StoredList)
+            AddCorner(Option, 4)
+            Option.MouseButton1Click:Connect(function()
+                SelectedStoredIndex = Index
+                StoredDropdown.Text = Label
+                SetActiveDropdown(nil)
+            end)
+        end
+
+        if SelectedStoredIndex then
+            local Entry = StoredFruits[SelectedStoredIndex]
+            StoredDropdown.Text = Entry.DisplayName
+                .. "  ×" .. tostring(Entry.Count)
+                .. "  [" .. Entry.Name .. "]"
+        else
+            StoredDropdown.Text = "No fruits stored"
+        end
+
+        return true
+    end
+
+    local function RefreshStorage()
+        RefreshCarriedOptions()
+        local Success = RefreshStoredOptions()
+        if Success then
+            local Total = 0
+            for _, Entry in ipairs(StoredFruits) do
+                Total = Total + Entry.Count
+            end
+            SetStorageStatus(string.format(
+                "Storage: %d fruit type(s), %d total. Backpack / Character list refreshed.",
+                #StoredFruits,
+                Total
+            ), false)
+        end
+    end
+
+    local function IsFruitToolStillAvailable(Entry)
+        if not Entry or not Entry.Tool or not Entry.Tool.Parent then
+            return false
+        end
+        local Backpack = LocalPlayer:FindFirstChild("Backpack")
+        return Entry.Tool.Parent == LocalPlayer.Character
+            or Entry.Tool.Parent == Backpack
+    end
+
+    local function SetStorageBusy(Value)
+        StorageBusy = Value == true
+        StoreButton.AutoButtonColor = not StorageBusy
+        LoadButton.AutoButtonColor = not StorageBusy
+        RefreshStorageButton.AutoButtonColor = not StorageBusy
+        StoreButton.Text = StorageBusy and "Storing..." or "Store Selected Fruit"
+        LoadButton.Text = StorageBusy and "Loading..." or "Load Selected Fruit"
+    end
+
+    local StoreDropdownConnection = StoreDropdown.MouseButton1Click:Connect(function()
+        if not StorageBusy and #CarriedFruits > 0 then
+            SetActiveDropdown(ActiveStorageDropdown == "carried" and nil or "carried")
+        end
+    end)
+
+    local StoredDropdownConnection = StoredDropdown.MouseButton1Click:Connect(function()
+        if not StorageBusy and #StoredFruits > 0 then
+            SetActiveDropdown(ActiveStorageDropdown == "stored" and nil or "stored")
+        end
+    end)
+
+    local StoreConnection = StoreButton.MouseButton1Click:Connect(function()
+        if StorageBusy then return end
+
+        local Entry = CarriedFruits[SelectedCarriedIndex or 0]
+        if not Entry or not IsFruitToolStillAvailable(Entry) then
+            RefreshCarriedOptions()
+            SetStorageStatus("Select a fruit Tool that is still in Backpack / Character.", true)
+            return
+        end
+        if not CommF then
+            SetStorageStatus("CommF_ is unavailable.", true)
+            return
+        end
+
+        local Tool = Entry.Tool
+        local StorageKey = GetFruitStorageKey(Tool)
+        if not StorageKey then
+            SetStorageStatus("Could not resolve this fruit's storage key.", true)
+            return
+        end
+
+        SetActiveDropdown(nil)
+        SetStorageBusy(true)
+        task.spawn(function()
+            local Ok, Result = pcall(function()
+                return CommF:InvokeServer("StoreFruit", StorageKey, Tool)
+            end)
+
+            if Ok and (Result == true or Result == 1) then
+                SetStorageStatus("Stored " .. DisplayStorageName(StorageKey) .. ".", false)
+            else
+                SetStorageStatus(
+                    Ok and ("StoreFruit response: " .. SummarizeResult(Result))
+                        or ("StoreFruit error: " .. tostring(Result)),
+                    true
+                )
+            end
+
+            task.wait(0.45)
+            RefreshStorage()
+            SetStorageBusy(false)
+        end)
+    end)
+
+    local LoadConnection = LoadButton.MouseButton1Click:Connect(function()
+        if StorageBusy then return end
+
+        local Entry = StoredFruits[SelectedStoredIndex or 0]
+        if not Entry then
+            SetStorageStatus("Select a fruit from storage first.", true)
+            return
+        end
+        if not CommF then
+            SetStorageStatus("CommF_ is unavailable.", true)
+            return
+        end
+
+        SetActiveDropdown(nil)
+        SetStorageBusy(true)
+        task.spawn(function()
+            local Ok, Result = pcall(function()
+                return CommF:InvokeServer("LoadFruit", Entry.Name)
+            end)
+
+            if Ok and (Result == true or Result == 1) then
+                SetStorageStatus("Loaded " .. Entry.DisplayName .. ".", false)
+            else
+                SetStorageStatus(
+                    Ok and ("LoadFruit response: " .. SummarizeResult(Result))
+                        or ("LoadFruit error: " .. tostring(Result)),
+                    true
+                )
+            end
+
+            task.wait(0.45)
+            RefreshStorage()
+            SetStorageBusy(false)
+        end)
+    end)
+
+    local RefreshStorageConnection = RefreshStorageButton.MouseButton1Click:Connect(function()
+        if StorageBusy then return end
+        SetActiveDropdown(nil)
+        SetStorageStatus("Refreshing fruit inventory...", false)
+        task.spawn(RefreshStorage)
+    end)
+
+    local StorageConnections = {
+        StoreDropdownConnection,
+        StoredDropdownConnection,
+        StoreConnection,
+        LoadConnection,
+        RefreshStorageConnection,
+    }
+
+    if StorageModuleError then
+        SetStorageStatus("Inventory API unavailable: " .. StorageModuleError, true)
+    elseif not CommF then
+        SetStorageStatus("CommF_ is unavailable.", true)
+    else
+        task.spawn(RefreshStorage)
+    end
+
+
     local RollConnection = RollButton.MouseButton1Click:Connect(function()
         task.spawn(RequestRoll)
     end)
@@ -263,6 +957,9 @@ return function(Context)
     if type(Context.KeepUIConnection) == "function" then
         Context.KeepUIConnection(RollConnection)
         Context.KeepUIConnection(AutoConnection)
+        for _, Connection in ipairs(StorageConnections) do
+            Context.KeepUIConnection(Connection)
+        end
     end
     RefreshAutoButton()
 end
