@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 6
+    local SETTINGS_VERSION = 7
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -27,7 +27,7 @@ return function(Env)
 
         -- Versions 1 through 5 remain readable; version 6 persists the manual Noclip preference.
         if not DecodeSuccess or type(Data) ~= "table"
-            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= 5 and Data.Version ~= SETTINGS_VERSION) then
+            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= 5 and Data.Version ~= 6 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -82,6 +82,9 @@ return function(Env)
         if type(SavedSettings.NoclipEnabled) == "boolean" then
             Config.NoclipEnabled = SavedSettings.NoclipEnabled
         end
+        if type(SavedSettings.AllowPaidSubmarineTravel) == "boolean" then
+            Config.AllowPaidSubmarineTravel = SavedSettings.AllowPaidSubmarineTravel
+        end
     end
 
     local StatOptions = {
@@ -115,6 +118,7 @@ return function(Env)
     Config.AutoHakiEnabled = Config.AutoHakiEnabled ~= false
     Config.WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true
     Config.NoclipEnabled = Config.NoclipEnabled == true
+    Config.AllowPaidSubmarineTravel = Config.AllowPaidSubmarineTravel == true
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.12, 0.14)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 55, 60)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
@@ -263,6 +267,7 @@ return function(Env)
             WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true,
             NoclipEnabled = Config.NoclipEnabled == true,
             AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
+            AllowPaidSubmarineTravel = Config.AllowPaidSubmarineTravel == true,
         }
 
         local EncodeSuccess, Encoded = pcall(function()
