@@ -22,7 +22,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-submarine-dijkstra-paid-toggle-62; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-sea3-great-tree-waypoints-63; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; flushes pending changes and invalidates the prior generation before reload.",
@@ -41,7 +41,7 @@
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "Teleport.lua": "Provides Sea-aware island selection and delegates every destination to shared Movement.MoveTo; Submerged Island uses its measured underwater landing coordinate and Movement's Tiki Submarine shortcut."
+    "Teleport.lua": "Provides Sea-aware island selection and delegates every destination to shared Movement.MoveTo; Sea 3 has separate Great Tree landing and summit waypoints, while Submerged Island uses its measured underwater landing coordinate and Movement's Tiki Submarine shortcut."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
