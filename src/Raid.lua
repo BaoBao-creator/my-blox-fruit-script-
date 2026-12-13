@@ -650,6 +650,22 @@ return function(Context)
         return DidRestore
     end
 
+    local function WaitForRaidToFinishAndRestore()
+        task.spawn(function()
+            while State.Generation == Generation
+                and (IsRaidActive() or os.clock() < RaidFinishedUntil) do
+                task.wait(0.5)
+            end
+
+            if State.Generation == Generation and State.RaidAutomationEnabled then
+                local DidRestore = RestoreAutoFarm()
+                SetStatus(DidRestore
+                    and "Raid finished. Previous Auto Farm state restored."
+                    or "Raid finished. Auto Farm is available again.")
+            end
+        end)
+    end
+
     local function StopAutoRaid(Reason)
         AutoRaidEnabled = false
         AutoRaidToken = AutoRaidToken + 1
@@ -670,17 +686,7 @@ return function(Context)
 
         if IsRaidActive() then
             SetStatus("Auto Raid is OFF. Auto Farm remains locked until this Raid finishes.")
-            task.spawn(function()
-                while State.Generation == Generation and IsRaidActive() do
-                    task.wait(0.5)
-                end
-                if State.Generation == Generation and not IsRaidActive() then
-                    local DidRestore = RestoreAutoFarm()
-                    SetStatus(DidRestore
-                        and "Raid finished. Previous Auto Farm state restored."
-                        or "Raid finished. Auto Farm is available again.")
-                end
-            end)
+            WaitForRaidToFinishAndRestore()
         else
             RestoreAutoFarm()
             SetStatus(Reason or "Auto Raid is OFF.")
@@ -1038,10 +1044,8 @@ return function(Context)
                 end
                 MoveInProgress = false
                 if not AutoRaidEnabled then
-                    local DidRestore = RestoreAutoFarm()
-                    SetStatus(DidRestore
-                        and "Raid finished. Previous Auto Farm state restored."
-                        or "Raid finished. Auto Farm is available again.")
+                    WaitForRaidToFinishAndRestore()
+                    SetStatus("Raid finished. Waiting for the timer to clear before restoring Auto Farm.")
                 else
                     SetStatus("Raid finished. Preparing the next chip.")
                 end
