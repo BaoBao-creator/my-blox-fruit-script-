@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, island Teleport, Zioles Fruit Gacha automation, Auto Store Fruit, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, Raid automation, island Teleport, Zioles Fruit Gacha, Auto Store Fruit, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
 
 ## Launch
 
@@ -15,7 +15,7 @@ After the first launch, reload in the same server using either:
 - Click **Misc → Reload Script**.
 - Run `getgenv().BloxFruitReload()` in the executor.
 
-Reload downloads the latest loader and all modules, invalidates the old generation, stops its workers, cancels movement, restores Noclip and auxiliary parts, flushes saved settings, disconnects registered connections, and then creates one new UI/runtime. Auto Farm and Auto Stat remain OFF after reload because they are session controls; saved preferences such as manual Noclip remain intact.
+Reload downloads the latest loader and all modules, invalidates the old generation, stops Raid/Auto Farm and other workers, cancels movement, restores Noclip and auxiliary parts, flushes saved settings, disconnects registered connections, and then creates one new UI/runtime. Auto Farm and Auto Stat remain OFF after reload because they are session controls; saved preferences such as manual Noclip remain intact.
 
 ## 1. Auto Farm Level
 
@@ -94,6 +94,15 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - Base storage is one copy of each fruit. The server's numeric `StoreFruit` response gives the per-fruit capacity when that type is full; Auto Store remembers that capacity and skips further copies of that type. Quantity-change events refresh the local count so loading a fruit frees the slot correctly. The repeatable `+1 Fruit Storage` product increases capacity by one for every fruit per purchase. Auto Store never purchases it.
 - Reusable helpers are exposed as `Context.FruitStorage` (`GetStoredFruits`, `GetStoredFruitCounts`, `GetCarriedFruits`, `StoreFruitTool`, and `LoadStoredFruit`); only the Auto Store toggle is shown in the UI.
 
+## 7. Raid
+
+- Available in **Sea 2 and Sea 3**. Select a normal or advanced Raid type from `ReplicatedStorage.Raids`.
+- **Buy Selected Microchip** checks the Scientist's Raid access with `CommF_:InvokeServer("RaidsNpc", "Check")`, then requests the selected chip with `CommF_:InvokeServer("RaidsNpc", "Select", raidName)`. Advanced selections are checked against the server's unlock map; the game remains authoritative for Level 1100 and purchase cooldowns.
+- **Auto Raid** starts **OFF**. When enabled, it buys a chip only when one is not already carried, equips `Special Microchip`, moves to the Sea-specific Raid summon button, and uses the executor's `fireclickdetector` function. If the executor does not expose that function, the status asks for a manual click rather than pretending the Raid started.
+- Raid state is read from `ReplicatedStorage.Remotes.Raids` (`StartTimer` / `Finished`) and corroborated by `PlayerGui.Main.Timer.Visible`. Island tracking uses `Workspace._WorldOrigin.Locations` markers named `Island 1` through `Island 5`; live NPCs are assigned to their nearest marker.
+- Raid combat only targets living Models under `Workspace.Enemies` that belong to the currently selected Raid-island region. It reuses the existing `RegisterAttack` / grouped `RegisterHit` pipeline (up to 10 targets, within the configured attack range); it does not set NPC `Humanoid.Health` locally or force `SimulationRadius`.
+- Raid suspends Auto Farm Level to prevent movement conflicts and restores its previous ON state after Raid completion or when Auto Raid is stopped outside an active Raid. Chip purchase, summon interaction, wave detection, server damage credit, and Fragment rewards still require live testing.
+
 ## Saved settings
 
 The main script stores these values in the executor file `MyBloxFruitScript_Settings.json`:
@@ -104,26 +113,28 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 
 Settings version 7 reads versions 1–6 and adds the saved opt-in for paid Submarine routes; the retired NPC immobilization preference remains removed. Legacy 300-stud Bring defaults are migrated to 200 only for pre-v4 files; custom distances remain unchanged.
 
-The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF. Paid Submarine routing defaults OFF and can be enabled in Settings; when OFF, only free Submarine routes are eligible.
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, Auto Raid, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF. Paid Submarine routing defaults OFF and can be enabled in Settings; when OFF, only free Submarine routes are eligible.
 
 ## Runtime modules
 
 `main.lua` loads the active modules from `src/`:
 
 - `Config.lua` — configuration, settings migration, and persistence.
-- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, Settings, and Teleport tabs.
+- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, Raid, Settings, and Teleport tabs.
 - `EnemyUtils.lua` — event-maintained per-name enemy index, immutable per-model spawn-origin registry preserved across reloads, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable linear TweenService CFrame travel preserving requested Y, rollback-aware retries, and Dijkstra route planning across Touch, MeleePortal, Remote, and Submarine gates. It includes the measured Tiki-to-Submerged entry plus all 15 Submerged Worker exits; paid exits are opt-in through Settings.
 - `Teleport.lua` — Sea-aware island dropdown; every island, including Submerged Island, uses shared `Movement.MoveTo`. Submerged Island delegates its Tiki Outpost entrance shortcut to the shared Movement route planner.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
 - `Bring.lua` — solves final player-centered destinations inside each NPC's spawn sphere and the player's attack sphere, then attempts one direct PivotTo per NPC with 1-second Bring-only retry cooldowns.
-- `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
+- `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration; exposes a controlled pause/resume hook for Raid.
 - `SeaUnlock.lua` — Level 700+ Sea 1 progression via Military Detective, Key/UseKey, Ice Admiral, Detective report, and Experienced Captain; validates the server `UsedKey` / `KilledIceBoss` flags and queues Auto Farm resumption after the sea transfer when the executor supports it.
 - `Settings.lua` — farm weapon, Bring Distance, and the opt-in paid Submarine route toggle.
 - `Misc.lua` — Auto Haki, one invisible local anchored 100×1×100 Walk on Water platform with its top fixed at Y=0, horizontal edge recentering, and toggle/respawn/reload cleanup.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, event-driven Auto Store Fruit with a periodic inventory fallback, and reusable storage inventory/store/load helpers.
+- `FastAttack.lua` — target-name-driven quest hits, manual standalone attack, and a shared throttled Raid predicate for server hit submission to up to 10 living in-range targets.
+- `Raid.lua` — selects and purchases normal/advanced Raid chips, equips and summons through the Sea 2/3 interaction, tracks Raid events/island markers, and filters spawned Raid NPCs into the existing FastAttack pipeline.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation on the Misc page.
 
@@ -131,7 +142,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 ## Runtime verification
 
-Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, or whether `TravelDressrosa` transfers the player. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
+Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, whether `TravelDressrosa` transfers the player, Raid chip acquisition, summon interaction, island/wave progression, Raid damage credit, or Fragment rewards. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
 
 ## 6. Remote Inspector / Logger
 
