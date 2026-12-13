@@ -50,7 +50,7 @@ return function(Context)
             {Name = "Cake Island", Position = Vector3.new(-1897, 14, -11576)},
             {Name = "Candy Cane Island", Position = Vector3.new(-1038, 10, -14076)},
             {Name = "Tiki Outpost", Position = Vector3.new(-16224, 9, 439)},
-            {Name = "Submerged Island", Position = Vector3.new(-16269.704, -2100, 1373.660)},
+            {Name = "Submerged Island", Position = Vector3.new(11520.801, -2154.739, 9829.513)},
         },
     }
 
