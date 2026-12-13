@@ -772,7 +772,7 @@ return function(Context)
         return ArrivedRoot, Arrived, WasCancelled
     end
 
-    local function MoveTo(Target, Speed, HoldAfter)
+    local function MoveTo(Target, Speed, HoldAfter, SkipEntranceShortcut)
         Target = ClampMovementTarget(Target)
         local TargetPosition = typeof(Target) == "Vector3"
             and Target
@@ -799,8 +799,10 @@ return function(Context)
         ReleaseHover()
 
         -- Try a source-aware entrance first; failed or rejected routes fall back to direct Tween.
-        local RoutedRoot, _, WasCancelled =
-            TryEntranceShortcut(Root, TargetPosition, Token, Speed)
+        local RoutedRoot, _, WasCancelled = Root, false, false
+        if SkipEntranceShortcut ~= true then
+            RoutedRoot, _, WasCancelled = TryEntranceShortcut(Root, TargetPosition, Token, Speed)
+        end
 
         if WasCancelled or Token ~= MovementToken or State.Generation ~= Generation then
             return false, "Cancelled"
