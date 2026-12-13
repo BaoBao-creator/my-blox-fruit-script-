@@ -199,6 +199,8 @@ return function(Context)
         return nil
     end
 
+    ChipAlreadyPresent = GetChipTool() ~= nil
+
     local function EquipChip()
         local Tool = GetChipTool()
         local Character = LocalPlayer.Character
