@@ -620,7 +620,7 @@ return function(Context)
     local function StopAutoRaid(Reason)
         AutoRaidEnabled = false
         AutoRaidToken = AutoRaidToken + 1
-        State.RaidAutomationEnabled = false
+        State.RaidAutomationEnabled = IsRaidActive() and AutoFarmWasEnabled == true
 
         if type(State.SetRaidAttackEnabled) == "function" then
             State.SetRaidAttackEnabled(false)
