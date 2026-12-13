@@ -18,21 +18,22 @@
       "src/Misc.lua": "CORE",
       "src/WeaponUtils.lua": "CORE",
       "src/Fruit.lua": "CORE",
-      "src/Teleport.lua": "CORE"
+      "src/Teleport.lua": "CORE",
+      "src/Raid.lua": "CORE"
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-auto-store-fruit-68; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-raid-automation-69; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; flushes pending changes and invalidates the prior generation before reload.",
-    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Settings, and Teleport tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
+    "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; invalidates old workers and explicitly stops Raid, Misc, Movement, and Noclip before disconnecting tracked connections on reload.",
+    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid, Settings, and Teleport tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, hover lifecycle, and Dijkstra shortest-distance route planning across Touch, MeleePortal, Remote, inbound Submarine, and 15 outbound SubmarineTransport edges; excludes paid Submarine edges unless the saved opt-in is enabled.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; performs direct PivotTo, position verification, and Bring-only retry cooldowns without target-freeze state.",
-    "FastAttack.lua": "Runs automatically whenever AutoFarmTargetName is set, preserves manual standalone attack, and submits up to 10 nearest matching in-range targets; contains no NPC freeze functionality.",
-    "AutoFarm.lua": "Caches quest selection and equipped weapon, keeps hover continuous through quest/anchor/spawn waits with bounded 48-stud/s descent toward lower targets, drives target-name-based FastAttack, uses 300-stud/s CFrame travel with rollback-aware speed reduction and a 0.1s controller cadence, and delegates Level 700+ Sea 1 progression to SeaUnlock.",
+    "FastAttack.lua": "Runs automatically for AutoFarmTargetName, preserves manual attack, and submits up to 10 nearest living in-range targets; also supports a shared-throttled Raid region predicate and event-triggered early attack cycles without local NPC health writes.",
+    "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes controlled pause/resume for Raid, and delegates Level 700+ Sea 1 progression to SeaUnlock.",
     "Settings.lua": "Provides farm weapon and Bring Distance controls plus a saved opt-in toggle for paid Submarine transportation routes.",
     "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; uses 240-stud/s Tween travel and queues Auto Farm resume after transfer when supported.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
@@ -41,7 +42,8 @@
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Provides Zioles Gacha and Auto Random Fruit plus event-driven Auto Store via Backpack/Character ChildAdded and ItemReplicationService quantity-change events, with load-out protection, 5-second fallback scans, capacity handling, and reusable Context.FruitStorage helpers.",
-    "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel."
+    "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel.",
+    "Raid.lua": "Sea 2/3 Raid state machine: normal/advanced chip selection through RaidsNpc Check/Select, Special Microchip equip, Sea-specific summon ClickDetector interaction, Raids StartTimer/Finished plus Timer fallback, nearest live Island 1-5 marker/NPC filtering, shared FastAttack integration, Auto Farm pause/restore, and reload cleanup."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
@@ -68,11 +70,14 @@
         },
         "remove-pvp-shop-teleport": {
           "remove-pvp-shop-teleport.md": "Paused Teleport UI and coordinate work; code is committed, but live route, landing, dropdown layering, and cancellation tests remain outstanding."
+        },
+        "fruit-storage": {
+          "fruit-storage.md": "Paused event-driven Auto Store Fruit implementation in build 68; Backpack/Character and quantity-change listeners protect loaded-out fruit; live Auto Store verification remains pending."
         }
       },
       "ACTIVE": {
-        "fruit-storage": {
-          "fruit-storage.md": "Active event-driven Auto Store Fruit work; new Tools and stored-quantity changes trigger scans, loaded-out fruits are protected from re-storage, capacity limits remain respected, and only the auto toggle is displayed."
+        "raid-automation": {
+          "raid-automation.md": "Active Raid tab work; buy/equip/summon chip, detect Raid events and islands, classify NPCs by nearest Raid marker, and reuse server-validated FastAttack. Live chip, summon, wave, damage, and Fragment tests remain pending."
         }
       }
     }
