@@ -21,13 +21,13 @@ Provide a dedicated Sea 2/3 Raid tab for farming Fragments. Select a normal/adva
 - Raids.StartTimer/Finished is the primary state signal; PlayerGui.Main.Timer.Visible is the fallback.
 - The worker scans Island 1..5 markers and live Models under Workspace.Enemies; assigns each living enemy to its nearest Raid marker, chooses the nearest marker with active NPCs, and rejects targets outside the selected marker's region. When no Raid wave is present it disables Raid hits.
 - Enemies.ChildAdded schedules an early scan/attack request. FastAttack keeps its configured interval/shared throttle and uses the current Config.AttackRange; it sends the existing server hit remotes, not local health writes. The Raid worker equips Config.FarmWeapon before enabling hits.
-- Raid suspends Auto Farm movement when Auto Farm was already ON. It restores the previous state when Raid ends; if Auto Raid is manually stopped mid-Raid, Auto Farm stays locked until the Raid finishes, whether or not it was previously enabled. Reload cleanup stops Raid first and never resumes an invalidated Auto Farm worker.
+- Raid suspends Auto Farm movement when Auto Farm was already ON. It restores the previous state only after the Raid is finished and the timer/settle period clears; if Auto Raid is manually stopped mid-Raid, Auto Farm stays locked until that same stable end state, whether or not it was previously enabled. Reload cleanup stops Raid first and never resumes an invalidated Auto Farm worker.
 - Raid reuses configured attack range and does not increase range or force client network ownership. Rewards/Fragments remain server-controlled.
 
 ## Verification
 - PASS (research): verified the Scientist dialogue, Raid configuration, public summon paths, Raid event pattern, island markers, and client/server limits of KillAura approaches.
 - PASS (static): Raid UI is exported and loaded after Auto Farm/FastAttack; Auto Farm can be paused/restored; Raid event and EnemyAdded listeners are connected and reload-cleaned; target predicate requires an active wave, Workspace.Enemies membership, and nearest selected Raid marker; selected FarmWeapon is equipped before hit mode; Auto Raid starts OFF; no local Humanoid.Health or SimulationRadius writes exist in Raid.
-- PASS (static structure): Lua token/block delimiters balanced for Raid, FastAttack, AutoFarm, Config, main, and UI; STRUCTURE.json parses.
+- PASS (static structure): 28/28 focused checks passed, including Lua token/block delimiter balance for Raid, FastAttack, AutoFarm, Config, main, and UI; STRUCTURE.json parses.
 - NOT RUN: Luau compiler, live RaidsNpc Check/Select, chip appearance, executor fireclickdetector, summon acceptance, StartTimer/Finished order, island progression, real server damage/kill credit, and Fragment rewards.
 
 Loader build: 20261213-raid-automation-70.
