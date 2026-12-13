@@ -668,10 +668,7 @@ return function(Context)
         if IsRaidActive() then
             SetStatus("Auto Raid is OFF. Auto Farm remains locked until this Raid finishes.")
             task.spawn(function()
-                local Deadline = os.clock() + 900
-                while State.Generation == Generation
-                    and IsRaidActive()
-                    and os.clock() < Deadline do
+                while State.Generation == Generation and IsRaidActive() do
                     task.wait(0.5)
                 end
                 if State.Generation == Generation and not IsRaidActive() then
