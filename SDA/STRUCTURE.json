@@ -23,7 +23,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-raid-automation-69; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-raid-automation-70; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; invalidates old workers and explicitly stops Raid, Misc, Movement, and Noclip before disconnecting tracked connections on reload.",
@@ -43,7 +43,7 @@
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Provides Zioles Gacha and Auto Random Fruit plus event-driven Auto Store via Backpack/Character ChildAdded and ItemReplicationService quantity-change events, with load-out protection, 5-second fallback scans, capacity handling, and reusable Context.FruitStorage helpers.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel.",
-    "Raid.lua": "Sea 2/3 Raid state machine: RaidsNpc Check/Select chip access, configured FarmWeapon equip, Special Microchip equip and summon ClickDetector interaction, Raids StartTimer/Finished plus Timer fallback, Island 1-5 nearest-marker NPC filtering, shared FastAttack integration, Auto Farm pause/restore, retry backoff, and reload cleanup."
+    "Raid.lua": "Sea 2/3 Raid state machine: RaidsNpc Check/Select chip access, configured FarmWeapon equip, Special Microchip equip and summon ClickDetector interaction, Raids StartTimer/Finished plus Timer fallback, Island 1-5 nearest-marker NPC filtering, shared FastAttack integration, Auto Farm pause/restore, 2-hour server cooldown backoff, and reload cleanup."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
