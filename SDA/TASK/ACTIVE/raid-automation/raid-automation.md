@@ -3,29 +3,34 @@
 Status: ACTIVE
 
 ## Goal
-Add a dedicated Raid tab for Second/Third Sea: select Raid type, purchase a Special Microchip, start the Raid, detect the active Raid/island, and clear Raid NPCs using the existing server-validated FastAttack pipeline.
+Provide a dedicated Sea 2/3 Raid tab for farming Fragments. Select a normal/advanced Raid, request a Special Microchip, equip and summon it, recognize Raid state/island waves, and clear only Raid NPCs with the existing server-validated FastAttack path.
 
 ## Research findings
-- The current decompiled Scientist dialogue uses `CommF_:InvokeServer("RaidsNpc", "Check")` to check Level 1100 and Advanced Raid unlocks, and `CommF_:InvokeServer("RaidsNpc", "Select", raidName)` to acquire the selected chip. `Select` result 1 means accepted; 0 means level too low; a string is a displayed error.
-- `ReplicatedStorage.Raids` contains normal raid types and `advancedRaids` (currently normal: Flame, Ice, Quake, Light, Dark, Spider, Magma, Buddha, Sand; advanced: Phoenix, Dough).
-- Public implementations identify the carried chip as `Special Microchip`, equip it, then interact with the Sea-specific summon ClickDetector: Sea 2 `Map.CircleIsland.RaidSummon2.Button.Main.ClickDetector`; Sea 3 `Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector`.
-- Public Raid automation listens to `ReplicatedStorage.Remotes.Raids.OnClientEvent`: `StartTimer` and `Finished`; `PlayerGui.Main.Timer.Visible` is a secondary active-state signal.
-- Island markers are `Workspace._WorldOrigin.Locations["Island 1".."Island 5"]`. Public implementations search markers within 3000 studs of the player.
-- Public scripts also contain a client-only KillAura that assigns `Humanoid.Health = 0` and forces SimulationRadius. This is not evidence of server-accepted kills and must not be copied.
-- The project already has `EnemyUtils.GetTargets` indexing `Workspace.Enemies`, and `FastAttack.lua` sends `RegisterAttack` / grouped `RegisterHit` requests for up to 10 in-range NPCs. Raid targeting should reuse that path with a raid-region predicate; do not write NPC health locally.
+- Scientist dialogue uses CommF:InvokeServer("RaidsNpc", "Check") to check Level 1100 / Advanced unlocks and CommF:InvokeServer("RaidsNpc", "Select", raidName) to request the selected chip. Select result 1 means accepted; 0 means Level 1100 is missing; a string is the server's display/error text.
+- ReplicatedStorage.Raids provides normal and advanced lists (the decompiled v4623 list currently includes Flame, Ice, Quake, Light, Dark, Spider, Magma, Buddha, Sand; advanced Phoenix and Dough).
+- Public scripts locate Special Microchip, equip it, then use the Sea-specific summon ClickDetector: Sea 2 Map.CircleIsland.RaidSummon2.Button.Main.ClickDetector; Sea 3 Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector.
+- The public event pattern listens to ReplicatedStorage.Remotes.Raids.OnClientEvent: StartTimer begins and Finished ends the Raid. PlayerGui.Main.Timer.Visible is a fallback.
+- Island markers are Workspace._WorldOrigin.Locations["Island 1".."Island 5"]; public code searches markers near the player and routes to islands with active enemies.
+- Public KillAura implementations that assign Humanoid.Health = 0 and force SimulationRadius do not establish server-credited kills. Do not copy them.
+- Existing project APIs: EnemyUtils.GetTargets indexes Workspace.Enemies; FastAttack.lua submits RegisterAttack / grouped RegisterHit for up to 10 in-range NPCs; WeaponUtils.Equip(Config.FarmWeapon) equips the current configured category.
 
-## Architecture
-- Add `Raid.lua` plus a UI Raid page/tab. Keep the selected chip type explicit.
-- Auto Raid is session-only and starts OFF. It may acquire a chip only when one is absent, then equip and trigger the Sea-specific summon interaction.
-- Raid active-state is driven by the Raids RemoteEvent and corroborated by the Timer GUI.
-- Identify the target island through the live `Island 1..5` markers and nearby live NPCs. Filter Raid targets by Workspace.Enemies membership and proximity to the active Raid island, not by arbitrary global nearest-Humanoid scans.
-- Use the existing FastAttack remote pipeline with a Raid-only target predicate. Enemies.ChildAdded should request an early attack cycle; the normal configured attack interval remains authoritative.
-- Coordinate with Auto Farm so its quest movement does not compete with Raid movement. Preserve the Auto Farm state for a deliberate restore when Raid finishes.
-- Disable all Raid workers, filters, and event connections when toggled OFF, finished, respawned, or reloaded.
+## Implementation
+- Added Raid.lua and the Raid tab/page. The type list comes from ReplicatedStorage.Raids, with safe fallbacks if that module is unavailable.
+- The Buy button and Auto Raid use RaidsNpc Check/Select, enforce the Level/Advanced unlock response, and apply retry backoff to server errors. Auto Raid starts OFF and is Sea 2/3 only.
+- When a chip is present, Auto Raid equips Special Microchip, moves to the current Sea's summon ClickDetector, then invokes the executor's fireclickdetector. If the executor does not expose that function, the UI reports that a manual click is required; it does not claim the Raid started.
+- Raids.StartTimer/Finished is the primary state signal; PlayerGui.Main.Timer.Visible is the fallback.
+- The worker scans Island 1..5 markers and live Models under Workspace.Enemies; assigns each living enemy to its nearest Raid marker, chooses the nearest marker with active NPCs, and rejects targets outside the selected marker's region. When no Raid wave is present it disables Raid hits.
+- Enemies.ChildAdded schedules an early scan/attack request. FastAttack keeps its configured interval/shared throttle and uses the current Config.AttackRange; it sends the existing server hit remotes, not local health writes. The Raid worker equips Config.FarmWeapon before enabling hits.
+- Raid suspends Auto Farm movement when Auto Farm was already ON. It restores the previous state when Raid ends; if Auto Raid is manually stopped mid-Raid, the Auto Farm restore waits for the Raid to finish. Reload cleanup stops Raid first and never resumes an invalidated Auto Farm worker.
+- Raid reuses configured attack range and does not increase range or force client network ownership. Rewards/Fragments remain server-controlled.
 
 ## Verification
-- PASS (research): verified the Scientist dialogue, raid configuration, current public raid module, island-marker approach, and the client/server distinction in kill-aura approaches.
-- NOT RUN: source implementation, Luau compile, chip purchase, summon interaction, Raid event order, island progression, server-accepted damage, and fragment reward verification.
+- PASS (research): verified the Scientist dialogue, Raid configuration, public summon paths, Raid event pattern, island markers, and client/server limits of KillAura approaches.
+- PASS (static): Raid UI is exported and loaded after Auto Farm/FastAttack; Auto Farm can be paused/restored; Raid event and EnemyAdded listeners are connected and reload-cleaned; target predicate requires an active wave, Workspace.Enemies membership, and nearest selected Raid marker; selected FarmWeapon is equipped before hit mode; Auto Raid starts OFF; no local Humanoid.Health or SimulationRadius writes exist in Raid.
+- PASS (static structure): Lua token/block delimiters balanced for Raid, FastAttack, AutoFarm, Config, main, and UI; STRUCTURE.json parses.
+- NOT RUN: Luau compiler, live RaidsNpc Check/Select, chip appearance, executor fireclickdetector, summon acceptance, StartTimer/Finished order, island progression, real server damage/kill credit, and Fragment rewards.
+
+Loader build: 20261213-raid-automation-69.
 
 ## Next step
-Implement the Raid tab and event-driven state machine; then statically verify task cancellation, reload cleanup, target filtering, and no local Humanoid.Health writes.
+Live-test with a normal Raid in Sea 2 first: purchase one chip, confirm equip and summon, then watch island status and whether a newly spawned Raid NPC enters the grouped hit request. Verify completion gives Fragments before testing repeat raids/advanced types.
