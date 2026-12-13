@@ -19,15 +19,18 @@ Remove the PvP/Soru feature and the ineffective Fighting Style purchase UI, then
 ## Implementation
 Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, Haki-only Shop UI (Fighting Styles group and unused purchase helper removed), shared Movement shortcut-skip option, Sea-aware Teleport module with bidirectional multi-hop physical portal routes for Sea 2 Cursed Ship and Mansion/Swan Room plus Sea 3, corrected Cursed Ship interior dropdown target, Submerged Island entry plus 15 outbound SubmarineTransport routes in shared Movement; Dijkstra multi-hop planning; Settings toggle and version-7 persistence for paid Beli routes; updated README, PROJECT, and STRUCTURE map.
 
+Sea 3 Teleport refinement: the normal Great Tree dropdown target now matches the Submarine Worker 2 `Great Tree` landing (`2040.978, 21.984, -6523.986`), and a separate `Great Tree Peak` target was added at the user-measured summit (`3033.624, 2281.360, -7325.256`).
+
 ## Verification
 - PASS: static source assertions confirm one Teleport loader initialization, no PvP loader/UI references, Haki-only Shop UI with no Fighting Style remote definitions, and a valid SDA JSON map.
 - PASS: Sea 3 has six directed Touch route entries using all supplied coordinates; route cost includes approach + exit-to-target and re-evaluates after each confirmed gate. Castle remote attempts are removed.
 - PASS: Submerged Island's NPC interaction and `SubmarineWorkerSpeak` travel path are owned by the shared `Movement.lua` Submarine route, not `Teleport.lua`; the Teleport dropdown only supplies the measured landing target to `Movement.MoveTo`.
 - PASS: static route inventory contains all 15 supplied Submarine destinations (including distinct names sharing identical positions), exact source/arrival points and prices; Dijkstra filters paid edges unless the persisted setting is enabled. Server location names/prices are checked before `InitiateTeleport`.
+- PASS: Sea 3 Teleport contains separate `Great Tree` and `Great Tree Peak` entries with the exact requested coordinates; the normal Great Tree target matches the Worker 2 `SubmarineTransport` arrival. Live standability remains unverified.
 - PASS: Sea 2 has four directed Touch route entries for the measured Cursed Ship outside/inside and Mansion/Swan Room pairs; the four previous Sea 2 requestEntrance routes are removed. The Cursed Ship dropdown target matches the measured interior gate.
 - PASS: Movement no longer forces Vector3/CFrame targets to Y>=10; target validation preserves the requested Y value. Portal transitions still use the game's physical trigger.
 - PASS: repository diff confirms src/PvP.lua was deleted and src/Teleport.lua was added.
 - NOT RUN: Luau compilation, executor runtime, live Dijkstra route choice against all 15 Submarine destinations, both Submarine Worker NPC lookups, server price/name matching, paid-route toggle persistence in a real executor, actual Submarine landings and server result shape, physical portal activation, and tween rollback/cancellation behavior.
 
 ## Next step
-Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, landing positions, and all island tween targets; update this task with actual results.
+Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, both Great Tree waypoints (especially summit footing), landing positions, and all island tween targets; update this task with actual results.
