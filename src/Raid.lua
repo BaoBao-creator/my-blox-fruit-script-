@@ -639,12 +639,15 @@ return function(Context)
             State.RaidTargetFilter = nil
         end
 
-        if AutoFarmWasEnabled and not RestoredAutoFarm
-            and type(State.SetAutoFarmEnabled) == "function" then
+        local DidRestore = AutoFarmWasEnabled and not RestoredAutoFarm
+        if DidRestore and type(State.SetAutoFarmEnabled) == "function" then
             RestoredAutoFarm = true
             State.SetAutoFarmEnabled(true)
+        else
+            DidRestore = false
         end
         AutoFarmWasEnabled = false
+        return DidRestore
     end
 
     local function StopAutoRaid(Reason)
@@ -672,8 +675,8 @@ return function(Context)
                     task.wait(0.5)
                 end
                 if State.Generation == Generation and not IsRaidActive() then
-                    RestoreAutoFarm()
-                    SetStatus(AutoFarmWasEnabled
+                    local DidRestore = RestoreAutoFarm()
+                    SetStatus(DidRestore
                         and "Raid finished. Previous Auto Farm state restored."
                         or "Raid finished. Auto Farm is available again.")
                 end
@@ -1035,8 +1038,10 @@ return function(Context)
                 end
                 MoveInProgress = false
                 if not AutoRaidEnabled then
-                    RestoreAutoFarm()
-                    SetStatus("Raid finished. Previous Auto Farm state restored.")
+                    local DidRestore = RestoreAutoFarm()
+                    SetStatus(DidRestore
+                        and "Raid finished. Previous Auto Farm state restored."
+                        or "Raid finished. Auto Farm is available again.")
                 else
                     SetStatus("Raid finished. Preparing the next chip.")
                 end
