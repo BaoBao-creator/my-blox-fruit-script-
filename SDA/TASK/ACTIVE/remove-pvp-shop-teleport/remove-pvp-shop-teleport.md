@@ -21,16 +21,20 @@ Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, Haki-only Sh
 
 Sea 3 Teleport refinement: the normal Great Tree dropdown target now matches the Submarine Worker 2 `Great Tree` landing (`2040.978, 21.984, -6523.986`), and a separate `Great Tree Peak` target was added at the user-measured summit (`3033.624, 2281.360, -7325.256`).
 
+Latest Teleport UI refinement: updated the Sea 3 Port Town, Hydra Island, Floating Turtle, Castle on the Sea, and Candy Cane Island coordinates to the user-provided waypoints; removed only the Sea 3 Mansion dropdown entry (Sea 2 Mansion and physical portal routes remain unchanged). Replaced the one-shot Tween action with an ON/OFF Teleport toggle: enabling starts the selected shared movement, and disabling increments a local session guard and calls the existing `Movement.Stop()` cancellation API. Compactened the card and made the dropdown render above its underlying toggle/status controls, so it no longer needs reserved blank space.
+
 ## Verification
 - PASS: static source assertions confirm one Teleport loader initialization, no PvP loader/UI references, Haki-only Shop UI with no Fighting Style remote definitions, and a valid SDA JSON map.
 - PASS: Sea 3 has six directed Touch route entries using all supplied coordinates; route cost includes approach + exit-to-target and re-evaluates after each confirmed gate. Castle remote attempts are removed.
 - PASS: Submerged Island's NPC interaction and `SubmarineWorkerSpeak` travel path are owned by the shared `Movement.lua` Submarine route, not `Teleport.lua`; the Teleport dropdown only supplies the measured landing target to `Movement.MoveTo`.
 - PASS: static route inventory contains all 15 supplied Submarine destinations (including distinct names sharing identical positions), exact source/arrival points and prices; Dijkstra filters paid edges unless the persisted setting is enabled. Server location names/prices are checked before `InitiateTeleport`.
 - PASS: Sea 3 Teleport contains separate `Great Tree` and `Great Tree Peak` entries with the exact requested coordinates; the normal Great Tree target matches the Worker 2 `SubmarineTransport` arrival. Live standability remains unverified.
+- PASS: Teleport source includes the five user-provided Sea 3 coordinate updates, omits Sea 3 Mansion while preserving Sea 2 Mansion, uses the existing `Movement.Stop()` API for the OFF toggle, guards stale async completions, and places the dropdown above the compact panel controls.
+- NOT RUN: live Roblox verification of the new landing points, dropdown layering on screen, and cancelling a route during active tween/portal handling.
 - PASS: Sea 2 has four directed Touch route entries for the measured Cursed Ship outside/inside and Mansion/Swan Room pairs; the four previous Sea 2 requestEntrance routes are removed. The Cursed Ship dropdown target matches the measured interior gate.
 - PASS: Movement no longer forces Vector3/CFrame targets to Y>=10; target validation preserves the requested Y value. Portal transitions still use the game's physical trigger.
 - PASS: repository diff confirms src/PvP.lua was deleted and src/Teleport.lua was added.
 - NOT RUN: Luau compilation, executor runtime, live Dijkstra route choice against all 15 Submarine destinations, both Submarine Worker NPC lookups, server price/name matching, paid-route toggle persistence in a real executor, actual Submarine landings and server result shape, physical portal activation, and tween rollback/cancellation behavior.
 
 ## Next step
-Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, both Great Tree waypoints (especially summit footing), landing positions, and all island tween targets; update this task with actual results.
+Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, both Great Tree waypoints (especially summit footing), the five updated Sea 3 landing positions, dropdown overlay behavior, and stopping an active teleport; update this task with actual results.
