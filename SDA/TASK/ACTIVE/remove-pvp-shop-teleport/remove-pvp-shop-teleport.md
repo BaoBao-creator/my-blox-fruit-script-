@@ -18,7 +18,9 @@ Remove the PvP/Soru feature and the ineffective Fighting Style purchase UI, then
 Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, Haki-only Shop UI (Fighting Styles group and unused purchase helper removed), shared Movement shortcut-skip option, Sea-aware Teleport module with measured bidirectional multi-hop Sea 3 physical portal routes and Submerged Island submarine route, README, PROJECT, and STRUCTURE map.
 
 ## Verification
-- PASS: static source assertions confirm one Teleport loader initialization, no PvP loader/UI references, Haki-only Shop UI with no Fighting Style remote definitions, shared Movement use, Submarine Worker remote payload, Y=10 clamp preservation, and a valid SDA JSON map.
+- PASS: static source assertions confirm one Teleport loader initialization, no PvP loader/UI references, Haki-only Shop UI with no Fighting Style remote definitions, and a valid SDA JSON map.
+- PASS: Sea 3 has six directed Touch route entries using all supplied coordinates; route cost includes approach + exit-to-target and re-evaluates after each confirmed gate. Castle remote attempts are removed, and Submerged Island's Submarine Worker route remains.
+- PASS: Movement's global minimum altitude remains Y=10; portal transitions use the game's physical trigger.
 - PASS: repository diff confirms src/PvP.lua was deleted and src/Teleport.lua was added.
 - NOT RUN: Luau compilation, executor runtime, physical portal trigger activation at all six directions, multi-hop route choices, Submarine Worker travel and unlock condition, portal arrival, island coordinate accuracy, and live tween rollback/cancellation behavior.
 
