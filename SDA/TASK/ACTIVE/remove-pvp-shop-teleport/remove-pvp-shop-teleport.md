@@ -11,18 +11,20 @@ Remove the PvP/Soru feature and the ineffective Fighting Style purchase UI, then
 - Do not expose Fighting Style purchase buttons: the game checks NPC proximity/interaction manually, so direct CommF requests from this menu are not a useful purchase path. Keep the Haki group.
 - Teleport lists destinations for the recognized current Sea and uses shared Movement at 300 studs/s, retaining entrance-shortcut, rollback, and cancellation behavior. Submerged Island must use the Submarine Worker server route rather than CFrame movement below the minimum Y=10 clamp.
 - Sea 3 physical portals are bidirectional Touch routes using the user-measured positions: Mansion ↔ Castle on the Sea; Castle on the Sea ↔ Hydra Island; Castle on the Sea ↔ Tiki Outpost. For each candidate edge, compare player-to-source plus arrival-to-destination against direct distance. After a confirmed portal arrival, recalculate so trips can chain multiple gates. Do not call BoatCastleTeleporters or unverified requestEntrance remotes for these gates.
+- Sea 2 has no requestEntrance Remote shortcut routes. Its only entrance shortcuts are two measured bidirectional Touch edges for the Cursed Ship: outside (-6505.018, 83.469, -121.978) ↔ inside (923.657, 125.339, 32843.531). The Teleport dropdown's Cursed Ship target must use the measured interior entrance so route selection can choose this gate.
 - For Submerged Island, approach Submarine Worker at Tiki Outpost using shared Movement, FireServer OnTalkToNPC with the NPC Model, then InvokeServer SubmarineWorkerSpeak with TravelToSubmergedIsland. Verify root position below Y=-10 after the call; do not lower the global Movement altitude clamp.
 - Keep the task active until static verification and a live Roblox test are completed.
 
 ## Implementation
-Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, Haki-only Shop UI (Fighting Styles group and unused purchase helper removed), shared Movement shortcut-skip option, Sea-aware Teleport module with measured bidirectional multi-hop Sea 3 physical portal routes and Submerged Island submarine route, README, PROJECT, and STRUCTURE map.
+Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, Haki-only Shop UI (Fighting Styles group and unused purchase helper removed), shared Movement shortcut-skip option, Sea-aware Teleport module with bidirectional multi-hop physical portal routes for Sea 2 Cursed Ship and Sea 3, corrected Cursed Ship interior dropdown target, Submerged Island submarine route, README, PROJECT, and STRUCTURE map.
 
 ## Verification
 - PASS: static source assertions confirm one Teleport loader initialization, no PvP loader/UI references, Haki-only Shop UI with no Fighting Style remote definitions, and a valid SDA JSON map.
 - PASS: Sea 3 has six directed Touch route entries using all supplied coordinates; route cost includes approach + exit-to-target and re-evaluates after each confirmed gate. Castle remote attempts are removed, and Submerged Island's Submarine Worker route remains.
+- PASS: Sea 2 has exactly two directed Touch route entries for the measured Cursed Ship outside/inside coordinates; the four previous Sea 2 requestEntrance routes are removed. The Cursed Ship dropdown target matches the measured interior gate.
 - PASS: Movement's global minimum altitude remains Y=10; portal transitions use the game's physical trigger.
 - PASS: repository diff confirms src/PvP.lua was deleted and src/Teleport.lua was added.
-- NOT RUN: Luau compilation, executor runtime, physical portal trigger activation at all six directions, multi-hop route choices, Submarine Worker travel and unlock condition, portal arrival, island coordinate accuracy, and live tween rollback/cancellation behavior.
+- NOT RUN: Luau compilation, executor runtime, Cursed Ship Touch activation in both directions, physical portal trigger activation at all six Sea 3 directions, multi-hop route choices, Submarine Worker travel and unlock condition, portal arrival, island coordinate accuracy, and live tween rollback/cancellation behavior.
 
 ## Next step
 Run source-level assertions and inspect the final GitHub diff. Live-test the Sea 3 A/B/C portal mapping, landing positions, and all island tween targets; update this task with actual results.
