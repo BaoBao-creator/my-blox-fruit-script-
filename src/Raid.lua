@@ -422,7 +422,8 @@ return function(Context)
     end
 
     local function IsRaidTarget(Model)
-        if not AutoRaidEnabled or not IsRaidActive() or not CurrentRaidIsland then
+        if not AutoRaidEnabled or not IsRaidActive() or not CurrentRaidIsland
+            or CurrentRaidMobCount <= 0 then
             return false
         end
         if not Enemies or Model.Parent ~= Enemies then
@@ -734,6 +735,9 @@ return function(Context)
                             end)
                         end
                     else
+                        if type(State.SetRaidAttackEnabled) == "function" then
+                            State.SetRaidAttackEnabled(false)
+                        end
                         SetStatus("Raid active • " .. IslandText .. " • waiting for next wave.")
                     end
                 else
@@ -1014,6 +1018,14 @@ return function(Context)
                 end
 
                 RefreshRaidIsland()
+                local RaidWeapon = WeaponUtils and WeaponUtils.Equip
+                    and WeaponUtils.Equip(Context.Config.FarmWeapon or "Melee")
+                if CurrentRaidMobCount > 0
+                    and RaidWeapon
+                    and RaidWeapon.Parent == LocalPlayer.Character
+                    and type(State.SetRaidAttackEnabled) == "function" then
+                    State.SetRaidAttackEnabled(true, IsRaidTarget)
+                end
                 if IsRaidTarget(Model) and type(State.RequestFastAttackCycle) == "function" then
                     State.RequestFastAttackCycle()
                 end
