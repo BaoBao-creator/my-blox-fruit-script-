@@ -23,7 +23,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-raid-automation-70; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-raid-init-diagnostics-71; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, isolated Raid initializer xpcall, and visible Raid initialization error panel.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; invalidates old workers and explicitly stops Raid, Misc, Movement, and Noclip before disconnecting tracked connections on reload.",
