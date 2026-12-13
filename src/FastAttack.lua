@@ -21,8 +21,12 @@ return function(Context)
             and State.AutoFarmTargetName ~= ""
     end
 
+    local function HasRaidAttack()
+        return State.RaidAttackEnabled == true
+    end
+
     local function IsAttackActive()
-        return Config.Enabled == true or HasAutoFarmTarget()
+        return Config.Enabled == true or HasAutoFarmTarget() or HasRaidAttack()
     end
 
     State.AutoFarmAttackEnabled = false
@@ -67,6 +71,10 @@ return function(Context)
             ToggleButton.Text = "ON"
             ToggleButton.TextColor3 = Colors.Text
             ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
+        elseif HasRaidAttack() then
+            ToggleButton.Text = "RAID"
+            ToggleButton.TextColor3 = Colors.Text
+            ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
         elseif HasAutoFarmTarget() then
             ToggleButton.Text = "AUTO"
             ToggleButton.TextColor3 = Colors.Text
@@ -102,6 +110,15 @@ return function(Context)
             State.SetAutoFarmTargetName(MobName)
         end
         ApplyFastAttackState()
+    end
+
+    State.SetRaidAttackEnabled = function(Enabled, TargetFilter)
+        State.RaidAttackEnabled = Enabled == true
+        State.RaidTargetFilter = State.RaidAttackEnabled
+            and type(TargetFilter) == "function"
+            and TargetFilter
+            or nil
+        RefreshToggle()
     end
 
     ToggleButton.MouseButton1Click:Connect(function()
@@ -237,7 +254,8 @@ return function(Context)
 
         -- Keep the Auto Farm quest mob filter active while Auto Farm is enabled,
         -- even during travel / quest waits when the attack toggle is temporarily off.
-        local NameFilter = State.AutoFarmTargetName
+        local UseRaidFilter = HasRaidAttack()
+        local NameFilter = UseRaidFilter and nil or State.AutoFarmTargetName
 
         -- Bring movement/reconciliation state never filters hit submission.
         local Targets = EnemyUtils.GetTargets(
@@ -246,6 +264,20 @@ return function(Context)
             nil,
             NameFilter
         )
+
+        if UseRaidFilter then
+            local RaidFilter = State.RaidTargetFilter
+            for Index = #Targets, 1, -1 do
+                local Allowed = false
+                if type(RaidFilter) == "function" then
+                    local FilterOk, FilterResult = pcall(RaidFilter, Targets[Index].Model)
+                    Allowed = FilterOk and FilterResult == true
+                end
+                if not Allowed then
+                    table.remove(Targets, Index)
+                end
+            end
+        end
 
         for Index = #Targets, MAX_TARGETS_PER_HIT + 1, -1 do
             table.remove(Targets, Index)
@@ -280,35 +312,41 @@ return function(Context)
         RegisterHit:FireServer(HitTargets[1][2], HitTargets)
     end
 
+    local LastAttackAt = -math.huge
+    local function RequestAttackCycle()
+        if State.Generation ~= Generation or not IsAttackActive() then
+            return
+        end
+
+        local MinimumDelay = math.max(tonumber(Config.AttackSpeed) or 0.12, 0.08)
+        local Now = os.clock()
+        if Now - LastAttackAt < MinimumDelay then
+            return
+        end
+
+        LastAttackAt = Now
+        local Success, ErrorMessage = pcall(RunAttackCycle)
+        if Success then
+            State.LastError = nil
+        else
+            State.LastError = tostring(ErrorMessage)
+        end
+    end
+
+    -- Raid EnemyAdded events can request an early cycle; the normal attack interval
+    -- remains a shared throttle with the regular FastAttack worker.
+    State.RequestFastAttackCycle = RequestAttackCycle
+
     task.spawn(function()
         while State.Generation == Generation do
-            local AttackEnabled = IsAttackActive()
-
-            if not AttackEnabled then
+            if not IsAttackActive() then
                 State.TargetCount = 0
                 task.wait(0.05)
                 continue
             end
 
-            local CycleDelay = AttackEnabled and Config.AttackSpeed or 0.10
-            task.wait(math.max(CycleDelay, 0.08))
-
-            if State.Generation ~= Generation then
-                break
-            end
-
-            if not IsAttackActive() then
-                State.TargetCount = 0
-                continue
-            end
-
-            local Success, ErrorMessage = pcall(RunAttackCycle)
-            if Success then
-                State.LastError = nil
-            else
-                State.LastError = tostring(ErrorMessage)
-            end
+            RequestAttackCycle()
+            task.wait(math.max(tonumber(Config.AttackSpeed) or 0.12, 0.08))
         end
-
     end)
 end
