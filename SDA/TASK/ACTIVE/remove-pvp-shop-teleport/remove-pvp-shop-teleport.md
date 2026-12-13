@@ -17,7 +17,7 @@ Remove the PvP/Soru feature and the ineffective Fighting Style purchase UI, then
 - Keep the task active until static verification and a live Roblox test are completed.
 
 ## Implementation
-Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, Haki-only Shop UI (Fighting Styles group and unused purchase helper removed), shared Movement shortcut-skip option, Sea-aware Teleport module with bidirectional multi-hop physical portal routes for Sea 2 Cursed Ship and Mansion/Swan Room plus Sea 3, corrected Cursed Ship interior dropdown target, Submerged Island source-aware Submarine route in shared Movement, with Teleport retaining only the landing target; updated README, PROJECT, and STRUCTURE map.
+Implemented: loader/UI PvP removal, legacy Soru dispatcher cleanup, Haki-only Shop UI (Fighting Styles group and unused purchase helper removed), shared Movement shortcut-skip option, Sea-aware Teleport module with bidirectional multi-hop physical portal routes for Sea 2 Cursed Ship and Mansion/Swan Room plus Sea 3, corrected Cursed Ship interior dropdown target, Submerged Island entry plus 15 outbound SubmarineTransport routes in shared Movement; Dijkstra multi-hop planning; Settings toggle and version-7 persistence for paid Beli routes; updated README, PROJECT, and STRUCTURE map.
 
 ## Verification
 - PASS: static source assertions confirm one Teleport loader initialization, no PvP loader/UI references, Haki-only Shop UI with no Fighting Style remote definitions, and a valid SDA JSON map.
