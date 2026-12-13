@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, Shop purchases, Zioles Fruit Gacha automation, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, direct Fighting Style purchase requests, island Teleport, Zioles Fruit Gacha automation, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
 
 ## Launch
 
@@ -82,6 +82,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - Each button sends the observed `CommF_:InvokeServer("BuyHaki", itemName)` request for its item.
 - Shop groups use one reusable dropdown builder. Add future categories by appending a group and its item request callbacks in `src/Shop.lua`.
 - A **Sent** label means the remote call returned without a local error; it is not proof that the game server accepted or completed the purchase.
+- Fighting Style buttons send purchase commands directly, without client-side prerequisite, ownership, NPC, dialogue, quest, access, or status checks. Dragon Claw sends its observed two-call BlackbeardReward sequence; the server still decides whether requirements are met.
 
 
 ## 6. Fruit
@@ -107,10 +108,11 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 `main.lua` loads the active modules from `src/`:
 
 - `Config.lua` — configuration, settings migration, and persistence.
-- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, and Settings tabs.
+- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, Settings, and Teleport tabs.
 - `EnemyUtils.lua` — event-maintained per-name enemy index, immutable per-model spawn-origin registry preserved across reloads, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
-- `Movement.lua` — cancellable linear TweenService CFrame travel clamped to world Y≥10, rollback-aware retries, character-only anti-gravity during Auto Farm, source-aware entrance routing, and rigid AlignPosition hover.
+- `Movement.lua` — cancellable linear TweenService CFrame travel clamped to world Y≥10, rollback-aware retries, character-only anti-gravity during Auto Farm, source-aware entrance routing, and rigid AlignPosition hover. A per-move flag lets physical Castle portal approaches skip unrelated entrance shortcuts.
+- `Teleport.lua` — Sea-aware island dropdown, shared Movement tweening, Sea 3 BoatCastleTeleporters attempts for Tiki Outpost/Mansion/Hydra Island, landing validation, and direct Movement fallback.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
 - `Bring.lua` — solves final player-centered destinations inside each NPC's spawn sphere and the player's attack sphere, then attempts one direct PivotTo per NPC with 1-second Bring-only retry cooldowns.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
@@ -187,12 +189,8 @@ This is a Roblox client-side Remote API inspector, **not** a raw network packet 
 - Use at your own risk and follow Roblox and game rules.
 
 
-## PvP — Soru Player
 
-- The PvP tab adds an optional **Soru Player** toggle (OFF by default), a G hotkey, and a cursor-centered FOV radius (default 120 px, adjustable from 30–300 px). The FOV outline is shown only while the feature is enabled.
-- While enabled, pressing **G** in the script's input handler scans models in `Workspace.Characters` first, resolves each model to its Player, and falls back to `Player.Character` during respawn/streaming transitions. It selects the nearest living player by camera projection and cursor distance using matching viewport coordinates (without subtracting GUI inset), with line-of-sight and a maximum 200-stud root-to-root range. The game's native **R** input and Soru Remote calls are not intercepted.
-- If a player is selected, the module sends one custom Soru request to that player's HumanoidRootPart. If no player qualifies, it raycasts through the cursor and sends Soru to the hit Part / surface only when the hit point is within 200 studs. If neither target exists, no request is sent. The UI status confirms only that the client sent the request; `FireServer` does not provide server acceptance or landing confirmation.
-- The custom request uses the observed argument shape: action, source CFrame, destination CFrame, timestamp, and a newly generated integer token. The exact semantics of the fifth argument have not been confirmed from source; server acceptance must be checked in-game.
-- The feature does not install a Soru interception hook. Turning the toggle OFF disables only the custom **G** trigger; native game Soru remains untouched. Previous builds may have left a persistent namecall wrapper installed, so this module disables that wrapper's old dispatcher during initialization.
-- If Remote Inspector is running, keep SEND ON. Its SEND OFF mode can suppress the custom direct Remote request.
-- Static source review cannot establish server acceptance, client-side effects, cooldown handling, or the actual landing point. Live Roblox verification is required.
+## Teleport
+- The Teleport tab lists island destinations for the current recognized Sea and uses the shared Movement module at 300 studs/s. Existing entrance shortcuts, cancellation, and rollback-aware retry behavior remain in use.
+- In Sea 3, Mansion, Hydra Island, and Tiki Outpost first try the Castle on the Sea BoatCastleTeleporters RemoteFunction when its corresponding MapTeleport model is present. The character's landing position is checked against the requested island; an unconfirmed portal route falls back to shared TweenService movement.
+- Island coordinates are navigation targets, not server-authoritative spawn points. Live executor testing is required to confirm each landing point and the MapTeleportA/B/C mapping.
