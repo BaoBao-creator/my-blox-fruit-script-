@@ -286,8 +286,14 @@ return function(Context)
             return false, "You must be Level 1100 to buy a Raid Microchip."
         end
         if type(Result) == "string" then
-            -- The Scientist can return server text for cooldown, money, or unlock failures.
-            NextChipAttemptAt = os.clock() + 120
+            -- The Scientist says the normal chip purchase is limited to once every
+            -- two hours. Respect explicit server cooldown text instead of retrying it.
+            local LowerResult = string.lower(Result)
+            local IsTwoHourCooldown = string.find(LowerResult, "2 hour", 1, true) ~= nil
+                or string.find(LowerResult, "every 2", 1, true) ~= nil
+                or string.find(LowerResult, "cooldown", 1, true) ~= nil
+
+            NextChipAttemptAt = os.clock() + (IsTwoHourCooldown and 2 * 60 * 60 or 120)
             return false, Result
         end
         NextChipAttemptAt = os.clock() + 60
