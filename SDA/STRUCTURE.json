@@ -22,14 +22,14 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-submerged-island-direct-tween-59; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
+  "main.lua": "Modular loader build 20261213-submerged-route-in-movement-60; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, and shared feature initialization.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings; flushes pending changes, invalidates the previous generation, invokes subsystem cleanup, and disconnects tracked connections before reload.",
     "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Settings, and Teleport tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
-    "Movement.lua": "Owns cancellable linear CFrame travel preserving requested Y values (including below sea level); source-aware route selection compares approach distance + exit-to-target distance; Sea 2 has bidirectional Cursed Ship exterior/interior and Mansion/Swan Room Touch edges (no Remote shortcuts), while Sea 1 retains Remote/Sky routes and Sea 3 retains physical portal pairs; logs selected routes, chains confirmed gates, and preserves rollback retries/hover lifecycle.",
+    "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, hover lifecycle, and source-aware shortest-cost route selection across Touch, MeleePortal, Remote, and Submarine gates; Sea 3 includes the measured Tiki Worker -> Submerged Island route.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; performs direct PivotTo, position verification, and Bring-only retry cooldowns without target-freeze state.",
     "FastAttack.lua": "Runs automatically whenever AutoFarmTargetName is set, preserves manual standalone attack, and submits up to 10 nearest matching in-range targets; contains no NPC freeze functionality.",
     "AutoFarm.lua": "Caches quest selection and equipped weapon, keeps hover continuous through quest/anchor/spawn waits with bounded 48-stud/s descent toward lower targets, drives target-name-based FastAttack, uses 300-stud/s CFrame travel with rollback-aware speed reduction and a 0.1s controller cadence, and delegates Level 700+ Sea 1 progression to SeaUnlock.",
@@ -41,7 +41,7 @@
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Uses observed Zioles GachaNetworkRF Check/Purchase payloads; exposes one-shot and cooldown-aware Auto Random Fruit controls.",
-    "Teleport.lua": "Provides Sea-aware island selection; every island including Submerged Island uses shared Movement.MoveTo, with a provisional below-sea-level waypoint and post-tween underwater position validation; retains measured Sea 2 and Sea 3 multi-hop Touch routing."
+    "Teleport.lua": "Provides Sea-aware island selection and delegates every destination to shared Movement.MoveTo; Submerged Island uses its measured underwater landing coordinate and Movement's Tiki Submarine shortcut."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
