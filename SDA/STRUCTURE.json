@@ -43,7 +43,7 @@
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Provides Zioles Gacha and Auto Random Fruit plus event-driven Auto Store via Backpack/Character ChildAdded and ItemReplicationService quantity-change events, with load-out protection, 5-second fallback scans, capacity handling, and reusable Context.FruitStorage helpers.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel.",
-    "Raid.lua": "Sea 2/3 Raid state machine: normal/advanced chip selection through RaidsNpc Check/Select, Special Microchip equip, Sea-specific summon ClickDetector interaction, Raids StartTimer/Finished plus Timer fallback, nearest live Island 1-5 marker/NPC filtering, shared FastAttack integration, Auto Farm pause/restore, and reload cleanup."
+    "Raid.lua": "Sea 2/3 Raid state machine: RaidsNpc Check/Select chip access, configured FarmWeapon equip, Special Microchip equip and summon ClickDetector interaction, Raids StartTimer/Finished plus Timer fallback, Island 1-5 nearest-marker NPC filtering, shared FastAttack integration, Auto Farm pause/restore, retry backoff, and reload cleanup."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
