@@ -40,7 +40,8 @@ return function(Context)
         [3] = {
             {Name = "Port Town", Position = Vector3.new(-334, 14, 5300)},
             {Name = "Hydra Island", Position = Vector3.new(5756, 610, -282)},
-            {Name = "Great Tree", Position = Vector3.new(2681, 1682, -7190)},
+            {Name = "Great Tree", Position = Vector3.new(2040.978, 21.984, -6523.986)},
+            {Name = "Great Tree Peak", Position = Vector3.new(3033.624, 2281.360, -7325.256)},
             {Name = "Floating Turtle", Position = Vector3.new(-12528, 332, -8658)},
             {Name = "Mansion", Position = Vector3.new(-12471, 374, -7551)},
             {Name = "Castle on the Sea", Position = Vector3.new(-5073, 315, -3153)},
