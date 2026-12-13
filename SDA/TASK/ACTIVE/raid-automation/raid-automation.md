@@ -27,7 +27,7 @@ Provide a dedicated Sea 2/3 Raid tab for farming Fragments. Select a normal/adva
 ## Verification
 - PASS (research): verified the Scientist dialogue, Raid configuration, public summon paths, Raid event pattern, island markers, and client/server limits of KillAura approaches.
 - PASS (static): Raid UI is exported and loaded after Auto Farm/FastAttack; Auto Farm can be paused/restored; Raid event and EnemyAdded listeners are connected and reload-cleaned; target predicate requires an active wave, Workspace.Enemies membership, and nearest selected Raid marker; selected FarmWeapon is equipped before hit mode; Auto Raid starts OFF; no local Humanoid.Health or SimulationRadius writes exist in Raid.
-- PASS (static structure): 28/28 focused checks passed, including Lua token/block delimiter balance for Raid, FastAttack, AutoFarm, Config, main, and UI; STRUCTURE.json parses.
+- PASS (static structure): 29/29 focused checks passed, including Lua token/block delimiter balance for Raid, FastAttack, AutoFarm, Config, main, and UI; STRUCTURE.json parses.
 - NOT RUN: Luau compiler, live RaidsNpc Check/Select, chip appearance, executor fireclickdetector, summon acceptance, StartTimer/Finished order, island progression, real server damage/kill credit, and Fragment rewards.
 
 Loader build: 20261213-raid-automation-70.
