@@ -166,7 +166,7 @@ return function(Context)
     local function CreateTabButton(Text, Order)
         local Button = Create("TextButton", {
             LayoutOrder = Order,
-            Size = UDim2.new(1 / 7, -8, 0, 30),
+            Size = UDim2.new(1 / 8, -8, 0, 30),
             BackgroundColor3 = Colors.Panel,
             BorderSizePixel = 0,
             Text = Text,
@@ -184,8 +184,9 @@ return function(Context)
     local MiscTabButton = CreateTabButton("Misc", 3)
     local ShopTabButton = CreateTabButton("Shop", 4)
     local FruitTabButton = CreateTabButton("Fruit", 5)
-    local SettingsTabButton = CreateTabButton("Settings", 6)
-    local TeleportTabButton = CreateTabButton("Teleport", 7)
+    local RaidTabButton = CreateTabButton("Raid", 6)
+    local SettingsTabButton = CreateTabButton("Settings", 7)
+    local TeleportTabButton = CreateTabButton("Teleport", 8)
 
     local TabDivider = Create("Frame", {
         Position = UDim2.fromOffset(12, 80),
@@ -227,6 +228,7 @@ return function(Context)
     local MiscPage = CreatePage("MiscPage", false)
     local ShopPage = CreatePage("ShopPage", false)
     local FruitPage = CreatePage("FruitPage", false)
+    local RaidPage = CreatePage("RaidPage", false)
     local SettingsPage = CreatePage("SettingsPage", false)
     local TeleportPage = CreatePage("TeleportPage", false)
 
@@ -272,6 +274,7 @@ return function(Context)
         Misc = MiscTabButton,
         Shop = ShopTabButton,
         Fruit = FruitTabButton,
+        Raid = RaidTabButton,
         Settings = SettingsTabButton,
         Teleport = TeleportTabButton,
     }
@@ -282,6 +285,7 @@ return function(Context)
         Misc = MiscPage,
         Shop = ShopPage,
         Fruit = FruitPage,
+        Raid = RaidPage,
         Settings = SettingsPage,
         Teleport = TeleportPage,
     }
@@ -399,6 +403,11 @@ return function(Context)
 
     FruitTabButton.MouseButton1Click:Connect(function()
         ActiveTab = "Fruit"
+        RefreshTabs()
+    end)
+
+    RaidTabButton.MouseButton1Click:Connect(function()
+        ActiveTab = "Raid"
         RefreshTabs()
     end)
 
@@ -576,6 +585,7 @@ return function(Context)
         MiscPage = MiscPage,
         ShopPage = ShopPage,
         FruitPage = FruitPage,
+        RaidPage = RaidPage,
         SettingsPage = SettingsPage,
         TeleportPage = TeleportPage,
         Colors = Colors,
