@@ -1327,6 +1327,7 @@ return function(Context)
         local ShouldRestore = AutoFarmPauseCaptured and AutoFarmWasEnabled
         AutoFarmPauseCaptured = false
         AutoFarmWasEnabled = false
+        RaidFlightHoldCaptured = false
 
         if ShouldRestore
             and State.Generation == Generation
@@ -1346,7 +1347,8 @@ return function(Context)
 
     local function StopAutoRaidMovement()
         AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
-        if AutoRaidMovementOwned and Movement and type(Movement.Stop) == "function" then
+        if (AutoRaidMovementOwned or RaidFlightHoldCaptured)
+            and Movement and type(Movement.Stop) == "function" then
             Movement.Stop()
         end
         AutoRaidMovementOwned = false
