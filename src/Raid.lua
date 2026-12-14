@@ -138,6 +138,9 @@ return function(Context)
     local AutoLoadButton
     local MaxedTradeButton
     local AutoBuyButton
+    local AutoActivateButton
+    local AutoRaidButton
+    local AutoAwakenButton
     local StatusLabel
     local LastStatus = ""
 
