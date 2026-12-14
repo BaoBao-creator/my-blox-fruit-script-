@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-raid-island-scan-91; initializes feature modules independently and reports per-tab initialization failures.",
+  "main.lua": "Modular loader build 20261214-flight-owner-fix-92; initializes feature modules independently and reports per-tab initialization failures.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 9, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, and Auto Store Fruit ON/OFF; reload increments Generation, stops Raid workers, and clears storage-operation coordination flags.",
@@ -34,7 +34,7 @@
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, Dijkstra route planning, anti-gravity and AlignPosition hover lifecycle; also damps linear/angular velocity after Raid Finished without pinning CFrame so server return teleport remains possible.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; Raid nil-name mode gathers normal mobs across names and excludes Tanky/Boss/MaxHealth-special targets; direct PivotTo, position verification and Bring-only retry cooldown.",
     "FastAttack.lua": "Preserves manual and AutoFarm target-name attack; independent RaidNormalAttackEnabled mode scans all living NPCs within AttackRange, filters Tanky/Boss/MaxHealth-special targets, and submits up to 10 normal mobs through RegisterAttack/RegisterHit.",
-    "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover/rollback-aware movement, drives target-name FastAttack, pauses/resumes around Raid, and delegates Level 700+ progression to SeaUnlock. Uses shared Tween travel at 220 studs/s with immediate HoldAfter arrival hold.",
+    "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover/rollback-aware movement, drives target-name FastAttack, pauses/resumes around Raid, and delegates Level 700+ progression to SeaUnlock. Flight is initialized and changed via its toggle setter; the polling worker never overrides temporary Raid/Auto Activate flight ownership.",
     "Settings.lua": "Provides farm weapon and Bring Distance controls plus a saved opt-in toggle for paid Submarine transportation routes.",
     "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; uses 240-stud/s Tween travel and queues Auto Farm resume after transfer when supported.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
@@ -47,7 +47,7 @@
     "Config": "Migrates and persists settings through version 9, including Auto Store Fruit; on reload, stops Raid workers and clears Raid/Auto Store coordination flags before stopping Misc, Movement, and Noclip.",
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "FastAttack": "Runs for AutoFarmTargetName or the independent RaidNormalAttackEnabled flag; Raid mode continuously batches up to 10 normal NPCs of any name in AttackRange while excluding Tanky/Boss/MaxHealth-special targets.",
-    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, and delegates Level 700+ progression to SeaUnlock.",
+    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, delegates Level 700+ progression to SeaUnlock, and does not poll/rewrite flight state while paused so temporary Raid/Auto Activate anti-gravity is preserved.",
     "Raid.lua": "Compact Raid/Fruit dropdown UI, persisted chip purchase and Auto Store coordination. Auto Activate clicks the streamed summon ClickDetector and blocks repeat travel during its pending StartTimer window. Auto Raid equips weapon on StartTimer; independent FastAttack handles all group-1 mob names, Bring gathers all group-1 mobs, Tanky/Boss/MaxHealth-special Instant Kill is limited to 60 studs, no fixed high wait waypoint is used, and post-Finished velocity stabilization remains active until return teleport. Turning Auto Raid OFF during an active Raid always cancels movement, releases AlignPosition and disables Raid anti-gravity to restore manual control; Auto Farm remains paused until Raid finishes.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
     "Raid": "Normal chip preparation and session-only Auto Activate, Auto Raid and Auto Awaken. Auto Raid scans nearby Island markers in descending Raid order and selects the first with living NPCs, equips the weapon at StartTimer, independently attacks all normal mob names in AttackRange, uses cross-name Bring, approaches special targets before 60-stud Instant Kill, holds the last position only when every scanned island is empty; turning Auto Raid OFF releases hover and anti-gravity for manual movement while keeping Auto Farm paused; after Raid Finished, velocity stabilization remains active until server return teleport."
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-island-scan-91; adds Raid OFF flight release and cross-island live-target scanning so Auto Raid advances to the next island containing enemies while empty waves hold position.",
+  "main": "Modular loader build 20261214-flight-owner-fix-92; adds Raid OFF flight release and cross-island live-target scanning so Auto Raid advances to the next island containing enemies while empty waves hold position.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
