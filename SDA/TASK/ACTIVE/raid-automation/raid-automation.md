@@ -25,7 +25,7 @@ These files are reference-only and are not loaded by the current script.
 - Previous public path observations: Sea 2 `Map.CircleIsland.RaidSummon2.Button.Main.ClickDetector`; Sea 3 `Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector`. Reconfirm before use.
 - Previous state detection listened to `ReplicatedStorage.Remotes.Raids.OnClientEvent` for `StartTimer` / `Finished`, with `PlayerGui.Main.Timer.Visible` as fallback.
 - Previous island markers were `Workspace._WorldOrigin.Locations["Island 1".."Island 5"]`.
-- Do not copy approaches that set enemy `Humanoid.Health = 0` locally or force `SimulationRadius`; those do not establish server-credited kills.
+- The user performed a live single-NPC test with `Humanoid.Health = 0`: after leading the NPC away from its spawn and setting its health to zero, it returned to its spawn rather than remaining at the moved position. Treat this as game-specific evidence that warrants Raid testing; it does not by itself prove Fragment credit. Do not force `SimulationRadius`.
 - Shared modules previously available: `EnemyUtils.GetTargets`, `WeaponUtils.Equip`, and server hit requests in `FastAttack.lua`. Recheck current contracts before reuse.
 
 ## Reset completed
@@ -46,13 +46,22 @@ These files are reference-only and are not loaded by the current script.
 ## Next step
 Wait for the user's first specific Raid function request. Implement only that function and its corresponding UI, then verify it before proceeding to the next function.
 
-## First requested function: automatic Raid NPC death without manual attacks
-- Request: make spawned Raid NPCs die automatically without the player having to attack.
-- Feasibility finding: a client-side assignment to NPC `Humanoid.Health` is not a server-credited kill because the property is not replicated from client to server. The Roblox replication model keeps server-authoritative game state on the server.
-- Confirmed project damage path: the active `FastAttack.lua` sends `RegisterAttack` and grouped `RegisterHit` requests. This remains a hit/damage path; it can be automated on NPC spawn but is not a no-damage kill.
-- No server-authorized instant-death remote or equivalent Blox Fruits mechanic has been verified. Do not add a fake local-death function or guess remote names/payloads.
-- Candidate implementation if the user accepts automated attacks: detect Raid NPCs as soon as they spawn and immediately pass valid targets into the existing server-hit pipeline, respecting normal attack range and target validation.
-- Verification: documentation reviewed; live server-credit behavior and any game-specific kill mechanism are NOT RUN / UNVERIFIED.
+## First requested function: Raid Instant Kill
+
+- User request: use the tested direct NPC-death behavior in Raid so waves can be cleared without manual attacks or hit requests.
+- Live observation supplied by user: a single NPC led away from its spawn and assigned `Humanoid.Health = 0` returned to its spawn. This differs from the earlier assumption that this method would only leave a stationary local visual. It is evidence for a game-specific behavior, but not yet proof of Raid Fragment credit.
+- Implemented `src/Raid.lua` as the first standalone Raid feature. It adds an Instant Kill toggle (default OFF), listens to `ReplicatedStorage.Remotes.Raids` for `StartTimer` / `Finished`, and falls back to `PlayerGui.Main.Timer.Visible` when the event state is unavailable.
+- Target selection uses `Workspace._WorldOrigin.Locations["Island 1".."Island 5"]`. Each living NPC in `Workspace.Enemies` is assigned to its closest Raid marker; only NPCs on the closest active island marker within 1050 studs are processed. Markers farther than 4200 studs from the player are ignored.
+- The loop scans every 0.12 seconds and also reacts to `Enemies.ChildAdded`, allowing newly spawned NPCs to be processed continuously. It only writes `Humanoid.Health = 0`; it does not send `RegisterAttack` / `RegisterHit`, equip a weapon, move the player, or change `SimulationRadius`.
+- The toggle is session-only and must be enabled by the user. It remains enabled while waiting between Raid sessions and stops immediately when toggled OFF or the loader generation changes.
+
+## Implementation and verification
+
+- PASS (static review): active loader loads `src/Raid.lua`; the previous all-in-one controller remains archived and is not restored.
+- PASS (static review): Raid processing is gated on Raid state, current Raid-island marker selection, and the `Workspace.Enemies` collection.
+- NOT RUN: Luau compiler or live executor test of the new module.
+- NOT RUN: full Raid wave progression, server-side NPC removal, and actual Fragment reward after this automatic loop.
+- Next step: user tests the toggle in a real Raid and reports whether the wave count advances and F is awarded. Only then proceed to the next Raid function.
 
 ## Public KillAura repository comparison (2026-12-14)
 Static source review of public repositories found several implementations with the same local-death pattern; none of the inspected KillAura functions demonstrates a server-authorized instant kill without damage.
