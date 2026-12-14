@@ -1182,7 +1182,17 @@ return function(Context)
                     return false, ClickError
                 end
 
-                task.delay(6, function()
+                AutoActivateNextAt = os.clock() + 20
+                task.spawn(function()
+                    local Deadline = os.clock() + 20
+                    while State.Generation == Generation
+                        and IsCurrentGeneration()
+                        and AutoActivateToken == Token
+                        and not IsRaidActive()
+                        and os.clock() < Deadline do
+                        task.wait(0.25)
+                    end
+
                     if State.Generation == Generation
                         and IsCurrentGeneration()
                         and AutoActivateToken == Token
