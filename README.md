@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, Normal Raid chip preparation, island Teleport, Zioles Fruit Gacha, Auto Store Fruit, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, Raid chip preparation and activation, Raid island clearing, fruit awakening, island Teleport, Zioles Fruit Gacha, Auto Store Fruit, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
 
 ## Launch
 
@@ -30,9 +30,9 @@ Feature modules initialize independently: a failure in Fruit, Raid, or another f
 - When Auto Farm Level is enabled at **Level 700+ in Sea 1**, the SeaUnlock state machine takes over: reads `DressrosaQuestProgress`, talks to Military Detective, obtains/equips `Key`, approaches the Ice Door at the configured position, and requests `UseKey` at a controlled interval. It waits for `UsedKey` / the open-door state, fights the live `Ice Admiral [Lv. 700] [Boss]` using the existing Fast Attack pipeline, returns to Military Detective after `KilledIceBoss`, then talks to Experienced Captain and invokes `TravelDressrosa`. It does not write local boss health or force `SimulationRadius`.
 - Auto Farm uses linear `TweenService` CFrame travel at **300 studs/s**, with rollback-aware retries. Movement preserves requested Vector3/CFrame target altitudes, including values below sea level; no global minimum-Y clamp is applied. A character-only `VectorForce` counteracts the player's weight for the full Auto Farm session, including travel and wait states; rigid `AlignPosition` holds the arrival point between moves. A failed tween pins the character where it stopped instead of releasing it to gravity. This does not change `Workspace.Gravity` or bypass server movement validation. Source-aware entrance routing and measured Sky portal behavior are preserved.
 
-## Kill Aura compatibility note
+## Raid Instant Kill scope
 
-The active project does not set enemy `Humanoid.Health` to zero locally. Fast Attack sends `RE/RegisterAttack` and `RE/RegisterHit`. Public Blox Fruits scripts were found that implement a separate Kill Aura by writing `Humanoid.Health = 0` on the client; Roblox documents `Humanoid.Health` as **Not Replicated**, so this can make an enemy appear dead locally without proving a server-credited kill. Do not run an unrelated Kill Aura alongside this script while diagnosing missing NPCs/rewards.
+The Raid module uses the user's tested client-side `Humanoid.Health = 0` behavior only for NPCs under `Workspace.Enemies` whose nearest `_WorldOrigin.Locations` marker is one of `Island 1`–`Island 5` and is within 1,050 studs. It does not send Fast Attack remotes, enlarge NPC parts, or force `SimulationRadius`. This is deliberately isolated from ordinary Auto Farm and Fast Attack. A local health write is not, by itself, proof of server kill credit or Fragment reward; verify the Raid counter and reward in a live server.
 
 ## 2. Fast Attack
 
@@ -101,21 +101,33 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 ### Normal chip preparation
 - The **Normal Raid type** dropdown uses `ReplicatedStorage.Raids.raids` and filters out every entry in `advancedRaids`. The fallback Normal list is Flame, Ice, Quake, Light, Dark, Spider, Magma, Buddha, and Sand.
 - **Advanced chip purchasing is not automated**: Phoenix, Dough, and every entry in `advancedRaids` are excluded from the dropdown and rejected by the purchase guard. Buy Advanced chips manually in-game.
-- **Preferred trade fruits** is a multi-select list populated from `CommF_:InvokeServer("GetFruits", false)`. Tap multiple rows to toggle `[x]` selections; Select all, Clear selection, and Done are available. Any listed physical fruit is eligible for a Normal chip. Auto Buy first uses a selected fruit already carried, otherwise it tries selected stored fruits in the order selected, loading only one.
-- **Auto Load** starts ON. When the preferred fruit is not already carried, it checks stored counts and calls the shared `LoadFruit` helper only when that fruit exists in storage. The Fruit module's item-quantity listener protects loaded-out fruits from the Auto Store worker.
+- **Preferred trade fruits** is a multi-select list populated from `CommF_:InvokeServer("GetFruits", false)`. Tap multiple rows to toggle selections; Select all, Clear selection, and Done are available. Any listed physical fruit is eligible for a Normal chip. Auto Buy first uses a selected fruit already carried, otherwise it tries selected stored fruits in selection order, loading only one.
+- **Auto Load** starts ON. When the preferred fruit is not already carried, the module checks stored counts and calls the shared `LoadFruit` helper only when that fruit exists in storage. The Fruit module's item-quantity listener protects loaded-out fruits from the Auto Store worker.
 - Before buying, a carried fruit that is not among the selections is offered to `StoreFruitTool`. If storage is full and **Allow Maxed Trade** is OFF, the unselected fruit is kept and Auto Buy uses Beli instead. Allow Maxed Trade starts OFF; when ON, another listed carried fruit may be traded instead.
 - **Auto Buy** is a persistent toggle. While ON, it requests a Normal chip only when no Special Microchip is in Backpack / Character; when a chip exists, it stays ON and waits until the chip is used.
-- Purchase priority: selected carried fruit, then selected stored fruit (when Auto Load is ON), then Beli if no selected physical fruit is available. Unselected carried fruits are stored first; if storage is full and Maxed Trade is OFF, it keeps that fruit and uses Beli instead.
-- Beli purchases are locally throttled for **2 hours** after an accepted currency purchase or a server cooldown response. The timestamp is saved and survives script reloads; the server remains authoritative for actual payment and cooldown.
-- Transient Raid checks, temporary server rejections, and Sea changes no longer turn Auto Buy OFF; it waits/retries. A confirmed-but-not-replicated purchase is held pending to avoid sending a duplicate request.
-- The Raid type, preferred fruit list and order, Auto Load, Allow Maxed Trade, Auto Buy, and Beli cooldown timestamp are saved in `MyBloxFruitScript_Settings.json`. Auto Buy resumes after reload when its saved preference is ON.
-- The fruit-loading pattern is `LoadFruit` followed by `RaidsNpc / Select`; the module does not force-equip fruit Tools. Advanced chip purchasing remains manual.
-- Auto Load defaults ON; Maxed Trade and Auto Buy default OFF on a fresh settings file.
+- Purchase priority is selected carried fruit, then selected stored fruit (when Auto Load is ON), then Beli if no selected physical fruit is available. Beli purchases are locally throttled for 2 hours after an accepted currency purchase or a server cooldown response. The timestamp is saved; the server remains authoritative.
+- Advanced chip purchase remains manual. The purchase flow is `LoadFruit` followed by `RaidsNpc / Select`; the module does not force-equip fruit Tools for the purchase step.
 
-The retired all-in-one Raid controller and complete pre-extraction integration snapshots remain under `archive/raid-legacy/`; they are not loaded by the active script.
+### Chip activation
+- **Auto Activate** starts OFF and is session-only. It waits for a Special Microchip in Backpack / Character, equips it, approaches the Sea-specific summon button, then calls the executor's `fireclickdetector` on its ClickDetector.
+- Sea 2 uses `Workspace.Map.CircleIsland.RaidSummon2`; Sea 3 uses `Workspace.Map["Boat Castle"].RaidSummon2`. The button is a ClickDetector interaction, not a `CommF_` Remote request.
+- The activation loop does not buy a chip. Enable **Auto Buy** separately when automatic purchasing is wanted. Activation retries are spaced by 14 seconds and wait while a Raid is active.
 
-**Not implemented in this stage:** summon activation, default Raid Instant Kill, AutoRaid movement across Islands 1–5, wave handling, and stopping after Fragment rewards. These remain separate later functions.
+### Auto Raid
+- **Auto Raid** starts OFF and is session-only. It waits for `ReplicatedStorage.Remotes.Raids` `StartTimer`, with `PlayerGui.Main.Timer.Visible` as a fallback state signal.
+- It reads `Workspace._WorldOrigin.Locations` markers named `Island 1`–`Island 5`. It selects the next island in index order that has living Raid NPCs, moves above the marker at **100 studs** elevation, and holds there before clearing that island's NPCs.
+- Only models in `Workspace.Enemies` whose nearest Raid marker is within **1,050 studs** are eligible. At the safe hover position it applies the tested local `Humanoid.Health = 0` method to living NPCs grouped under the current island marker. It rechecks for new waves every 0.2 seconds and advances when the current island has no living targets.
+- Auto Raid pauses Auto Farm through its normal state setter while the Raid is active and restores the previous Auto Farm state after `Finished`. Turning Auto Raid OFF stops its movement/clear loop; it does not force-stop the Raid itself.
 
+### Auto Awaken
+- **Auto Awaken** starts OFF and is session-only. After the Raid `Finished` event, it waits briefly for the game's completion/teleport sequence, calls `CommF_:InvokeServer("Awakener", "Check")`, then calls `("Awakener", "Awaken")` until the server stops returning success.
+- Each run is capped at 30 awaken attempts with a 0.25-second interval; turning the toggle OFF invalidates the worker. It can awaken available moves after every subsequent Raid finish while left ON.
+
+### Verification boundary
+- Chip preparation is statically checked against the existing Normal Raid purchase path. The Raid summon, island positioning, client-side HP clearing, server-side wave progression, Fragment reward, and actual awakening acceptance still require a live Roblox session. A client-side HP change alone does not prove the server credited a kill or awarded F.
+- Auto Activate, Auto Raid, and Auto Awaken are deliberately not persisted and always start OFF after reload. Auto Buy remains a saved preference.
+- The retired all-in-one Raid controller remains preserved under `archive/raid-legacy/`; only its state-event, marker, and ClickDetector patterns were referenced. Its old RegisterAttack/RegisterHit combat integration was not restored.
+ 
 ## Saved settings
 
 The main script stores these values in the executor file `MyBloxFruitScript_Settings.json`:
@@ -123,7 +135,7 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 - Attack interval and range.
 - Auto Stat batch size and stat priorities.
 - Farm weapon category, Bring Distance, Auto Haki, Walk on Water, manual Noclip, and Bring enabled preferences.
-- Raid type, selected trade fruits and order, Auto Load, Allow Maxed Trade, Auto Buy resume state, and Beli cooldown timestamp.
+- Raid type, selected trade fruits and order, Auto Load, Allow Maxed Trade, Auto Buy resume state, and Beli cooldown timestamp. Auto Activate, Auto Raid, and Auto Awaken are session-only and always start OFF.
 
 Settings version 8 reads versions 1–7 and adds saved Raid preferences and the Beli cooldown timestamp; version 7 introduced the paid Submarine route preference. The retired NPC immobilization preference remains removed. Legacy 300-stud Bring defaults are migrated to 200 only for pre-v4 files; custom distances remain unchanged.
 
@@ -157,7 +169,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 ## Runtime verification
 
-Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, or whether `TravelDressrosa` transfers the player. Full Raid-combat automation is not active; only the current Normal chip-preparation module runs. The retired all-in-one Raid controller is archival-only. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
+Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, or whether `TravelDressrosa` transfers the player. Raid summon acceptance, client-side NPC health writes, island progression, Fragment credit, and Awakener results also require live verification. The retired all-in-one Raid controller remains an archive-only reference; its former combat hooks were not restored. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
 
 ## 6. Remote Inspector / Logger
 
