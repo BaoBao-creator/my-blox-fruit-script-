@@ -238,7 +238,7 @@ return function(Context)
                 end
 
                 SetStatus("Planning shortest route to " .. Island.Name .. "...", false)
-                local Moved, MoveError = Movement.MoveTo(Island.Position, 300, false)
+                local Moved, MoveError = Movement.MoveTo(Island.Position, 220, false)
                 if not Moved then
                     return false, MoveError or "Movement was cancelled or rejected."
                 end
