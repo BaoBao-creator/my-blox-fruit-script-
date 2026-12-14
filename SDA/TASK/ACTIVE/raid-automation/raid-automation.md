@@ -37,7 +37,7 @@ Advanced chip purchasing remains manual-only.
 
 - Session-only; defaults OFF after every reload.
 - Raid state comes from `ReplicatedStorage.Remotes.Raids.OnClientEvent` (`StartTimer` / `Finished`) with `PlayerGui.Main.Timer.Visible` as a fallback.
-- Reads exact `Island 1`–`Island 5` markers from `Workspace._WorldOrigin.Locations`. Living NPCs under `Workspace.Enemies` are associated with their nearest marker only when the distance is at most 1,050 studs.
+- Reads `Island 1`–`Island 5` markers from `Workspace._WorldOrigin.Locations`, keeps markers within 4,500 studs of the player, then selects the highest numbered marker in range. This follows the descending `Island 5` to `Island 1` selector found in public Raid scripts and detects a newly exposed later island without toggling Auto Raid OFF/ON.
 - Moves to the current eligible island marker plus 100 studs vertically, using shared `Movement.MoveTo(..., 300, true)`. It waits until the character reaches the safe hover position before clearing the current island.
 - Applies `Humanoid.Health = 0` only to living NPCs grouped under the selected current Raid island. It does not send `RegisterAttack` / `RegisterHit`, change NPC part size/collision, or force `SimulationRadius`.
 - Rechecks every 0.2 seconds, advances in marker index order when the current island has no living targets, and holds the current island position while waiting for the next wave.
