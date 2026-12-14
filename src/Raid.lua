@@ -17,6 +17,7 @@ return function(Context)
 
     local CHIP_RETRY_INTERVAL = 30
     local CHIP_TOOL_WAIT = 8
+    local BELI_COOLDOWN_POLL = 10
 
     local NormalFallback = {
         "Flame", "Ice", "Quake", "Light", "Dark",
@@ -862,7 +863,11 @@ return function(Context)
                         AutoBuyNextAt = os.clock() + 1
                     elseif StateName == "cooldown" then
                         SetStatus(Message, true)
-                        AutoBuyNextAt = os.clock() + math.max(1, tonumber(RetrySeconds) or (2 * 60 * 60))
+                        -- Recheck periodically so a newly available selected fruit can bypass the Beli timer.
+                        AutoBuyNextAt = os.clock() + math.min(
+                            BELI_COOLDOWN_POLL,
+                            math.max(1, tonumber(RetrySeconds) or (2 * 60 * 60))
+                        )
                     else
                         SetStatus(Message, true)
                         AutoBuyNextAt = os.clock() + CHIP_RETRY_INTERVAL
