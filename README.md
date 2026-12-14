@@ -103,7 +103,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - **Advanced chip purchasing is not automated**: Phoenix, Dough, and every entry in `advancedRaids` are excluded from the dropdown and rejected by the purchase guard. Buy Advanced chips manually in-game.
 - **Preferred trade fruits** is a multi-select list populated from `CommF_:InvokeServer("GetFruits", false)`. Tap multiple rows to toggle `[x]` selections; Select all, Clear selection, and Done are available. Any listed physical fruit is eligible for a Normal chip. Auto Buy first uses a selected fruit already carried, otherwise it tries selected stored fruits in the order selected, loading only one.
 - **Auto Load** starts ON. When the preferred fruit is not already carried, it checks stored counts and calls the shared `LoadFruit` helper only when that fruit exists in storage. The Fruit module's item-quantity listener protects loaded-out fruits from the Auto Store worker.
-- Before buying, a carried fruit that is not among the selections is offered to `StoreFruitTool`. If storage is full, preparation stops by default. **Allow Maxed Trade** starts OFF; when enabled, another listed carried fruit may be traded instead.
+- Before buying, a carried fruit that is not among the selections is offered to `StoreFruitTool`. If storage is full and **Allow Maxed Trade** is OFF, the unselected fruit is kept and Auto Buy uses Beli instead. Allow Maxed Trade starts OFF; when ON, another listed carried fruit may be traded instead.
 - **Auto Buy** is a persistent toggle. While ON, it requests a Normal chip only when no Special Microchip is in Backpack / Character; when a chip exists, it stays ON and waits until the chip is used.
 - Purchase priority: selected carried fruit, then selected stored fruit (when Auto Load is ON), then Beli if no selected physical fruit is available. Unselected carried fruits are stored first; if storage is full and Maxed Trade is OFF, it keeps that fruit and uses Beli instead.
 - Beli purchases are locally throttled for **2 hours** after an accepted currency purchase or a server cooldown response. The timestamp is saved and survives script reloads; the server remains authoritative for actual payment and cooldown.
@@ -123,6 +123,7 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 - Attack interval and range.
 - Auto Stat batch size and stat priorities.
 - Farm weapon category, Bring Distance, Auto Haki, Walk on Water, manual Noclip, and Bring enabled preferences.
+- Raid type, selected trade fruits and order, Auto Load, Allow Maxed Trade, Auto Buy resume state, and Beli cooldown timestamp.
 
 Settings version 8 reads versions 1–7 and adds saved Raid preferences and the Beli cooldown timestamp; version 7 introduced the paid Submarine route preference. The retired NPC immobilization preference remains removed. Legacy 300-stud Bring defaults are migrated to 200 only for pre-v4 files; custom distances remain unchanged.
 
@@ -156,7 +157,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 ## Runtime verification
 
-Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, or whether `TravelDressrosa` transfers the player. No Raid automation is currently active; its previous implementation is archival-only. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
+Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, or whether `TravelDressrosa` transfers the player. Full Raid-combat automation is not active; only the current Normal chip-preparation module runs. The retired all-in-one Raid controller is archival-only. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
 
 ## 6. Remote Inspector / Logger
 
