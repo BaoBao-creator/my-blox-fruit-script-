@@ -63,7 +63,7 @@ Advanced chip purchasing remains manual-only.
 - PASS (static): preserved Normal Raid filtering and purchase guard still reject Advanced/unknown raid names.
 - PASS (static): preserved `GetFruits(false)`, ordered multi-select, Auto Load, store-full/Maxed Trade, selected-carried/stored/Beli purchase priority, one-chip pending guard, and persisted two-hour Beli cooldown.
 - PASS (static): Auto Activate equips a found Special Microchip, resolves Sea 2 / Sea 3 summon ClickDetector paths, uses `fireclickdetector`, and does not call the chip-purchase remote.
-- PASS (static): Auto Raid checks `StartTimer` / `Finished`, falls back to Main.Timer, reads only `Island 1`–`Island 5`, constrains candidate NPCs by nearest marker and 1,050-stud radius, waits for the elevated position, and does not route through FastAttack remotes.
+- PASS (static): Auto Raid checks `StartTimer` / `Finished`, falls back to Main.Timer, filters `Island 1`–`Island 5` markers within 4,500 studs, chooses the highest numbered active marker, scans nearby NPCs within 1,000 studs of the player, cancels stale movement when a later marker appears, uses 100-stud hover plus anti-gravity, and does not route through FastAttack remotes.
 - PASS (static): Auto Awaken calls `Awakener / Check` once and limits `Awakener / Awaken` to 30 attempts, stopping on non-success.
 - PASS (static): session-only toggles initialize OFF, are cancelled on reload, and do not add settings-file fields.
 - PASS (static): Auto Farm pause/resume setter is exported and cleared on reload.
