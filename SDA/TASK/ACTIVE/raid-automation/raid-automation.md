@@ -41,7 +41,7 @@ Advanced chip purchasing remains manual-only.
 - Moves to the current eligible island marker plus 100 studs vertically, using shared `Movement.MoveTo(..., 300, true)`. It waits until the character reaches the safe hover position before clearing the current island.
 - Applies `Humanoid.Health = 0` only to living NPCs grouped under the selected current Raid island. It does not send `RegisterAttack` / `RegisterHit`, change NPC part size/collision, or force `SimulationRadius`.
 - Rechecks every 0.2 seconds, advances in marker index order when the current island has no living targets, and holds the current island position while waiting for the next wave.
-- Detected Raid sessions pause Auto Farm through \`State.SetAutoFarmEnabled\` to prevent conflicting movement, then restore its prior enabled state after \`Finished\`. Turning Auto Raid OFF stops its clear/movement worker but does not cancel the game Raid.
+- Detected Raid sessions pause Auto Farm through `State.SetAutoFarmEnabled` to prevent conflicting movement. After `Finished`, Auto Awaken runs first when enabled, and the previous Auto Farm state is restored after the awaken worker ends; otherwise Auto Farm resumes immediately. Turning Auto Raid OFF stops its clear/movement worker but does not cancel the game Raid.
 - The local health write is the method the user explicitly tested. Roblox documents `Humanoid.Health` as Not Replicated; successful client-side writes do not by themselves prove server kill credit or Fragment reward.
 
 ### Auto Awaken
