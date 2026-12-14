@@ -1,5 +1,5 @@
 -- Blox Fruits | Normal Raid Chip Preparation
--- Automatically prepares Normal Raid chips only. Advanced Raid chips are manual-only.
+-- Raid controller: Normal chip preparation, summon activation, island clear, and awakening.
 
 return function(Context)
     local LocalPlayer = Context.LocalPlayer
