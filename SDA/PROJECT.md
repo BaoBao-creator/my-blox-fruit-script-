@@ -26,6 +26,8 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - `src/Config.lua` reads settings versions 1–6 and writes version 7, persisting the opt-in paid Submarine route preference alongside existing settings.
 - \`logger.lua\` remains standalone. It observes client-visible Remote API calls; it is not a raw packet capture.
 
+- `src/UI.lua` parents the shared `BFCoreUI` ScreenGui to `LocalPlayer.PlayerGui`, not `gethui()`. Game ModuleScript calls can reduce the current thread's access to the hidden `gethui()` tree; using PlayerGui keeps later feature-module UI creation accessible. Reload also removes stale BFCoreUI copies from PlayerGui, gethui(), and CoreGui.
+
 ## Settings persistence
 - Settings version 7 reads versions 1–6; paid Submarine routes default OFF and persist when changed. The retired NPC immobilization preference remains ignored and omitted from new files. Manual Noclip preference is persisted. Legacy 300-stud defaults from pre-v4 files migrate to 200.
 - The executor must expose both \`readfile\` and \`writefile\`; without them, features continue with in-memory/default settings.
@@ -56,7 +58,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 
 ## Loader lifecycle and safe reload
-- `main.lua` build `20261214-raid-init-guard-76` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
+- `main.lua` build `20261214-playergui-fix-77` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
 - Feature initializers run independently under protected calls. Failures are retained in `getgenv().BloxFruitInitErrors` / `BloxFruitInitStatus` and displayed on the affected Farm, Raid, or Fruit page; a Fruit Storage failure no longer prevents Raid or Auto Farm UI initialization.
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
 - `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopRaid` when present to stop the active Raid preparation worker or an older Raid worker plus `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
