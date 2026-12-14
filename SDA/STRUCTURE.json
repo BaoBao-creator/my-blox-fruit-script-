@@ -19,7 +19,7 @@
       "src/WeaponUtils.lua": "CORE",
       "src/Fruit.lua": "CORE",
       "src/Teleport.lua": "CORE",
-      "src/Raid.lua": "CORE"
+      "archive/raid-legacy": "LOW_PRIORITY"
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
@@ -43,7 +43,10 @@
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Provides Zioles Gacha and Auto Random Fruit plus event-driven Auto Store via Backpack/Character ChildAdded and ItemReplicationService quantity-change events, with load-out protection, 5-second fallback scans, capacity handling, and reusable Context.FruitStorage helpers.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel.",
-    "Raid.lua": "Sea 2/3 Raid state machine: RaidsNpc Check/Select chip access, configured FarmWeapon equip, Special Microchip equip and summon ClickDetector interaction, Raids StartTimer/Finished plus Timer fallback, Island 1-5 nearest-marker NPC filtering, shared FastAttack integration, Auto Farm pause/restore, 2-hour server cooldown backoff, and reload cleanup."
+    "Config": "Migrates and persists settings through version 7; on reload, stops a pre-reset legacy Raid controller only when its State.StopRaid cleanup hook still exists, then stops Misc, Movement, and Noclip before disconnecting tracked events.",
+    "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, an intentionally empty Raid page reserved for incremental rebuild, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
+    "FastAttack": "Runs automatically for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; contains no Raid-specific filter or activation hook.",
+    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, and delegates Level 700+ Sea 1 progression to SeaUnlock; has no Raid pause/resume integration."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
@@ -79,6 +82,22 @@
         "raid-automation": {
           "raid-automation.md": "Active Raid tab work; buy/equip/summon chip, detect Raid events and islands, classify NPCs by nearest Raid marker, and reuse server-validated FastAttack. Live chip, summon, wave, damage, and Fragment tests remain pending."
         }
+      }
+    }
+  },
+  "main": "Modular loader build 20261214-raid-tab-reset-72; loads active modules without the archived Raid controller, retains the blank Raid page, and uses cache-busted module downloads plus generation-token protection.",
+  "archive": {
+    "raid-legacy": {
+      "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
+      "src": {
+        "Raid.lua": "Complete archived Raid controller for chip access, equip/summon, state/island detection, target filtering, combat, UI, and cleanup."
+      },
+      "integrations": {
+        "main.lua": "Pre-extraction loader and Raid initialization diagnostic card.",
+        "UI.lua": "Pre-extraction shared UI source with Raid tab/page wiring.",
+        "FastAttack.lua": "Pre-extraction Fast Attack with Raid enable/filter and early-cycle hooks.",
+        "AutoFarm.lua": "Pre-extraction Auto Farm pause/resume hook used by Raid.",
+        "Config.lua": "Pre-extraction reload cleanup and legacy Raid state reset."
       }
     }
   }
