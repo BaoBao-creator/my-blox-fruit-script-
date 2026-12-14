@@ -45,3 +45,11 @@ These files are reference-only and are not loaded by the current script.
 
 ## Next step
 Wait for the user's first specific Raid function request. Implement only that function and its corresponding UI, then verify it before proceeding to the next function.
+
+## First requested function: automatic Raid NPC death without manual attacks
+- Request: make spawned Raid NPCs die automatically without the player having to attack.
+- Feasibility finding: a client-side assignment to NPC `Humanoid.Health` is not a server-credited kill because the property is not replicated from client to server. The Roblox replication model keeps server-authoritative game state on the server.
+- Confirmed project damage path: the active `FastAttack.lua` sends `RegisterAttack` and grouped `RegisterHit` requests. This remains a hit/damage path; it can be automated on NPC spawn but is not a no-damage kill.
+- No server-authorized instant-death remote or equivalent Blox Fruits mechanic has been verified. Do not add a fake local-death function or guess remote names/payloads.
+- Candidate implementation if the user accepts automated attacks: detect Raid NPCs as soon as they spawn and immediately pass valid targets into the existing server-hit pipeline, respecting normal attack range and target validation.
+- Verification: documentation reviewed; live server-credit behavior and any game-specific kill mechanism are NOT RUN / UNVERIFIED.
