@@ -104,10 +104,13 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - **Preferred trade fruits** is a multi-select list populated from `CommF_:InvokeServer("GetFruits", false)`. Tap multiple rows to toggle `[x]` selections; Select all, Clear selection, and Done are available. Any listed physical fruit is eligible for a Normal chip. Auto Buy first uses a selected fruit already carried, otherwise it tries selected stored fruits in the order selected, loading only one.
 - **Auto Load** starts ON. When the preferred fruit is not already carried, it checks stored counts and calls the shared `LoadFruit` helper only when that fruit exists in storage. The Fruit module's item-quantity listener protects loaded-out fruits from the Auto Store worker.
 - Before buying, a carried fruit that is not among the selections is offered to `StoreFruitTool`. If storage is full, preparation stops by default. **Allow Maxed Trade** starts OFF; when enabled, another listed carried fruit may be traded instead.
-- **Auto Buy** starts OFF. When enabled, it checks `RaidsNpc / Check`, then calls `RaidsNpc / Select` for the selected Normal Raid. It stops when one Special Microchip appears in Backpack or Character.
-- Without an eligible carried fruit, the Normal chip request uses the server's currency path (100,000 Beli); the server remains authoritative for the actual payment, cooldown, and resulting item.
-- The fruit-loading pattern is `LoadFruit` followed by `RaidsNpc / Select`; the module does not force-equip fruit Tools.
-- These controls are session-only. Auto Load defaults ON; Maxed Trade and Auto Buy default OFF.
+- **Auto Buy** is a persistent toggle. While ON, it requests a Normal chip only when no Special Microchip is in Backpack / Character; when a chip exists, it stays ON and waits until the chip is used.
+- Purchase priority: selected carried fruit, then selected stored fruit (when Auto Load is ON), then Beli if no selected physical fruit is available. Unselected carried fruits are stored first; if storage is full and Maxed Trade is OFF, it keeps that fruit and uses Beli instead.
+- Beli purchases are locally throttled for **2 hours** after an accepted currency purchase or a server cooldown response. The timestamp is saved and survives script reloads; the server remains authoritative for actual payment and cooldown.
+- Transient Raid checks, temporary server rejections, and Sea changes no longer turn Auto Buy OFF; it waits/retries. A confirmed-but-not-replicated purchase is held pending to avoid sending a duplicate request.
+- The Raid type, preferred fruit list and order, Auto Load, Allow Maxed Trade, Auto Buy, and Beli cooldown timestamp are saved in `MyBloxFruitScript_Settings.json`. Auto Buy resumes after reload when its saved preference is ON.
+- The fruit-loading pattern is `LoadFruit` followed by `RaidsNpc / Select`; the module does not force-equip fruit Tools. Advanced chip purchasing remains manual.
+- Auto Load defaults ON; Maxed Trade and Auto Buy default OFF on a fresh settings file.
 
 The retired all-in-one Raid controller and complete pre-extraction integration snapshots remain under `archive/raid-legacy/`; they are not loaded by the active script.
 
@@ -121,9 +124,9 @@ The main script stores these values in the executor file `MyBloxFruitScript_Sett
 - Auto Stat batch size and stat priorities.
 - Farm weapon category, Bring Distance, Auto Haki, Walk on Water, manual Noclip, and Bring enabled preferences.
 
-Settings version 7 reads versions 1–6 and adds the saved opt-in for paid Submarine routes; the retired NPC immobilization preference remains removed. Legacy 300-stud Bring defaults are migrated to 200 only for pre-v4 files; custom distances remain unchanged.
+Settings version 8 reads versions 1–7 and adds saved Raid preferences and the Beli cooldown timestamp; version 7 introduced the paid Submarine route preference. The retired NPC immobilization preference remains removed. Legacy 300-stud Bring defaults are migrated to 200 only for pre-v4 files; custom distances remain unchanged.
 
-The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF. Paid Submarine routing defaults OFF and can be enabled in Settings; when OFF, only free Submarine routes are eligible.
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF. Paid Submarine routing defaults OFF and can be enabled in Settings; Raid preferences and Auto Buy resume state are also saved.
 
 ## Runtime modules
 
