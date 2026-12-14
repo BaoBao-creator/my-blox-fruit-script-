@@ -176,8 +176,7 @@ return function(Env)
     -- Invalidate old workers before cleanup so no new cycles start during reload.
     State.Generation = (State.Generation or 0) + 1
 
-    -- Compatibility cleanup: stop a Raid controller left by a pre-reset build on the first reload.
-    -- The current loader does not load or register a Raid controller.
+    -- Stop active Raid workers before shared modules disconnect and the UI is rebuilt.
     -- Then stop active movement/misc systems before disconnecting their shared events.
     if type(State.StopRaid) == "function" then
         pcall(State.StopRaid)
@@ -196,6 +195,7 @@ return function(Env)
     end
 
     State.StopRaid = nil
+    State.SetAutoFarmEnabled = nil
     State.RaidAutomationEnabled = false
     State.RaidAttackEnabled = false
     State.RaidTargetFilter = nil
