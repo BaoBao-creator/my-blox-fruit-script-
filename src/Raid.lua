@@ -21,6 +21,7 @@ return function(Context)
     local RAID_WORK_INTERVAL = 0.2
     local SUMMON_RETRY_INTERVAL = 14
     local RAID_SUMMON_START_TIMEOUT = 30
+    local RAID_SUMMON_STREAM_TIMEOUT = 15
     local RAID_EXIT_RETURN_RADIUS = 800
     local RAID_EXIT_TELEPORT_STEP = 500
     local RAID_EXIT_TELEPORT_DISTANCE = 900
@@ -1044,6 +1045,18 @@ return function(Context)
         return Targets
     end
 
+    local RAID_SUMMON_APPROACH = {
+        [2] = {
+            Name = "Hot and Cold Raid area",
+            Position = Vector3.new(-6438.73535, 250.645355, -4501.50684),
+        },
+        [3] = {
+            Name = "Castle on the Sea Raid area",
+            Position = Vector3.new(-5017.40869, 314.844055, -2823.0127),
+            Entrance = Vector3.new(-5075.50927734375, 314.5155029296875, -3150.0224609375),
+        },
+    }
+
     local function GetSummonClickDetector()
         local SeaId = GetSeaId()
         local Map = Workspace:FindFirstChild("Map")
@@ -1085,6 +1098,86 @@ return function(Context)
         -- Use the ClickDetector's actual BasePart/ancestor as the target,
         -- not the Raid island origin or an assumed button coordinate.
         return Detector, Part.Position, Part
+    end
+
+    local function MoveToRaidSummonArea(Token)
+        local SeaId = GetSeaId()
+        local Approach = RAID_SUMMON_APPROACH[SeaId]
+        if not Approach then
+            return false, "Auto Activate supports only Sea 2 and Sea 3."
+        end
+
+        if not Movement or type(Movement.MoveTo) ~= "function"
+            or type(Movement.GetRoot) ~= "function" then
+            return false, "Movement module is unavailable."
+        end
+
+        if SeaId == 3 and Approach.Entrance then
+            -- Castle on the Sea is approached through the game's entrance gate
+            -- before the short final flight to the Raid summon platform.
+            SetStatus("Auto Activate • requesting the Castle on the Sea entrance...")
+            pcall(function()
+                CommF:InvokeServer("requestEntrance", Approach.Entrance)
+            end)
+            task.wait(0.35)
+        end
+
+        if not AutoActivateEnabled
+            or AutoActivateToken ~= Token
+            or not IsCurrentGeneration() then
+            return false, "Auto Activate stopped before reaching the Raid area."
+        end
+
+        local Root = Movement.GetRoot()
+        if not Root then
+            return false, "Character root is unavailable."
+        end
+
+        if (Root.Position - Approach.Position).Magnitude > 12 then
+            SetStatus("Auto Activate • flying to " .. Approach.Name .. "...")
+            SummonMovementOwned = true
+            local Moved, MoveError = Movement.MoveTo(Approach.Position, 220, true)
+            if not Moved then
+                return false, "Could not reach " .. Approach.Name .. ": " .. tostring(MoveError)
+            end
+        else
+            Movement.HoldPosition(Approach.Position)
+        end
+
+        return true, Approach
+    end
+
+    local function WaitForSummonClickDetector(Token, Approach)
+        local Deadline = os.clock() + RAID_SUMMON_STREAM_TIMEOUT
+        local LastMessageAt = 0
+        local LastError = nil
+
+        repeat
+            if not AutoActivateEnabled
+                or AutoActivateToken ~= Token
+                or not IsCurrentGeneration()
+                or IsRaidActive() then
+                return nil, nil, nil, "Auto Activate stopped while waiting for the summon button."
+            end
+
+            local Detector, ButtonPosition, ButtonPart = GetSummonClickDetector()
+            if Detector then
+                return Detector, ButtonPosition, ButtonPart
+            end
+
+            LastError = ButtonPosition
+            if os.clock() - LastMessageAt >= 1 then
+                SetStatus("Auto Activate • reached " .. Approach.Name
+                    .. " • waiting for RaidSummon2.Button.Main.ClickDetector...")
+                LastMessageAt = os.clock()
+            end
+            task.wait(0.25)
+        until os.clock() >= Deadline
+
+        return nil, nil, nil, "Reached " .. Approach.Name
+            .. " but the summon button did not appear after "
+            .. tostring(RAID_SUMMON_STREAM_TIMEOUT) .. " seconds. Last lookup: "
+            .. tostring(LastError)
     end
 
     local function CacheRaidReturnPosition()
@@ -1169,11 +1262,6 @@ return function(Context)
 
         task.spawn(function()
             local CallOk, Activated, Message = pcall(function()
-                local Detector, ButtonPosition, ButtonPart = GetSummonClickDetector()
-                if not Detector then
-                    return false, ButtonPosition
-                end
-
                 local Equipped, EquipError = EquipChip()
                 if not Equipped then
                     return false, EquipError
@@ -1185,14 +1273,30 @@ return function(Context)
                 end
 
                 PauseAutoFarmForRaid()
+
+                -- First fly to the actual Raid hub for this Sea. Only then look
+                -- for the streamed summon button; do not require it from far away.
+                local ReachedArea, ApproachOrError = MoveToRaidSummonArea(Token)
+                if not ReachedArea then
+                    return false, ApproachOrError
+                end
+
+                local Detector, ButtonPosition, ButtonPart, DetectorError =
+                    WaitForSummonClickDetector(Token, ApproachOrError)
+                if not Detector then
+                    return false, DetectorError
+                end
+
+                Root = Movement.GetRoot()
+                if not Root then
+                    return false, "Character root is unavailable after reaching the Raid area."
+                end
+
                 if (ButtonPosition - Root.Position).Magnitude > 8 then
-                    if not Movement or type(Movement.MoveTo) ~= "function" then
-                        return false, "Movement module is unavailable."
-                    end
-                    SetStatus("Auto Activate • target "
+                    SetStatus("Auto Activate • found "
                         .. ButtonPart:GetFullName()
                         .. " at " .. tostring(ButtonPosition)
-                        .. " • moving to ClickDetector range.")
+                        .. " • moving into ClickDetector range.")
                     SummonMovementOwned = true
                     local Moved, MoveError = Movement.MoveTo(
                         ButtonPosition + Vector3.new(0, 3, 0),
