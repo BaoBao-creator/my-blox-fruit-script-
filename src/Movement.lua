@@ -401,6 +401,7 @@ return function(Context)
     local HoverAlignPosition = nil
     local HoverTarget = nil
     local AutoFarmFlightEnabled = false
+    local RaidFlightStabilizationEnabled = false
     local AntiGravityRoot = nil
     local AntiGravityAttachment = nil
     local AntiGravityForce = nil
@@ -504,6 +505,24 @@ return function(Context)
 
         ReleaseAntiGravity()
         return true
+    end
+
+    local function SetRaidFlightStabilization(Enabled)
+        RaidFlightStabilizationEnabled = Enabled == true
+        if not RaidFlightStabilizationEnabled then
+            return true
+        end
+
+        SetAutoFarmFlight(true)
+        local Root = GetRoot()
+        if Root and Root.Parent then
+            pcall(function()
+                Root.AssemblyLinearVelocity = Vector3.zero
+                Root.AssemblyAngularVelocity = Vector3.zero
+            end)
+            return true
+        end
+        return false
     end
 
     local function ReleaseHover()
@@ -1417,6 +1436,22 @@ return function(Context)
             EnsureAntiGravity()
         end
 
+        if RaidFlightStabilizationEnabled then
+            local Root = GetRoot()
+            if Root and Root.Parent then
+                -- Velocity damping keeps the player stationary while still allowing
+                -- the server to move the character by setting its CFrame for return teleport.
+                pcall(function()
+                    if Root.AssemblyLinearVelocity.Magnitude > 0.05 then
+                        Root.AssemblyLinearVelocity = Vector3.zero
+                    end
+                    if Root.AssemblyAngularVelocity.Magnitude > 0.05 then
+                        Root.AssemblyAngularVelocity = Vector3.zero
+                    end
+                end)
+            end
+        end
+
         if not HoverTarget then
             return
         end
@@ -1450,6 +1485,7 @@ return function(Context)
         MoveTo = MoveTo,
         Stop = Stop,
         SetAutoFarmFlight = SetAutoFarmFlight,
+        SetRaidFlightStabilization = SetRaidFlightStabilization,
         HoldPosition = HoldPosition,
         HoldAltitude = HoldAltitude,
         ReleaseHover = ReleaseHover,
