@@ -28,9 +28,9 @@ Reload downloads the latest loader and all modules, invalidates the old generati
 - When Auto Farm Level is enabled at **Level 700+ in Sea 1**, the SeaUnlock state machine takes over: reads `DressrosaQuestProgress`, talks to Military Detective, obtains/equips `Key`, approaches the Ice Door at the configured position, and requests `UseKey` at a controlled interval. It waits for `UsedKey` / the open-door state, fights the live `Ice Admiral [Lv. 700] [Boss]` using the existing Fast Attack pipeline, returns to Military Detective after `KilledIceBoss`, then talks to Experienced Captain and invokes `TravelDressrosa`. It does not write local boss health or force `SimulationRadius`.
 - Auto Farm uses linear `TweenService` CFrame travel at **300 studs/s**, with rollback-aware retries. Movement preserves requested Vector3/CFrame target altitudes, including values below sea level; no global minimum-Y clamp is applied. A character-only `VectorForce` counteracts the player's weight for the full Auto Farm session, including travel and wait states; rigid `AlignPosition` holds the arrival point between moves. A failed tween pins the character where it stopped instead of releasing it to gravity. This does not change `Workspace.Gravity` or bypass server movement validation. Source-aware entrance routing and measured Sky portal behavior are preserved.
 
-## Kill Aura compatibility note
+## Raid instant-kill behavior
 
-The active project does not set enemy `Humanoid.Health` to zero locally. Fast Attack sends `RE/RegisterAttack` and `RE/RegisterHit`. Public Blox Fruits scripts were found that implement a separate Kill Aura by writing `Humanoid.Health = 0` on the client; Roblox documents `Humanoid.Health` as **Not Replicated**, so this can make an enemy appear dead locally without proving a server-credited kill. Do not run an unrelated Kill Aura alongside this script while diagnosing missing NPCs/rewards.
+Raid Instant Kill is a separate Raid-only function. It writes `Humanoid.Health = 0` for living NPCs assigned to the current Raid island; it does not send `RE/RegisterAttack` / `RE/RegisterHit` and does not force `SimulationRadius`. The user tested the single-NPC method in a live session: after leading an NPC away from its spawn and setting its health to zero, it returned to its spawn rather than remaining at the moved position. This is game-specific observed behavior, not a general Roblox guarantee. Full Raid-wave handling and actual Raid Fragment credit still need live verification.
 
 ## 2. Fast Attack
 
@@ -94,11 +94,18 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - Base storage is one copy of each fruit. The server's numeric `StoreFruit` response gives the per-fruit capacity when that type is full; Auto Store remembers that capacity and skips further copies of that type. Quantity-change events refresh the local count so loading a fruit frees the slot correctly. The repeatable `+1 Fruit Storage` product increases capacity by one for every fruit per purchase. Auto Store never purchases it.
 - Reusable helpers are exposed as `Context.FruitStorage` (`GetStoredFruits`, `GetStoredFruitCounts`, `GetCarriedFruits`, `StoreFruitTool`, and `LoadStoredFruit`); only the Auto Store toggle is shown in the UI.
 
-## 7. Raid (reserved)
+## 7. Raid
 
-The Raid tab remains visible in the shared UI but is intentionally empty. The previous Raid implementation has been removed from the active loader so the tab can be rebuilt function-by-function from a clean state.
+### Instant Kill
+- The Raid tab contains **Instant Kill**, default OFF. Enable it before or during a Raid; disable it to stop.
+- It activates only while a Raid is detected through `ReplicatedStorage.Remotes.Raids` (`StartTimer` / `Finished`), with `PlayerGui.Main.Timer.Visible` as a fallback when the event state is unavailable.
+- It finds the current Raid island using `Workspace._WorldOrigin.Locations["Island 1".."Island 5"]`, assigns NPCs to their nearest marker, and handles the active island's living NPCs only.
+- The scan runs every 0.12 seconds and also reacts to `Workspace.Enemies.ChildAdded`, so newly spawned wave NPCs are processed without manual attacks.
+- The function sets each target NPC's `Humanoid.Health = 0`. It does not call damage remotes, equip a weapon, move the player, or change SimulationRadius.
+- The single-NPC behavior was confirmed by the user's live test, but automatic handling of full Raid waves and the actual Fragment reward remain **NOT RUN / UNVERIFIED**.
 
-The complete previous controller and full-file snapshots of every shared module it was integrated with are preserved in the archive/raid-legacy/ folder. Files in that archive are reference material only and are not loaded at runtime.
+The retired all-in-one Raid controller and its full pre-extraction integration snapshots remain under `archive/raid-legacy/`; the archive is not loaded by the active script.
+
 
 ## Saved settings
 
@@ -131,7 +138,8 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, event-driven Auto Store Fruit with a periodic inventory fallback, and reusable storage inventory/store/load helpers.
 - `FastAttack.lua` — target-name-driven quest hits and manual standalone attack for up to 10 living in-range targets.
-- The previous Raid controller and its pre-extraction integration snapshots are preserved under archive/raid-legacy/; they are not loaded by main.lua.
+- `Raid.lua` — Raid event detection, current Raid-island NPC filtering, and the opt-in Instant Kill loop.
+- The retired all-in-one Raid controller and its pre-extraction integration snapshots are preserved under archive/raid-legacy/; they are not loaded by main.lua.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation on the Misc page.
 
@@ -139,7 +147,7 @@ Keep the folder structure intact. The executor must support `game:HttpGet` and `
 
 ## Runtime verification
 
-Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, or whether `TravelDressrosa` transfers the player. No Raid automation is currently active; its previous implementation is archival-only. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
+Static source review cannot verify server-side quest flags, whether Military Detective awards the Key, whether `UseKey` opens the door, Ice Admiral damage credit, or whether `TravelDressrosa` transfers the player. Raid Instant Kill is active in the loader; full Raid-wave and Fragment-credit behavior still requires live testing. The Remote Inspector's **SEND OFF** mode suppresses captured Remote calls instead of forwarding them; disable the inspector or turn SEND ON before testing Sea 2 progression, or `DressrosaQuestProgress`, `UseKey`, and travel requests may be blocked. Executors without `queue_on_teleport` may require auto-execute support or a manual loader rerun after teleport. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
 
 ## 6. Remote Inspector / Logger
 
