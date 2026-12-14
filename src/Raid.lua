@@ -415,15 +415,22 @@ return function(Context)
                     local PriceIsValid = Price ~= nil
                         and (not IsAdvancedRaid(SelectedRaid) or Price >= ADVANCED_FRUIT_MIN_PRICE)
 
-                    if AllowMaxedTrade and PriceIsValid then
-                        SetStatus("Storage is full. Override is using " .. tostring(Entry.Name)
-                            .. " instead of the preferred trade fruit.")
-                        return Entry.Name
+                    if AllowMaxedTrade then
+                        if PriceIsValid then
+                            SetStatus("Storage is full. Override is trading " .. tostring(Entry.Name)
+                                .. " instead of the preferred trade fruit.")
+                            return Entry.Name
+                        end
+
+                        -- This carried fruit does not meet the Advanced Raid trade threshold.
+                        -- Leave it untouched and allow the server's currency option instead.
+                        SetStatus("Storage is full and the carried fruit is below the Advanced Raid trade value. Proceeding with currency.")
+                        return "__USE_CURRENCY__"
                     end
 
                     return nil, "Storage is full for " .. tostring(StorageKey or Entry.Name)
                         .. " (capacity " .. tostring(Detail) .. "). "
-                        .. "Enable the maxed-fruit override only if you accept trading this fruit."
+                        .. "Enable Allow Maxed Trade to continue with the carried fruit or currency."
                 else
                     return nil, "Could not store " .. tostring(Entry.Name) .. ": "
                         .. tostring(Detail or StateName)
@@ -443,6 +450,9 @@ return function(Context)
         local OverrideName, StoreError = StoreUnselectedCarriedFruits()
         if OverrideName == nil and StoreError then
             return nil, StoreError
+        end
+        if OverrideName == "__USE_CURRENCY__" then
+            return nil
         end
         if type(OverrideName) == "string" then
             return OverrideName
@@ -595,12 +605,12 @@ return function(Context)
         UpdateToggleButton(
             MaxedTradeButton,
             AllowMaxedTrade,
-            "Maxed Trade: ON",
-            "Maxed Trade: OFF"
+            "Allow Maxed Trade: ON",
+            "Allow Maxed Trade: OFF"
         )
         SetStatus(AllowMaxedTrade
-            and "Maxed Trade override ON. A different carried fruit may be traded if storage is full and its value is eligible."
-            or "Maxed Trade override OFF. If an unselected carried fruit cannot be stored, Auto Buy stops.")
+            and "Allow Maxed Trade ON. If storage is full, a valid carried fruit may be traded; an ineligible fruit is left untouched and currency is used."
+            or "Allow Maxed Trade OFF. If an unselected carried fruit cannot be stored, Auto Buy stops.")
     end
 
     local function SetAutoBuy(Enabled, Reason)
@@ -788,7 +798,7 @@ return function(Context)
         Size = UDim2.new(1, -24, 0, 32),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
-        Text = "Maxed Trade: OFF",
+        Text = "Allow Maxed Trade: OFF",
         TextColor3 = UI.Colors.Muted,
         TextSize = 10,
         Font = Enum.Font.GothamSemibold,
@@ -801,7 +811,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 328),
         Size = UDim2.new(1, -24, 0, 24),
         BackgroundTransparency = 1,
-        Text = "Use a different carried fruit only when its storage is full and its trade value is valid.",
+        Text = "When storage is full, ON allows a valid carried fruit to be traded or uses currency if that fruit is not eligible.",
         TextColor3 = UI.Colors.Muted,
         TextSize = 8,
         Font = Enum.Font.Gotham,
