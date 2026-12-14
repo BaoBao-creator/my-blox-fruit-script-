@@ -59,21 +59,40 @@ return function(Context)
         NormalRaidSet[Name] = true
     end
 
-    local SelectedRaid = NormalRaids[1] or "Flame"
+    local SavedRaidSettings = type(Context.Config) == "table"
+        and type(Context.Config.RaidSettings) == "table"
+        and Context.Config.RaidSettings or {}
+    local SavedFruitList = type(SavedRaidSettings.SelectedFruits) == "table"
+        and SavedRaidSettings.SelectedFruits or {}
+
+    local SelectedRaid = NormalRaidSet[SavedRaidSettings.SelectedRaid]
+        and SavedRaidSettings.SelectedRaid or NormalRaids[1] or "Flame"
     local SelectedFruits = {}
     local SelectedFruitOrder = {}
-    local FruitSelectionInitialized = false
+    for _, Name in ipairs(SavedFruitList) do
+        if type(Name) == "string" and Name ~= "" and not SelectedFruits[Name] then
+            SelectedFruits[Name] = true
+            SelectedFruitOrder[#SelectedFruitOrder + 1] = Name
+        end
+    end
+    local FruitSelectionInitialized = SavedRaidSettings.FruitSelectionInitialized == true
     local FruitCatalogue = {}
     local FruitByName = {}
     local FruitCatalogueReady = false
     local FruitCatalogueError = nil
 
-    local AutoLoadFruit = true
-    local AllowMaxedTrade = false
-    local AutoBuyEnabled = false
+    local AutoLoadFruit = type(SavedRaidSettings.AutoLoadFruit) == "boolean"
+        and SavedRaidSettings.AutoLoadFruit or true
+    local AllowMaxedTrade = SavedRaidSettings.AllowMaxedTrade == true
+    local AutoBuyEnabled = SavedRaidSettings.AutoBuyEnabled == true
     local AutoBuyToken = 0
     local AutoBuyBusy = false
     local AutoBuyNextAt = 0
+    local BeliCooldownUntil = math.max(0, math.floor(tonumber(SavedRaidSettings.BeliCooldownUntil) or 0))
+    local PurchasePending = false
+    local PendingPurchaseUsesBeli = false
+    local PendingFruitLoadName = nil
+    local AutoBuyPauseReason = nil
     local RaidEventState = nil
 
     local Card
@@ -163,6 +182,34 @@ return function(Context)
         return Result
     end
 
+    local function SaveRaidSettings()
+        if type(Context.Config) ~= "table" then
+            return false
+        end
+
+        local SavedFruits = {}
+        for _, Name in ipairs(SelectedFruitOrder) do
+            if IsFruitSelected(Name) then
+                SavedFruits[#SavedFruits + 1] = Name
+            end
+        end
+
+        Context.Config.RaidSettings = {
+            SelectedRaid = SelectedRaid,
+            SelectedFruits = SavedFruits,
+            FruitSelectionInitialized = FruitSelectionInitialized,
+            AutoLoadFruit = AutoLoadFruit,
+            AllowMaxedTrade = AllowMaxedTrade,
+            AutoBuyEnabled = AutoBuyEnabled,
+            BeliCooldownUntil = BeliCooldownUntil,
+        }
+
+        if type(Context.SaveSettings) == "function" then
+            return Context.SaveSettings()
+        end
+        return false
+    end
+
     local function UpdateFruitButton()
         if not FruitButton or not FruitButton.Parent then
             return
@@ -207,6 +254,7 @@ return function(Context)
         end
 
         UpdateFruitButton()
+        SaveRaidSettings()
     end
 
     local function ClosePopups()
@@ -463,9 +511,9 @@ return function(Context)
                         return "__USE_CURRENCY__"
                     end
 
-                    return nil, "Storage is full for " .. tostring(StorageKey or Entry.Name)
-                        .. " (capacity " .. tostring(Detail) .. "). "
-                        .. "Enable Allow Maxed Trade to continue with the carried fruit or currency."
+                    SetStatus("Storage is full for " .. tostring(StorageKey or Entry.Name)
+                        .. ". Keeping that fruit and using the Beli purchase path.")
+                    return "__USE_CURRENCY__"
                 else
                     return nil, "Could not store " .. tostring(Entry.Name) .. ": "
                         .. tostring(Detail or StateName)
@@ -486,6 +534,20 @@ return function(Context)
         local Carried, ReadError = GetCarriedFruits()
         if not Carried then
             return nil, "Cannot read carried fruits: " .. tostring(ReadError)
+        end
+
+        if PendingFruitLoadName then
+            local PendingName = PendingFruitLoadName
+            if not IsFruitSelected(PendingName) then
+                PendingFruitLoadName = nil
+            else
+                if FindCarriedFruit(PendingName, Carried) then
+                    PendingFruitLoadName = nil
+                    return PendingName
+                end
+                return nil, "LoadFruit was accepted for " .. PendingName
+                    .. "; waiting for its Tool to replicate before continuing."
+            end
         end
 
         -- A selected fruit already in Backpack / Character is always preferred.
@@ -540,8 +602,9 @@ return function(Context)
                     if Appeared then
                         return Name
                     end
+                    PendingFruitLoadName = Name
                     return nil, "LoadFruit was accepted for " .. Name
-                        .. " but its Tool did not appear. Stopped to avoid another load request."
+                        .. " but its Tool has not appeared yet. Waiting instead of sending another load request."
                 end
 
                 local Appeared = WaitForFruit(Name, true, 2)
@@ -574,23 +637,34 @@ return function(Context)
             and type(Context.Movement.GetSeaId) == "function"
             and Context.Movement.GetSeaId()
         if SeaId ~= 2 and SeaId ~= 3 then
-            return "stop", "Normal Raid chips can only be prepared in Sea 2 or Sea 3."
+            return "wait", "Auto Buy is waiting for Sea 2 or Sea 3."
         end
 
         local CheckOk, CheckError = CheckRaidNpc()
         if not CheckOk then
-            return "stop", CheckError
+            return "retry", CheckError
         end
 
         local TradeFruit, PrepareError = PrepareTradeFruit()
         if PrepareError then
-            return "stop", PrepareError
+            if string.find(PrepareError, "waiting for its Tool to replicate", 1, true) then
+                return "wait", PrepareError
+            end
+            return "retry", PrepareError
         end
 
-        if TradeFruit then
-            SetStatus("Preferred trade fruit ready: " .. TradeFruit .. ". Requesting " .. SelectedRaid .. " chip...")
+        local UsingBeli = TradeFruit == nil
+        if UsingBeli then
+            local Remaining = BeliCooldownUntil - os.time()
+            if Remaining > 0 then
+                return "cooldown",
+                    "Beli purchase is on cooldown. Next currency attempt in about "
+                        .. tostring(math.ceil(Remaining / 60)) .. " minute(s).",
+                    Remaining
+            end
+            SetStatus("No selected physical fruit available. Requesting Normal chip using 100,000 Beli...")
         else
-            SetStatus("No eligible physical fruit available. Requesting Normal chip using 100,000 Beli...")
+            SetStatus("Preferred trade fruit ready: " .. TradeFruit .. ". Requesting " .. SelectedRaid .. " chip...")
         end
 
         local Ok, Result = pcall(function()
@@ -602,25 +676,41 @@ return function(Context)
         end
 
         if Result == 1 or Result == true then
+            if UsingBeli then
+                BeliCooldownUntil = os.time() + (2 * 60 * 60)
+                SaveRaidSettings()
+            end
+            PendingPurchaseUsesBeli = UsingBeli
             local Chip = WaitForChip(CHIP_TOOL_WAIT)
             if Chip then
-                return "complete", "Received Special Microchip for " .. SelectedRaid .. "."
+                PendingPurchaseUsesBeli = false
+                return "complete", "Received Special Microchip for " .. SelectedRaid .. ". Auto Buy remains ON."
             end
-            return "pending", "Server accepted the request, but Special Microchip has not appeared yet. No duplicate request will be sent."
+            return "pending", "Server accepted the request, but Special Microchip has not appeared yet. Waiting to avoid a duplicate purchase."
         end
 
         if Result == 0 then
-            return "stop", "Server rejected the purchase. Hosting a Raid requires level 1100."
+            return "retry", "Server rejected the purchase. Check Raid access and the 100,000 Beli balance."
         end
 
         if type(Result) == "string" then
             local Lower = string.lower(Result)
-            if string.find(Lower, "2 hour", 1, true)
+            local IsCooldown = string.find(Lower, "2 hour", 1, true)
+                or string.find(Lower, "two hour", 1, true)
                 or string.find(Lower, "every 2", 1, true)
-                or string.find(Lower, "cooldown", 1, true) then
-                return "cooldown", Result
+                or string.find(Lower, "once every two", 1, true)
+                or string.find(Lower, "120 minute", 1, true)
+                or string.find(Lower, "cooldown", 1, true)
+
+            if IsCooldown then
+                if UsingBeli then
+                    BeliCooldownUntil = os.time() + (2 * 60 * 60)
+                    SaveRaidSettings()
+                    return "cooldown", Result, 2 * 60 * 60
+                end
+                return "retry", "Server temporarily rejected the fruit trade: " .. Result
             end
-            return "stop", Result
+            return "retry", Result
         end
 
         return "retry", "RaidsNpc Select returned: " .. tostring(Result)
@@ -639,6 +729,7 @@ return function(Context)
 
     local function SetAutoLoadFruit(Enabled)
         AutoLoadFruit = Enabled == true
+        SaveRaidSettings()
         UpdateToggleButton(
             AutoLoadButton,
             AutoLoadFruit,
@@ -654,6 +745,7 @@ return function(Context)
 
     local function SetAllowMaxedTrade(Enabled)
         AllowMaxedTrade = Enabled == true
+        SaveRaidSettings()
         UpdateToggleButton(
             MaxedTradeButton,
             AllowMaxedTrade,
@@ -662,13 +754,18 @@ return function(Context)
         )
         SetStatus(AllowMaxedTrade
             and "Allow Maxed Trade ON. If storage is full, another listed physical fruit may be traded instead."
-            or "Allow Maxed Trade OFF. If an unselected carried fruit cannot be stored, Auto Buy stops.")
+            or "Allow Maxed Trade OFF. If storage is full, keep unselected fruit and use Beli instead.")
     end
 
-    local function SetAutoBuy(Enabled, Reason)
+    local function SetAutoBuy(Enabled, Reason, SavePreference)
         AutoBuyEnabled = Enabled == true
         AutoBuyToken = AutoBuyToken + 1
         State.RaidAutoBuyEnabled = AutoBuyEnabled
+
+        if SavePreference ~= false then
+            SaveRaidSettings()
+        end
+
         UpdateToggleButton(
             AutoBuyButton,
             AutoBuyEnabled,
@@ -677,6 +774,10 @@ return function(Context)
         )
 
         if not AutoBuyEnabled then
+            PurchasePending = false
+            PendingPurchaseUsesBeli = false
+            PendingFruitLoadName = nil
+            AutoBuyPauseReason = nil
             if Reason then
                 SetStatus(Reason)
             elseif LastStatus == "" then
@@ -685,19 +786,9 @@ return function(Context)
             return
         end
 
-        if GetChipTool() then
-            SetAutoBuy(false, "One Special Microchip is already in Backpack / Character.")
-            return
-        end
-
-        if not FruitCatalogueReady then
-            SetAutoBuy(false, "Fruit catalogue is not ready: " .. tostring(FruitCatalogueError or "loading"))
-            return
-        end
-
         AutoBuyNextAt = 0
         local Token = AutoBuyToken
-        SetStatus("Auto Buy ON. Preparing one Special Microchip...")
+        SetStatus(Reason or "Auto Buy ON. It will buy only while no Special Microchip is held.")
 
         task.spawn(function()
             while AutoBuyEnabled
@@ -705,17 +796,46 @@ return function(Context)
                 and IsCurrentGeneration() do
 
                 if GetChipTool() then
-                    SetAutoBuy(false, "One Special Microchip received. Auto Buy stopped.")
-                    break
-                end
+                    PurchasePending = false
+                    PendingPurchaseUsesBeli = false
+                    if AutoBuyPauseReason ~= "chip" then
+                        SetStatus("Special Microchip is in Backpack / Character. Auto Buy stays ON and waits until it is used.")
+                    end
+                    AutoBuyPauseReason = "chip"
+                    AutoBuyNextAt = os.clock() + 1
 
-                if os.clock() >= AutoBuyNextAt and not AutoBuyBusy then
+                elseif PurchasePending then
+                    if PendingPurchaseUsesBeli
+                        and BeliCooldownUntil > 0
+                        and os.time() >= BeliCooldownUntil then
+                        PurchasePending = false
+                        PendingPurchaseUsesBeli = false
+                        AutoBuyPauseReason = nil
+                        AutoBuyNextAt = 0
+                        SetStatus("Beli cooldown expired and no chip appeared. Auto Buy is retrying.")
+                    else
+                        if AutoBuyPauseReason ~= "pending" then
+                            SetStatus("A purchase was accepted but its chip is not visible yet. Waiting to avoid duplicate purchases.")
+                        end
+                        AutoBuyPauseReason = "pending"
+                    end
+
+                elseif not FruitCatalogueReady then
+                    if AutoBuyPauseReason ~= "catalogue" then
+                        SetStatus("Auto Buy is ON and waiting for the fruit catalogue: "
+                            .. tostring(FruitCatalogueError or "loading") .. ".")
+                    end
+                    AutoBuyPauseReason = "catalogue"
+
+                elseif os.clock() >= AutoBuyNextAt and not AutoBuyBusy then
+                    AutoBuyPauseReason = nil
                     AutoBuyBusy = true
-                    local StateName, Message = "retry", "Unknown purchase state."
-                    local Ok, ResultState, ResultMessage = pcall(PurchaseSelectedChip)
+                    local StateName, Message, RetrySeconds = "retry", "Unknown purchase state.", nil
+                    local Ok, ResultState, ResultMessage, ResultRetrySeconds = pcall(PurchaseSelectedChip)
                     if Ok then
                         StateName = ResultState
                         Message = ResultMessage
+                        RetrySeconds = ResultRetrySeconds
                     else
                         Message = "Raid chip preparation failed: " .. tostring(ResultState)
                     end
@@ -725,8 +845,8 @@ return function(Context)
                     end
 
                     if StateName == "complete" then
-                        SetAutoBuy(false, Message)
-                        break
+                        SetStatus(Message)
+                        AutoBuyNextAt = os.clock() + 1
                     elseif StateName == "stop" then
                         SetAutoBuy(false, Message)
                         break
@@ -734,21 +854,12 @@ return function(Context)
                         SetStatus(Message)
                         AutoBuyNextAt = os.clock() + 1
                     elseif StateName == "pending" then
+                        PurchasePending = true
                         SetStatus(Message)
-                        task.wait(CHIP_PENDING_TIMEOUT)
-                        if GetChipTool() then
-                            SetAutoBuy(false, "One Special Microchip received. Auto Buy stopped.")
-                        else
-                            SetAutoBuy(false, "No chip appeared after an accepted request. Auto Buy stopped to prevent a duplicate purchase.")
-                        end
-                        break
+                        AutoBuyNextAt = os.clock() + 1
                     elseif StateName == "cooldown" then
-                        SetStatus("Server cooldown: " .. tostring(Message), true)
-                        local Lower = string.lower(tostring(Message))
-                        local Cooldown = (string.find(Lower, "2 hour", 1, true)
-                            or string.find(Lower, "every 2", 1, true))
-                            and 2 * 60 * 60 or 60
-                        AutoBuyNextAt = os.clock() + Cooldown
+                        SetStatus(Message, true)
+                        AutoBuyNextAt = os.clock() + math.max(1, tonumber(RetrySeconds) or (2 * 60 * 60))
                     else
                         SetStatus(Message, true)
                         AutoBuyNextAt = os.clock() + CHIP_RETRY_INTERVAL
@@ -761,8 +872,16 @@ return function(Context)
     end
 
     local function StopRaidPreparation()
-        SetAutoBuy(false, "Raid chip preparation stopped for reload.")
+        -- Loader teardown pauses the worker but must not overwrite the saved ON preference.
+        AutoBuyEnabled = false
+        AutoBuyToken = AutoBuyToken + 1
         State.RaidAutoBuyEnabled = false
+        PurchasePending = false
+        PendingPurchaseUsesBeli = false
+        PendingFruitLoadName = nil
+        AutoBuyPauseReason = nil
+        UpdateToggleButton(AutoBuyButton, false, "Auto Buy: ON", "Auto Buy: OFF")
+        SetStatus("Raid chip preparation paused for reload. Saved Auto Buy preference is preserved.")
     end
 
     -- UI ---------------------------------------------------------------------
@@ -924,12 +1043,9 @@ return function(Context)
             }
         end
         PopulatePopup(RaidPopup, Options, SelectedRaid, function(Option)
-            if AutoBuyEnabled then
-                SetAutoBuy(false, "Auto Buy stopped because the Raid type changed.")
-            end
             SelectedRaid = Option.Name
             UpdateRaidButton()
-            RefreshFruitSelection()
+            SaveRaidSettings()
             SetStatus("Selected " .. SelectedRaid .. " Raid.")
         end, "No Raid types available.")
     end
@@ -944,10 +1060,6 @@ return function(Context)
         end
 
         PopulatePopup(FruitPopup, Options, SelectedFruits, function(Option)
-            if AutoBuyEnabled then
-                SetAutoBuy(false, "Auto Buy stopped because the trade-fruit selection changed.")
-            end
-
             local Name = Option.Name
             if SelectedFruits[Name] then
                 SelectedFruits[Name] = nil
@@ -963,6 +1075,7 @@ return function(Context)
             end
 
             UpdateFruitButton()
+            SaveRaidSettings()
             SetStatus(tostring(GetSelectedFruitCount()) .. " trade fruit(s) selected.")
             RefreshFruitPopup()
         end, FruitCatalogueError or "Fruit catalogue is empty.", true)
@@ -990,9 +1103,6 @@ return function(Context)
         end
 
         AddAction("FruitSelectAll", "Select all", -3, function()
-            if AutoBuyEnabled then
-                SetAutoBuy(false, "Auto Buy stopped because the trade-fruit selection changed.")
-            end
             SelectedFruits = {}
             SelectedFruitOrder = {}
             for _, Option in ipairs(Options) do
@@ -1000,18 +1110,17 @@ return function(Context)
                 SelectedFruitOrder[#SelectedFruitOrder + 1] = Option.Name
             end
             UpdateFruitButton()
+            SaveRaidSettings()
             SetStatus("All " .. tostring(#SelectedFruitOrder) .. " listed fruits selected.")
             RefreshFruitPopup()
         end)
 
         AddAction("FruitClearAll", "Clear selection", -2, function()
-            if AutoBuyEnabled then
-                SetAutoBuy(false, "Auto Buy stopped because the trade-fruit selection changed.")
-            end
             SelectedFruits = {}
             SelectedFruitOrder = {}
             UpdateFruitButton()
-            SetStatus("Trade fruit selection cleared. Auto Buy will use currency unless a maxed-trade override applies.")
+            SaveRaidSettings()
+            SetStatus("Trade fruit selection cleared. Auto Buy will use Beli unless a maxed-trade override applies.")
             RefreshFruitPopup()
         end)
 
@@ -1082,7 +1191,7 @@ return function(Context)
             if AutoBuyEnabled and Child:IsA("Tool") then
                 task.defer(function()
                     if AutoBuyEnabled and GetChipTool() then
-                        SetAutoBuy(false, "One Special Microchip received. Auto Buy stopped.")
+                        SetStatus("Special Microchip received. Auto Buy remains ON and waits until it is used.")
                     end
                 end)
             end
@@ -1099,7 +1208,7 @@ return function(Context)
     KeepConnection(LocalPlayer.CharacterAdded:Connect(WatchForChip))
 
     State.StopRaid = StopRaidPreparation
-    State.RaidAutoBuyEnabled = false
+    State.RaidAutoBuyEnabled = AutoBuyEnabled
 
     UpdateRaidButton()
     UpdateFruitButton()
@@ -1108,6 +1217,10 @@ return function(Context)
     UpdateToggleButton(AutoBuyButton, AutoBuyEnabled, "Auto Buy: ON", "Auto Buy: OFF")
     RefreshRaidPopup()
     RefreshFruitPopup()
+
+    if AutoBuyEnabled then
+        SetAutoBuy(true, "Auto Buy restored from saved settings. Waiting for a chip-free state.", false)
+    end
 
     -- GetFruits provides the server's real StorageKey/price catalogue used by LoadFruit.
     task.spawn(function()
@@ -1163,6 +1276,7 @@ return function(Context)
         SetStatus(FruitCatalogueReady
             and ("Loaded " .. tostring(#FruitCatalogue) .. " physical fruit entries.")
             or tostring(FruitCatalogueError), not FruitCatalogueReady)
+        SaveRaidSettings()
     end)
 
     return {
