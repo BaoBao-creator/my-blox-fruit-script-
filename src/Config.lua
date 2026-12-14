@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 8
+    local SETTINGS_VERSION = 9
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -25,7 +25,7 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 through 7 remain readable; version 8 adds persisted Raid preferences.
+        -- Versions 1 through 8 remain readable; version 9 adds persistent Auto Store Fruit.
         if not DecodeSuccess or type(Data) ~= "table"
             or type(Data.Version) ~= "number"
             or Data.Version < 1 or Data.Version > SETTINGS_VERSION
@@ -90,6 +90,9 @@ return function(Env)
         if type(SavedSettings.RaidSettings) == "table" then
             Config.RaidSettings = SavedSettings.RaidSettings
         end
+        if type(SavedSettings.AutoStoreFruitEnabled) == "boolean" then
+            Config.AutoStoreFruitEnabled = SavedSettings.AutoStoreFruitEnabled
+        end
     end
 
     if type(Config.RaidSettings) ~= "table" then
@@ -128,6 +131,7 @@ return function(Env)
     Config.WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true
     Config.NoclipEnabled = Config.NoclipEnabled == true
     Config.AllowPaidSubmarineTravel = Config.AllowPaidSubmarineTravel == true
+    Config.AutoStoreFruitEnabled = Config.AutoStoreFruitEnabled == true
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.12, 0.14)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 55, 60)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
@@ -195,6 +199,8 @@ return function(Env)
     end
 
     State.StopRaid = nil
+    State.RaidFruitPreparationBusy = false
+    State.AutoStoreFruitBusy = false
     State.SetAutoFarmEnabled = nil
     State.RaidAutomationEnabled = false
     State.RaidAttackEnabled = false
@@ -286,6 +292,7 @@ return function(Env)
             NoclipEnabled = Config.NoclipEnabled == true,
             AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
             AllowPaidSubmarineTravel = Config.AllowPaidSubmarineTravel == true,
+            AutoStoreFruitEnabled = Config.AutoStoreFruitEnabled == true,
             RaidSettings = Config.RaidSettings,
         }
 
