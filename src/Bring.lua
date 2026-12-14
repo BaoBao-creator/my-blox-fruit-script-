@@ -69,8 +69,21 @@ return function(Context)
             and AssemblyRoot.Parent ~= nil
             and not AssemblyRoot.Anchored
     end
+    local function IsRaidSpecialName(Name)
+        local Normalized = string.lower(tostring(Name or ""))
+        return Normalized:match("^tanky%s+") ~= nil
+            or Normalized:find("boss", 1, true) ~= nil
+            or Normalized:find(" master", 1, true) ~= nil
+    end
+
     local function IsAlive(Model, Name)
-        if not Model or not Model:IsA("Model") or Model.Name ~= Name then
+        if not Model or not Model:IsA("Model") then
+            return false
+        end
+        if Name ~= nil and Model.Name ~= Name then
+            return false
+        end
+        if Name == nil and IsRaidSpecialName(Model.Name) then
             return false
         end
 
@@ -449,7 +462,8 @@ return function(Context)
             local SpawnOrigin = EnemyUtils.GetSpawnOrigin(Model)
 
             if Model.Parent ~= Enemies
-                or Model.Name ~= Name
+                or (Name ~= nil and Model.Name ~= Name)
+                or (Name == nil and IsRaidSpecialName(Model.Name))
                 or not Humanoid
                 or Humanoid.Health <= 0
                 or not Root
@@ -466,7 +480,7 @@ return function(Context)
             return 0
         end
 
-        if type(Name) ~= "string" or Name == "" then
+        if Name ~= nil and (type(Name) ~= "string" or Name == "") then
             return 0
         end
 
@@ -511,7 +525,7 @@ return function(Context)
         local Candidates = {}
 
         for _, Model in ipairs(EnemyUtils.GetAlive(Name)) do
-            if Model ~= Anchor then
+            if Model ~= Anchor and (Name ~= nil or not IsRaidSpecialName(Model.Name)) then
                 local Humanoid = GetHumanoid(Model)
                 local Root = GetRoot(Model)
                 local SpawnOrigin = EnemyUtils.GetSpawnOrigin(Model)
