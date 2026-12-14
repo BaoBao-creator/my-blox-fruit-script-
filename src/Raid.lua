@@ -21,6 +21,10 @@ return function(Context)
     local RAID_WORK_INTERVAL = 0.2
     local SUMMON_RETRY_INTERVAL = 14
     local RAID_SUMMON_START_TIMEOUT = 30
+    local RAID_EXIT_RETURN_RADIUS = 800
+    local RAID_EXIT_TELEPORT_STEP = 500
+    local RAID_EXIT_TELEPORT_DISTANCE = 900
+    local RAID_EXIT_POLL_INTERVAL = 0.1
     local AWAKEN_MAX_ATTEMPTS = 30
 
     assert(Page, "RaidPage is unavailable.")
@@ -109,6 +113,10 @@ return function(Context)
     local AutoBuyPauseReason = nil
     local RaidEventState = nil
     local RaidSummonPendingUntil = 0
+    local RaidReturnPosition = nil
+    local RaidFinishPosition = nil
+    local RaidExitPending = false
+    local RaidExitMonitorToken = 0
 
     -- Session-only controls: never auto-resume these actions after a reload.
     local AutoActivateEnabled = false
@@ -1079,6 +1087,19 @@ return function(Context)
         return Detector, Part.Position, Part
     end
 
+    local function CacheRaidReturnPosition()
+        if RaidReturnPosition then
+            return true
+        end
+
+        local _, Position = GetSummonClickDetector()
+        if typeof(Position) == "Vector3" then
+            RaidReturnPosition = Position
+            return true
+        end
+        return false
+    end
+
     local function GetExecutorFunction(Name)
         local Env = Context.Env
         local Candidate = type(Env) == "table" and Env[Name] or nil
@@ -1205,6 +1226,7 @@ return function(Context)
                     return false, ClickError
                 end
 
+                RaidReturnPosition = ButtonPosition
                 AutoActivateNextAt = os.clock() + 20
                 task.spawn(function()
                     local Deadline = os.clock() + 20
@@ -1329,6 +1351,12 @@ return function(Context)
         AutoFarmWasEnabled = false
         RaidFlightHoldCaptured = false
 
+        if RaidExitPending then
+            -- Finished is sent before the character's return teleport; do not
+            -- release flight or resume Auto Farm until the exit monitor confirms it.
+            return false
+        end
+
         if ShouldRestore
             and State.Generation == Generation
             and IsCurrentGeneration()
@@ -1347,7 +1375,7 @@ return function(Context)
 
     local function StopAutoRaidMovement()
         AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
-        if (AutoRaidMovementOwned or RaidFlightHoldCaptured)
+        if (AutoRaidMovementOwned or RaidFlightHoldCaptured or RaidExitPending)
             and Movement and type(Movement.Stop) == "function" then
             Movement.Stop()
         end
@@ -1356,15 +1384,21 @@ return function(Context)
         AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
         AutoRaidMoveRetryAt = 0
-        if IsRaidActive() then
-            -- Turning Auto Raid OFF must not drop the character into a lava pool.
+        if IsRaidActive() or RaidExitPending then
+            -- Keep vertical lift active through the end animation. During the
+            -- post-Finished teleport window, do not anchor the old Raid position:
+            -- AlignPosition could pull the character back from the server teleport.
             if Movement and type(Movement.SetAutoFarmFlight) == "function" then
                 Movement.SetAutoFarmFlight(true)
             end
-            local Root = Movement and Movement.GetRoot and Movement.GetRoot()
-            if Root and Movement and type(Movement.HoldPosition) == "function" then
-                Movement.HoldPosition(Root.Position)
-                RaidFlightHoldCaptured = true
+            if IsRaidActive() then
+                local Root = Movement and Movement.GetRoot and Movement.GetRoot()
+                if Root and Movement and type(Movement.HoldPosition) == "function" then
+                    Movement.HoldPosition(Root.Position)
+                    RaidFlightHoldCaptured = true
+                end
+            else
+                RaidFlightHoldCaptured = false
             end
         else
             RaidFlightHoldCaptured = false
@@ -1634,6 +1668,70 @@ return function(Context)
         end
     end
 
+    local function BeginRaidExitMonitor()
+        RaidExitPending = true
+        RaidExitMonitorToken = RaidExitMonitorToken + 1
+        local Token = RaidExitMonitorToken
+
+        CacheRaidReturnPosition()
+        local Root = Movement and Movement.GetRoot and Movement.GetRoot()
+        RaidFinishPosition = Root and Root.Position or nil
+
+        -- Cancel the island hover, but keep anti-gravity running. The server's
+        -- completion teleport must be free to move the character to the return point.
+        StopAutoRaidMovement()
+        if Movement and type(Movement.Stop) == "function" then
+            Movement.Stop()
+        end
+        if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+            Movement.SetAutoFarmFlight(true)
+        end
+
+        SetStatus("Raid finished • keeping flight until the return teleport is detected.")
+        task.spawn(function()
+            local PreviousPosition = RaidFinishPosition
+            while RaidExitPending
+                and RaidExitMonitorToken == Token
+                and IsCurrentGeneration() do
+                local CurrentRoot = Movement and Movement.GetRoot and Movement.GetRoot()
+                if CurrentRoot then
+                    if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+                        Movement.SetAutoFarmFlight(true)
+                    end
+
+                    local Position = CurrentRoot.Position
+                    local NearReturnPoint = RaidReturnPosition ~= nil
+                        and (Position - RaidReturnPosition).Magnitude <= RAID_EXIT_RETURN_RADIUS
+                    local StepDistance = PreviousPosition
+                        and (Position - PreviousPosition).Magnitude or 0
+                    local FinishDistance = RaidFinishPosition
+                        and (Position - RaidFinishPosition).Magnitude or 0
+                    local TeleportDetected = StepDistance >= RAID_EXIT_TELEPORT_STEP
+                        and FinishDistance >= RAID_EXIT_TELEPORT_DISTANCE
+
+                    if NearReturnPoint or TeleportDetected then
+                        RaidExitPending = false
+                        RaidExitMonitorToken = RaidExitMonitorToken + 1
+                        RaidReturnPosition = nil
+                        RaidFinishPosition = nil
+
+                        SetStatus(NearReturnPoint
+                            and "Raid exit confirmed • returned to the summon area."
+                            or "Raid exit confirmed • return teleport detected.")
+                        if not AutoAwakenBusy then
+                            RestoreAutoFarmAfterRaid()
+                        end
+                        return
+                    end
+
+                    PreviousPosition = Position
+                end
+
+                task.wait(RAID_EXIT_POLL_INTERVAL)
+            end
+        end)
+    end
+
     local function HandleRaidFinished()
         if RaidFinishHandledAt and os.clock() - RaidFinishHandledAt < 2 then
             return
@@ -1642,7 +1740,15 @@ return function(Context)
         RaidFinishHandledAt = os.clock()
         LastRaidFinishedAt = RaidFinishHandledAt
         RaidSummonPendingUntil = 0
-        StopAutoRaidMovement()
+        if AutoRaidEnabled then
+            BeginRaidExitMonitor()
+        else
+            RaidExitPending = false
+            RaidExitMonitorToken = RaidExitMonitorToken + 1
+            RaidReturnPosition = nil
+            RaidFinishPosition = nil
+            StopAutoRaidMovement()
+        end
 
         if SummonMovementOwned and Movement and type(Movement.Stop) == "function" then
             Movement.Stop()
@@ -1681,6 +1787,10 @@ return function(Context)
         AutoAwakenToken = AutoAwakenToken + 1
         AutoAwakenBusy = false
         RaidSummonPendingUntil = 0
+        RaidExitPending = false
+        RaidExitMonitorToken = RaidExitMonitorToken + 1
+        RaidReturnPosition = nil
+        RaidFinishPosition = nil
         RaidFlightHoldCaptured = false
         State.RaidAutomationEnabled = false
         AutoFarmWasEnabled = false
@@ -2046,6 +2156,10 @@ return function(Context)
 
             if Kind == "StartTimer" then
                 RaidEventState = true
+                RaidExitPending = false
+                RaidExitMonitorToken = RaidExitMonitorToken + 1
+                RaidFinishPosition = nil
+                CacheRaidReturnPosition()
                 RaidSummonPendingUntil = 0
                 RaidFinishHandledAt = nil
                 AutoRaidMovingToIslandIndex = nil
@@ -2071,6 +2185,7 @@ return function(Context)
             local Active = IsRaidActive()
             if Active then
                 WasActive = true
+                CacheRaidReturnPosition()
                 RaidSummonPendingUntil = 0
                 PauseAutoFarmForRaid()
             elseif WasActive then
