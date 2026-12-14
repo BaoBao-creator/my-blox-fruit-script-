@@ -2,7 +2,7 @@
 
 ## Purpose
 A modular collection of client-side Roblox executor scripts for Blox Fruits:
-- \`main.lua\` loads Auto Farm Level, the Sea 2 unlock state machine, Fast Attack, Auto Stat, Shop, Fruit Gacha and Fruit Storage, and their shared UI/configuration modules.
+- \`main.lua\` loads Auto Farm Level, the Sea 2 unlock state machine, Fast Attack, Raid Instant Kill, Auto Stat, Shop, Fruit Gacha and Fruit Storage, and their shared UI/configuration modules.
 - \`logger.lua\` is a separate Remote Inspector for client-visible Remote API calls.
 
 ## Architecture
@@ -58,9 +58,9 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 ## Loader lifecycle and safe reload
 - `main.lua` build `20261214-raid-instant-kill-73` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
-- `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls legacy `State.StopRaid` cleanup (when present) plus `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
+- `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopRaid` when present to stop the previous Raid worker plus `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
 - Reload remains in the current game server. Session-only Auto Farm, Auto Stat, Fast Attack, and Auto Random Fruit are not automatically resumed; a Sea 2 teleport resume flag remains supported. Saved preferences are retained.
 
 
 
-- `archive/raid-legacy/` contains the complete previous Raid controller and full pre-extraction snapshots of `main.lua`, `UI.lua`, `FastAttack.lua`, `AutoFarm.lua`, and `Config.lua`. These files are not loaded; the active Raid page is reserved for a clean, function-by-function rebuild.
+- `archive/raid-legacy/` contains the complete previous Raid controller and full pre-extraction snapshots of `main.lua`, `UI.lua`, `FastAttack.lua`, `AutoFarm.lua`, and `Config.lua`. These files remain archive-only; the active `src/Raid.lua` module contains the first rebuilt function (Instant Kill).
