@@ -1327,10 +1327,11 @@ return function(Context)
                         return Movement.MoveTo(TargetPosition, 300, true)
                     end)
 
+                    if AutoRaidToken ~= Token then
+                        return
+                    end
                     AutoRaidMoveBusy = false
-                    if not AutoRaidEnabled
-                        or AutoRaidToken ~= Token
-                        or not IsCurrentGeneration() then
+                    if not AutoRaidEnabled or not IsCurrentGeneration() then
                         return
                     end
 
@@ -1459,7 +1460,9 @@ return function(Context)
             if not AutoAwakenEnabled
                 or AutoAwakenToken ~= Token
                 or not IsCurrentGeneration() then
-                AutoAwakenBusy = false
+                if AutoAwakenToken == Token then
+                    AutoAwakenBusy = false
+                end
                 return
             end
 
@@ -1497,7 +1500,9 @@ return function(Context)
                 task.wait(0.25)
             end
 
-            AutoAwakenBusy = false
+            if AutoAwakenToken == Token then
+                AutoAwakenBusy = false
+            end
             if AutoAwakenEnabled
                 and AutoAwakenToken == Token
                 and IsCurrentGeneration() then
@@ -1521,6 +1526,7 @@ return function(Context)
         )
 
         if not AutoAwakenEnabled then
+            AutoAwakenBusy = false
             SetStatus("Auto Awaken is OFF.")
             return
         end
@@ -1780,7 +1786,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 535),
         Size = UDim2.new(1, -24, 0, 34),
         BackgroundTransparency = 1,
-        Text = "Idle. Select a Normal Raid and trade fruit, then enable Auto Buy. Advanced chip purchases are manual-only.",
+        Text = "Idle • Auto Buy, Auto Activate, Auto Raid, and Auto Awaken are independent controls. Advanced chip purchase is manual.",
         TextColor3 = UI.Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
