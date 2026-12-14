@@ -17,7 +17,6 @@ return function(Context)
 
     local CHIP_RETRY_INTERVAL = 30
     local CHIP_TOOL_WAIT = 8
-    local CHIP_PENDING_TIMEOUT = 10
 
     local NormalFallback = {
         "Flame", "Ice", "Quake", "Light", "Dark",
@@ -81,8 +80,10 @@ return function(Context)
     local FruitCatalogueReady = false
     local FruitCatalogueError = nil
 
-    local AutoLoadFruit = type(SavedRaidSettings.AutoLoadFruit) == "boolean"
-        and SavedRaidSettings.AutoLoadFruit or true
+    local AutoLoadFruit = true
+    if type(SavedRaidSettings.AutoLoadFruit) == "boolean" then
+        AutoLoadFruit = SavedRaidSettings.AutoLoadFruit
+    end
     local AllowMaxedTrade = SavedRaidSettings.AllowMaxedTrade == true
     local AutoBuyEnabled = SavedRaidSettings.AutoBuyEnabled == true
     local AutoBuyToken = 0
