@@ -430,6 +430,11 @@ return function(Context)
     end
 
     local function PrepareTradeFruit()
+        if FruitStorage.StorageReady == false then
+            return nil, "Fruit Storage API is unavailable: "
+                .. tostring(FruitStorage.StorageError or "Item modules could not be loaded.")
+        end
+
         local OverrideName, StoreError = StoreUnselectedCarriedFruits()
         if OverrideName == nil and StoreError then
             return nil, StoreError
