@@ -8,9 +8,9 @@
       "src/AutoFarm.lua": "CORE",
       "src/SeaUnlock.lua": "CORE",
       "src/QuestData.lua": "CORE",
-      "src/FastAttack.lua": "CORE",
-      "src/Movement.lua": "CORE",
-      "src/Bring.lua": "CORE",
+      "src/FastAttack.lua": "Preserves manual and AutoFarm name-filtered attack; separate Raid mode scans all living NPCs in AttackRange, excludes Tanky/Boss/MaxHealth-special targets, and submits up to 10 normal mobs through RegisterAttack/RegisterHit.",
+      "src/Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, Dijkstra routes, anti-gravity and AlignPosition hover; adds post-Raid zero-velocity/angular-velocity stabilization that does not pin CFrame during return teleport.",
+      "src/Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; Raid nil-name mode gathers all normal mobs across names and excludes Tanky/Boss/MaxHealth-special targets; direct PivotTo, position verification and Bring-only retry cooldown.",
       "src/EnemyUtils.lua": "CORE",
       "archive": "LOW_PRIORITY",
       "SDA/TASK/ARCHIVE": "LOW_PRIORITY",
@@ -46,11 +46,11 @@
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo at 220 studs/s, with interruptible Teleport toggle and Dijkstra entrance route planning.",
     "Config": "Migrates and persists settings through version 9, including Auto Store Fruit; on reload, stops Raid workers and clears Raid/Auto Store coordination flags before stopping Misc, Movement, and Noclip.",
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
-    "FastAttack": "Runs for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; Raid reuses its name-filtered path for normal mobs without adding Raid-specific hit logic.",
+    "FastAttack": "Runs for AutoFarmTargetName or the independent RaidNormalAttackEnabled flag; Raid mode continuously batches up to 10 normal NPCs of any name in AttackRange while excluding Tanky/Boss/MaxHealth-special targets.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, and delegates Level 700+ progression to SeaUnlock.",
-    "Raid.lua": "Compact overlapping Raid/Fruit dropdown UI; persisted Trade Maxed Fruits and Auto Buy Chip. Purchase priority is maxed unselected carried fruit when enabled, selected carried/stored fruit (stored fruit loads automatically), then Beli with two-hour cooldown. Purchase pauses for a held chip, summon/Raid, and return wait; Raid preparation coordinates with Auto Store. Auto Activate flies to the Sea-specific summon area and resolves the streamed ClickDetector. Auto Raid selects the highest Island 1–5 marker, uses Tanky/Boss-only local Instant Kill and selected-weapon FastAttack combat for normal mobs, with optional Bring; Auto Awaken remains session-only.",
+    "Raid.lua": "Compact overlapping Raid/Fruit dropdown UI; persistent chip purchase and Auto Store coordination. Auto Activate clicks the streamed summon ClickDetector and blocks repeat travel during its pending StartTimer window. Auto Raid equips the selected weapon on StartTimer, continuously enables group-1 FastAttack, applies Tanky/Boss/MaxHealth-special local Instant Kill only within 60 studs (approaching distant targets first), never flies to a fixed high wait point, and holds the current position between waves; optional Bring gathers normal mobs across names; post-Finished flight stabilization holds velocity at zero without pinning CFrame during server return teleport.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
-    "Raid": "Normal chip preparation plus session-only Auto Activate, Auto Raid, and Auto Awaken. Auto Activate travels to Sea 2 Hot and Cold or Sea 3 Castle on the Sea before searching for the RaidSummon2 ClickDetector, then waits for streaming and resolves live button coordinates. Auto Raid selects the highest Island 1–5 marker within 4,500 studs, uses a 60-stud hover and continuous anti-gravity, and retains flight through the return teleport if enabled."
+    "Raid": "Normal chip preparation plus session-only Auto Activate, Auto Raid and Auto Awaken. Auto Raid searches around the highest nearby Island marker without a fixed high waiting point; equips weapon immediately on StartTimer, uses independent FastAttack for every group-1 mob in range, approaches distant Tanky/Boss targets before Instant Kill within 60 studs, and uses cross-name Bring for group 1. Post-Finished stabilization damps linear/angular velocity until server return teleport is detected."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, Raid live summon coordinate resolution, dynamic island selection, stabilized hover flight, awakening behavior, and verification facts.",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-chip-ui-fruit-priority-autostore-88; initializes compact Raid chip UI, maxed-fruit/selected-fruit/Beli purchase priority, persistent Auto Store Fruit, session-only live ClickDetector activation, Tanky/Boss versus normal-mob Raid combat, island progression, return-teleport-aware flight, and bounded fruit awakening.",
+  "main": "Modular loader build 20261214-raid-combat-fastattack-batch-hold-89; adds independent Raid normal-mob FastAttack batches, cross-name Bring, close-range Tanky/Boss Instant Kill, no fixed island wait point, pending summon guard and post-Raid velocity stabilization.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
