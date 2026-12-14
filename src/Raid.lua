@@ -1527,6 +1527,7 @@ return function(Context)
 
             if AutoAwakenToken == Token then
                 AutoAwakenBusy = false
+                RestoreAutoFarmAfterRaid()
             end
             if AutoAwakenEnabled
                 and AutoAwakenToken == Token
@@ -1552,12 +1553,16 @@ return function(Context)
 
         if not AutoAwakenEnabled then
             AutoAwakenBusy = false
+            if not IsRaidActive() then
+                RestoreAutoFarmAfterRaid()
+            end
             SetStatus("Auto Awaken is OFF.")
             return
         end
 
         SetStatus("Auto Awaken is ON • it will run after the next Raid finishes.")
         if LastRaidFinishedAt and os.clock() - LastRaidFinishedAt <= 60 then
+            PauseAutoFarmForRaid()
             StartAutoAwaken()
         end
     end
@@ -1576,15 +1581,16 @@ return function(Context)
         end
         SummonMovementOwned = false
 
-        RestoreAutoFarmAfterRaid()
-        if AutoBuyEnabled then
-            SetStatus("Raid finished • Auto Buy is ready to prepare the next chip.")
-        else
-            SetStatus("Raid finished.")
-        end
-
         if AutoAwakenEnabled then
+            SetStatus("Raid finished • Auto Awaken is running before Auto Farm resumes.")
             StartAutoAwaken()
+        else
+            RestoreAutoFarmAfterRaid()
+            if AutoBuyEnabled then
+                SetStatus("Raid finished • Auto Buy is ready to prepare the next chip.")
+            else
+                SetStatus("Raid finished.")
+            end
         end
     end
 
