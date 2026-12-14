@@ -17,8 +17,8 @@ return function(Context)
 
     local MAX_TARGETS_PER_HIT = 10
     local function HasAutoFarmTarget()
-        return type(State.AutoFarmTargetName) == "string"
-            and State.AutoFarmTargetName ~= ""
+        return State.RaidNormalAttackEnabled == true
+            or (type(State.AutoFarmTargetName) == "string" and State.AutoFarmTargetName ~= "")
     end
 
     local function IsAttackActive()
@@ -27,6 +27,7 @@ return function(Context)
 
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
+    State.RaidNormalAttackEnabled = false
     State.ManualFastAttackEnabled = false
     Config.Enabled = false
 
@@ -102,6 +103,11 @@ return function(Context)
             State.SetAutoFarmTargetName(MobName)
         end
         ApplyFastAttackState()
+    end
+
+    State.SetRaidNormalAttackEnabled = function(Enabled)
+        State.RaidNormalAttackEnabled = Enabled == true
+        RefreshToggle()
     end
 
     ToggleButton.MouseButton1Click:Connect(function()
@@ -228,6 +234,18 @@ return function(Context)
 
     RefreshToggle()
 
+    local function IsRaidInstantKillTarget(Target)
+        local Model = Target and Target.Model
+        if not Model then
+            return false
+        end
+
+        local Name = string.lower(tostring(Model.Name or ""))
+        return Name:match("^tanky%s+") ~= nil
+            or Name:find("boss", 1, true) ~= nil
+            or Name:find(" master", 1, true) ~= nil
+    end
+
     local function GetTargets()
         local Character = LocalPlayer.Character
         local Root = Character and Character:FindFirstChild("HumanoidRootPart")
@@ -235,14 +253,23 @@ return function(Context)
             return {}
         end
 
-        -- Keep the Auto Farm quest mob filter active through travel and quest waits.
-        -- Bring movement/reconciliation state never filters hit submission.
+        local RaidNormalOnly = State.RaidNormalAttackEnabled == true
+        -- Raid mode intentionally has no single-name filter: each cycle scans
+        -- all living NPCs inside AttackRange, then drops the Tanky/Boss group.
         local Targets = EnemyUtils.GetTargets(
             Root.Position,
             Config.AttackRange,
             nil,
-            State.AutoFarmTargetName
+            RaidNormalOnly and nil or State.AutoFarmTargetName
         )
+
+        if RaidNormalOnly then
+            for Index = #Targets, 1, -1 do
+                if IsRaidInstantKillTarget(Targets[Index]) then
+                    table.remove(Targets, Index)
+                end
+            end
+        end
 
         for Index = #Targets, MAX_TARGETS_PER_HIT + 1, -1 do
             table.remove(Targets, Index)
