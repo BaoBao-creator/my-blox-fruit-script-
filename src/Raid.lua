@@ -10,6 +10,15 @@ return function(Context)
     local UI = Context.UI
     local Page = UI and UI.RaidPage
     local FruitStorage = Context.FruitStorage
+    local Workspace = Context.Workspace or workspace
+    local Movement = Context.Movement
+    local EnemyFolder = Context.Enemies or Workspace:FindFirstChild("Enemies")
+
+    local RAID_ISLAND_RADIUS = 1050
+    local RAID_HOVER_HEIGHT = 100
+    local RAID_WORK_INTERVAL = 0.2
+    local SUMMON_RETRY_INTERVAL = 14
+    local AWAKEN_MAX_ATTEMPTS = 30
 
     assert(Page, "RaidPage is unavailable.")
     assert(CommF, "CommF_ is unavailable.")
@@ -96,6 +105,30 @@ return function(Context)
     local PendingFruitLoadName = nil
     local AutoBuyPauseReason = nil
     local RaidEventState = nil
+
+    -- Session-only controls: never auto-resume these actions after a reload.
+    local AutoActivateEnabled = false
+    local AutoActivateToken = 0
+    local AutoActivateNextAt = 0
+    local AutoActivateBusy = false
+    local SummonMovementOwned = false
+
+    local AutoRaidEnabled = false
+    local AutoRaidToken = 0
+    local AutoRaidMoveBusy = false
+    local AutoRaidMovementOwned = false
+    local AutoRaidMoveRetryAt = 0
+    local AutoRaidCurrentIslandIndex = nil
+    local AutoRaidHighestIslandIndex = 1
+
+    local AutoAwakenEnabled = false
+    local AutoAwakenToken = 0
+    local AutoAwakenBusy = false
+    local LastRaidFinishedAt = nil
+    local RaidFinishHandledAt = nil
+
+    local AutoFarmPauseCaptured = false
+    local AutoFarmWasEnabled = false
 
     local Card
     local RaidButton
@@ -879,6 +912,648 @@ return function(Context)
         end)
     end
 
+
+    -- Raid summon and execution --------------------------------------------
+    local function GetSeaId()
+        return Movement and type(Movement.GetSeaId) == "function"
+            and Movement.GetSeaId()
+            or nil
+    end
+
+    local function GetWorldPosition(Value)
+        if not Value then
+            return nil
+        end
+
+        if Value:IsA("BasePart") then
+            return Value.Position
+        elseif Value:IsA("Attachment") then
+            return Value.WorldPosition
+        elseif Value:IsA("Model") then
+            local Ok, Pivot = pcall(function()
+                return Value:GetPivot()
+            end)
+            if Ok then
+                return Pivot.Position
+            end
+        end
+
+        local Part = Value:FindFirstChildWhichIsA("BasePart", true)
+        return Part and Part.Position or nil
+    end
+
+    local function GetRaidIslandMarkers()
+        local WorldOrigin = Workspace:FindFirstChild("_WorldOrigin")
+        local Locations = WorldOrigin and WorldOrigin:FindFirstChild("Locations")
+        local Markers = {}
+
+        if not Locations then
+            return Markers
+        end
+
+        for _, Marker in ipairs(Locations:GetChildren()) do
+            local Index = tonumber(Marker.Name:match("^Island ([1-5])$"))
+            local Position = Index and GetWorldPosition(Marker)
+            if Position then
+                Markers[#Markers + 1] = {
+                    Instance = Marker,
+                    Index = Index,
+                    Name = Marker.Name,
+                    Position = Position,
+                    Count = 0,
+                }
+            end
+        end
+
+        table.sort(Markers, function(A, B)
+            return A.Index < B.Index
+        end)
+        return Markers
+    end
+
+    local function GetRaidEnemySnapshot(Markers)
+        if not EnemyFolder or not EnemyFolder.Parent then
+            EnemyFolder = Workspace:FindFirstChild("Enemies")
+        end
+
+        local TargetsByIsland = {}
+        for _, Marker in ipairs(Markers) do
+            TargetsByIsland[Marker.Index] = {}
+        end
+
+        for _, Model in ipairs(EnemyFolder and EnemyFolder:GetChildren() or {}) do
+            if Model:IsA("Model") then
+                local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+                local Root = Model:FindFirstChild("HumanoidRootPart")
+                    or Model.PrimaryPart
+
+                if Humanoid and Humanoid.Health > 0 and Root and Root:IsA("BasePart") then
+                    local NearestMarker
+                    local NearestDistance = math.huge
+
+                    for _, Marker in ipairs(Markers) do
+                        local Distance = (Root.Position - Marker.Position).Magnitude
+                        if Distance < NearestDistance then
+                            NearestDistance = Distance
+                            NearestMarker = Marker
+                        end
+                    end
+
+                    -- Only NPCs geometrically associated with a Raid island qualify.
+                    if NearestMarker and NearestDistance <= RAID_ISLAND_RADIUS then
+                        local Group = TargetsByIsland[NearestMarker.Index]
+                        Group[#Group + 1] = {
+                            Model = Model,
+                            Humanoid = Humanoid,
+                            Root = Root,
+                        }
+                        NearestMarker.Count = NearestMarker.Count + 1
+                    end
+                end
+            end
+        end
+
+        return TargetsByIsland
+    end
+
+    local function GetSummonClickDetector()
+        local SeaId = GetSeaId()
+        local Map = Workspace:FindFirstChild("Map")
+        if not Map then
+            return nil, "Map is not available."
+        end
+
+        local SummonRoot
+        if SeaId == 2 then
+            local CircleIsland = Map:FindFirstChild("CircleIsland")
+            SummonRoot = CircleIsland and CircleIsland:FindFirstChild("RaidSummon2")
+        elseif SeaId == 3 then
+            local BoatCastle = Map:FindFirstChild("Boat Castle")
+            SummonRoot = BoatCastle and BoatCastle:FindFirstChild("RaidSummon2")
+        else
+            return nil, "Raid activation is supported only in Sea 2 and Sea 3."
+        end
+
+        if not SummonRoot then
+            return nil, "Raid summon button is not present in this Sea."
+        end
+
+        local Detector = SummonRoot:FindFirstChildWhichIsA("ClickDetector", true)
+        if not Detector then
+            return nil, "Raid summon ClickDetector is missing."
+        end
+
+        local Part = Detector.Parent
+        if not Part or not Part:IsA("BasePart") then
+            Part = Detector:FindFirstAncestorWhichIsA("BasePart")
+        end
+        if not Part then
+            return nil, "Raid summon ClickDetector has no BasePart."
+        end
+
+        return Detector, Part.Position
+    end
+
+    local function GetExecutorFunction(Name)
+        local Env = Context.Env
+        local Candidate = type(Env) == "table" and Env[Name] or nil
+        if type(Candidate) == "function" then
+            return Candidate
+        end
+
+        local Ok, GlobalCandidate = pcall(function()
+            return _G[Name]
+        end)
+        if Ok and type(GlobalCandidate) == "function" then
+            return GlobalCandidate
+        end
+        return nil
+    end
+
+    local function EquipChip()
+        local Tool = GetChipTool()
+        local Character = LocalPlayer.Character
+        local Humanoid = Character and Character:FindFirstChildOfClass("Humanoid")
+        if not Tool or not Character or not Humanoid then
+            return false, "Special Microchip or character is unavailable."
+        end
+
+        if Tool.Parent ~= Character then
+            local Ok, ErrorMessage = pcall(function()
+                Humanoid:EquipTool(Tool)
+            end)
+            if not Ok then
+                return false, tostring(ErrorMessage)
+            end
+        end
+
+        if Tool.Parent ~= Character then
+            return false, "Special Microchip could not be equipped."
+        end
+        return true
+    end
+
+    local function FireSummonClick(Detector)
+        local FireClickDetector = GetExecutorFunction("fireclickdetector")
+        if not FireClickDetector then
+            return false, "Executor does not expose fireclickdetector."
+        end
+
+        local Ok, ErrorMessage = pcall(function()
+            FireClickDetector(Detector)
+        end)
+        if not Ok then
+            return false, "Raid summon click failed: " .. tostring(ErrorMessage)
+        end
+        return true
+    end
+
+    local function AttemptActivateChip(Token)
+        if AutoActivateBusy or IsRaidActive() or os.clock() < AutoActivateNextAt then
+            return
+        end
+
+        if not GetChipTool() then
+            SetStatus("Auto Activate is ON • waiting for a Special Microchip.")
+            return
+        end
+
+        AutoActivateBusy = true
+        AutoActivateNextAt = os.clock() + SUMMON_RETRY_INTERVAL
+
+        task.spawn(function()
+            local CallOk, Activated, Message = pcall(function()
+                local Detector, ButtonPosition = GetSummonClickDetector()
+                if not Detector then
+                    return false, ButtonPosition
+                end
+
+                local Equipped, EquipError = EquipChip()
+                if not Equipped then
+                    return false, EquipError
+                end
+
+                local Root = Movement and Movement.GetRoot and Movement.GetRoot()
+                if not Root then
+                    return false, "Character root is unavailable."
+                end
+
+                if (ButtonPosition - Root.Position).Magnitude > 8 then
+                    if not Movement or type(Movement.MoveTo) ~= "function" then
+                        return false, "Movement module is unavailable."
+                    end
+                    SetStatus("Auto Activate • moving to the Raid summon button...")
+                    SummonMovementOwned = true
+                    local Moved, MoveError = Movement.MoveTo(
+                        ButtonPosition + Vector3.new(0, 3, 0),
+                        300,
+                        true
+                    )
+                    if not Moved then
+                        return false, "Could not reach the summon button: " .. tostring(MoveError)
+                    end
+                end
+
+                if not AutoActivateEnabled
+                    or AutoActivateToken ~= Token
+                    or not IsCurrentGeneration()
+                    or IsRaidActive() then
+                    return false, "Auto Activate stopped before clicking."
+                end
+
+                local ReEquipped, ReEquipError = EquipChip()
+                if not ReEquipped then
+                    return false, ReEquipError
+                end
+
+                local Clicked, ClickError = FireSummonClick(Detector)
+                if not Clicked then
+                    return false, ClickError
+                end
+
+                return true, "Summon click sent. Waiting for the Raid StartTimer event."
+            end)
+
+            AutoActivateBusy = false
+            if not AutoActivateEnabled
+                or AutoActivateToken ~= Token
+                or not IsCurrentGeneration() then
+                return
+            end
+
+            if not CallOk then
+                SetStatus("Auto Activate error: " .. tostring(Activated), true)
+            elseif Activated then
+                SetStatus(tostring(Message))
+            else
+                SetStatus(tostring(Message or "Could not activate the Raid chip."), true)
+            end
+        end)
+    end
+
+    local function SetAutoActivate(Enabled)
+        local ShouldEnable = Enabled == true
+        if ShouldEnable and GetSeaId() ~= 2 and GetSeaId() ~= 3 then
+            SetStatus("Auto Activate requires Sea 2 or Sea 3.", true)
+            return
+        end
+
+        AutoActivateEnabled = ShouldEnable
+        AutoActivateToken = AutoActivateToken + 1
+        local Token = AutoActivateToken
+
+        UpdateToggleButton(
+            AutoActivateButton,
+            AutoActivateEnabled,
+            "Auto Activate: ON",
+            "Auto Activate: OFF"
+        )
+
+        if not AutoActivateEnabled then
+            if SummonMovementOwned and Movement and type(Movement.Stop) == "function" then
+                Movement.Stop()
+            end
+            SummonMovementOwned = false
+            SetStatus("Auto Activate is OFF.")
+            return
+        end
+
+        SetStatus("Auto Activate is ON • it will equip and click only when a chip is held.")
+        task.spawn(function()
+            while AutoActivateEnabled
+                and AutoActivateToken == Token
+                and IsCurrentGeneration() do
+                if not IsRaidActive() then
+                    AttemptActivateChip(Token)
+                end
+                task.wait(0.25)
+            end
+        end)
+    end
+
+    local function PauseAutoFarmForRaid()
+        if not AutoFarmPauseCaptured then
+            AutoFarmWasEnabled = Context.Config.AutoFarmEnabled == true
+            AutoFarmPauseCaptured = true
+        end
+
+        if Context.Config.AutoFarmEnabled
+            and type(State.SetAutoFarmEnabled) == "function" then
+            State.SetAutoFarmEnabled(false)
+        end
+    end
+
+    local function RestoreAutoFarmAfterRaid()
+        local ShouldRestore = AutoFarmPauseCaptured and AutoFarmWasEnabled
+        AutoFarmPauseCaptured = false
+        AutoFarmWasEnabled = false
+
+        if ShouldRestore
+            and State.Generation == Generation
+            and IsCurrentGeneration()
+            and type(State.SetAutoFarmEnabled) == "function" then
+            State.SetAutoFarmEnabled(true)
+            return true
+        end
+        return false
+    end
+
+    local function StopAutoRaidMovement()
+        if AutoRaidMovementOwned and Movement and type(Movement.Stop) == "function" then
+            Movement.Stop()
+        end
+        AutoRaidMovementOwned = false
+        AutoRaidMoveBusy = false
+        AutoRaidCurrentIslandIndex = nil
+        AutoRaidHighestIslandIndex = 1
+        AutoRaidMoveRetryAt = 0
+    end
+
+    local function RunAutoRaidStep(Token)
+        if not AutoRaidEnabled
+            or AutoRaidToken ~= Token
+            or not IsCurrentGeneration()
+            or not IsRaidActive() then
+            return
+        end
+
+        local Markers = GetRaidIslandMarkers()
+        if #Markers == 0 then
+            SetStatus("Auto Raid • waiting for Island 1–5 markers.")
+            return
+        end
+
+        local TargetsByIsland = GetRaidEnemySnapshot(Markers)
+        local DesiredMarker
+
+        -- Progress in island order; skip an island only when it has no living Raid NPCs.
+        for _, Marker in ipairs(Markers) do
+            if Marker.Index >= AutoRaidHighestIslandIndex
+                and #(TargetsByIsland[Marker.Index] or {}) > 0 then
+                DesiredMarker = Marker
+                break
+            end
+        end
+
+        if not DesiredMarker and AutoRaidCurrentIslandIndex then
+            for _, Marker in ipairs(Markers) do
+                if Marker.Index == AutoRaidCurrentIslandIndex then
+                    DesiredMarker = Marker
+                    break
+                end
+            end
+        end
+
+        if not DesiredMarker then
+            DesiredMarker = Markers[1]
+        end
+
+        local TargetPosition = DesiredMarker.Position + Vector3.new(0, RAID_HOVER_HEIGHT, 0)
+        local Root = Movement and Movement.GetRoot and Movement.GetRoot()
+        if not Root then
+            SetStatus("Auto Raid • character root is unavailable.", true)
+            return
+        end
+
+        if (Root.Position - TargetPosition).Magnitude > 24 then
+            if not AutoRaidMoveBusy and os.clock() >= AutoRaidMoveRetryAt then
+                AutoRaidMoveBusy = true
+                AutoRaidMovementOwned = true
+                task.spawn(function()
+                    local CallOk, Moved, MoveError = pcall(function()
+                        return Movement.MoveTo(TargetPosition, 300, true)
+                    end)
+
+                    AutoRaidMoveBusy = false
+                    if not AutoRaidEnabled
+                        or AutoRaidToken ~= Token
+                        or not IsCurrentGeneration() then
+                        return
+                    end
+
+                    if CallOk and Moved then
+                        AutoRaidCurrentIslandIndex = DesiredMarker.Index
+                        AutoRaidHighestIslandIndex = math.max(
+                            AutoRaidHighestIslandIndex,
+                            DesiredMarker.Index
+                        )
+                        SetStatus("Auto Raid • positioned above " .. DesiredMarker.Name .. ".")
+                    else
+                        AutoRaidMoveRetryAt = os.clock() + 1.5
+                        SetStatus("Auto Raid movement failed: "
+                            .. tostring(CallOk and MoveError or Moved), true)
+                    end
+                end)
+            end
+            return
+        end
+
+        AutoRaidCurrentIslandIndex = DesiredMarker.Index
+        AutoRaidHighestIslandIndex = math.max(
+            AutoRaidHighestIslandIndex,
+            DesiredMarker.Index
+        )
+
+        local Targets = TargetsByIsland[DesiredMarker.Index] or {}
+        if #Targets == 0 then
+            SetStatus("Auto Raid • above " .. DesiredMarker.Name .. " • waiting for the next wave.")
+            return
+        end
+
+        local Killed = 0
+        for _, Target in ipairs(Targets) do
+            local Model = Target.Model
+            local Humanoid = Target.Humanoid
+            if Model.Parent == EnemyFolder and Humanoid.Parent and Humanoid.Health > 0 then
+                local Ok = pcall(function()
+                    Humanoid.Health = 0
+                end)
+                if Ok then
+                    Killed = Killed + 1
+                end
+            end
+        end
+
+        SetStatus("Auto Raid • " .. DesiredMarker.Name
+            .. " • instant-kill attempted on " .. tostring(Killed)
+            .. " NPC(s); remaining targets are rechecked.")
+    end
+
+    local function SetAutoRaid(Enabled)
+        local ShouldEnable = Enabled == true
+        if ShouldEnable and GetSeaId() ~= 2 and GetSeaId() ~= 3 then
+            SetStatus("Auto Raid requires Sea 2 or Sea 3.", true)
+            return
+        end
+
+        if AutoRaidEnabled == ShouldEnable then
+            UpdateToggleButton(
+                AutoRaidButton,
+                AutoRaidEnabled,
+                "Auto Raid: ON",
+                "Auto Raid: OFF"
+            )
+            return
+        end
+
+        AutoRaidEnabled = ShouldEnable
+        AutoRaidToken = AutoRaidToken + 1
+        State.RaidAutomationEnabled = AutoRaidEnabled
+
+        UpdateToggleButton(
+            AutoRaidButton,
+            AutoRaidEnabled,
+            "Auto Raid: ON",
+            "Auto Raid: OFF"
+        )
+
+        if not AutoRaidEnabled then
+            StopAutoRaidMovement()
+            if not IsRaidActive() then
+                RestoreAutoFarmAfterRaid()
+            end
+            SetStatus(IsRaidActive()
+                and "Auto Raid is OFF • current Raid will continue manually."
+                or "Auto Raid is OFF.")
+            return
+        end
+
+        AutoRaidCurrentIslandIndex = nil
+        AutoRaidHighestIslandIndex = 1
+        AutoRaidMoveRetryAt = 0
+        if IsRaidActive() then
+            PauseAutoFarmForRaid()
+        end
+
+        local Token = AutoRaidToken
+        SetStatus("Auto Raid is ON • waiting for an active Raid.")
+        task.spawn(function()
+            while AutoRaidEnabled
+                and AutoRaidToken == Token
+                and IsCurrentGeneration() do
+                if IsRaidActive() then
+                    PauseAutoFarmForRaid()
+                    local Ok, ErrorMessage = pcall(RunAutoRaidStep, Token)
+                    if not Ok then
+                        SetStatus("Auto Raid error: " .. tostring(ErrorMessage), true)
+                    end
+                end
+                task.wait(RAID_WORK_INTERVAL)
+            end
+        end)
+    end
+
+    local function StartAutoAwaken()
+        if not AutoAwakenEnabled or AutoAwakenBusy or not IsCurrentGeneration() then
+            return
+        end
+
+        AutoAwakenBusy = true
+        local Token = AutoAwakenToken
+        task.spawn(function()
+            task.wait(1)
+
+            if not AutoAwakenEnabled
+                or AutoAwakenToken ~= Token
+                or not IsCurrentGeneration() then
+                AutoAwakenBusy = false
+                return
+            end
+
+            -- Check once, then stop as soon as the server says there is nothing more to awaken.
+            pcall(function()
+                CommF:InvokeServer("Awakener", "Check")
+            end)
+
+            local Awakened = 0
+            local StopReason = nil
+            for _ = 1, AWAKEN_MAX_ATTEMPTS do
+                if not AutoAwakenEnabled
+                    or AutoAwakenToken ~= Token
+                    or not IsCurrentGeneration() then
+                    StopReason = "Auto Awaken was turned off."
+                    break
+                end
+
+                local Ok, Result = pcall(function()
+                    return CommF:InvokeServer("Awakener", "Awaken")
+                end)
+
+                if not Ok then
+                    StopReason = "Awakener request failed: " .. tostring(Result)
+                    break
+                end
+
+                if Result == 1 or Result == true then
+                    Awakened = Awakened + 1
+                else
+                    StopReason = "No more abilities are available to awaken."
+                    break
+                end
+
+                task.wait(0.25)
+            end
+
+            AutoAwakenBusy = false
+            if AutoAwakenEnabled
+                and AutoAwakenToken == Token
+                and IsCurrentGeneration() then
+                SetStatus(Awakened > 0
+                    and ("Auto Awaken • awakened " .. tostring(Awakened) .. " ability/ies.")
+                    or ("Auto Awaken • " .. tostring(StopReason or "nothing to awaken.")),
+                    Awakened == 0)
+            end
+        end)
+    end
+
+    local function SetAutoAwaken(Enabled)
+        AutoAwakenEnabled = Enabled == true
+        AutoAwakenToken = AutoAwakenToken + 1
+
+        UpdateToggleButton(
+            AutoAwakenButton,
+            AutoAwakenEnabled,
+            "Auto Awaken: ON",
+            "Auto Awaken: OFF"
+        )
+
+        if not AutoAwakenEnabled then
+            SetStatus("Auto Awaken is OFF.")
+            return
+        end
+
+        SetStatus("Auto Awaken is ON • it will run after the next Raid finishes.")
+        if LastRaidFinishedAt and os.clock() - LastRaidFinishedAt <= 60 then
+            StartAutoAwaken()
+        end
+    end
+
+    local function HandleRaidFinished()
+        if RaidFinishHandledAt and os.clock() - RaidFinishHandledAt < 2 then
+            return
+        end
+
+        RaidFinishHandledAt = os.clock()
+        LastRaidFinishedAt = RaidFinishHandledAt
+        StopAutoRaidMovement()
+
+        if SummonMovementOwned and Movement and type(Movement.Stop) == "function" then
+            Movement.Stop()
+        end
+        SummonMovementOwned = false
+
+        RestoreAutoFarmAfterRaid()
+        if AutoBuyEnabled then
+            SetStatus("Raid finished • Auto Buy is ready to prepare the next chip.")
+        else
+            SetStatus("Raid finished.")
+        end
+
+        if AutoAwakenEnabled then
+            StartAutoAwaken()
+        end
+    end
+
     local function StopRaidPreparation()
         -- Loader teardown pauses the worker but must not overwrite the saved ON preference.
         AutoBuyEnabled = false
@@ -888,15 +1563,39 @@ return function(Context)
         PendingPurchaseUsesBeli = false
         PendingFruitLoadName = nil
         AutoBuyPauseReason = nil
+
+        AutoActivateEnabled = false
+        AutoActivateToken = AutoActivateToken + 1
+        AutoRaidEnabled = false
+        AutoRaidToken = AutoRaidToken + 1
+        AutoAwakenEnabled = false
+        AutoAwakenToken = AutoAwakenToken + 1
+        AutoAwakenBusy = false
+        State.RaidAutomationEnabled = false
+        AutoFarmWasEnabled = false
+        AutoFarmPauseCaptured = false
+
+        if (AutoRaidMovementOwned or SummonMovementOwned)
+            and Movement and type(Movement.Stop) == "function" then
+            Movement.Stop()
+        end
+        AutoRaidMovementOwned = false
+        SummonMovementOwned = false
+        AutoRaidMoveBusy = false
+        AutoActivateBusy = false
+
         UpdateToggleButton(AutoBuyButton, false, "Auto Buy: ON", "Auto Buy: OFF")
-        SetStatus("Raid chip preparation paused for reload. Saved Auto Buy preference is preserved.")
+        UpdateToggleButton(AutoActivateButton, false, "Auto Activate: ON", "Auto Activate: OFF")
+        UpdateToggleButton(AutoRaidButton, false, "Auto Raid: ON", "Auto Raid: OFF")
+        UpdateToggleButton(AutoAwakenButton, false, "Auto Awaken: ON", "Auto Awaken: OFF")
+        SetStatus("Raid automation paused for reload. Saved Auto Buy preference is preserved.")
     end
 
     -- UI ---------------------------------------------------------------------
     Card = UI.Create("Frame", {
         Name = "RaidChipPreparationCard",
         Position = UDim2.fromOffset(12, 12),
-        Size = UDim2.new(1, -24, 0, 465),
+        Size = UDim2.new(1, -24, 0, 577),
         BackgroundColor3 = UI.Colors.Panel,
         BorderSizePixel = 0,
     }, Page)
@@ -1028,10 +1727,55 @@ return function(Context)
     UI.AddCorner(AutoBuyButton, 5)
     UI.AddStroke(AutoBuyButton, UI.Colors.Border, 0.3)
 
+    AutoActivateButton = UI.Create("TextButton", {
+        Name = "AutoActivateRaidChip",
+        Position = UDim2.fromOffset(12, 425),
+        Size = UDim2.new(1, -24, 0, 30),
+        BackgroundColor3 = UI.Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "Auto Activate: OFF",
+        TextColor3 = UI.Colors.Muted,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, Card)
+    UI.AddCorner(AutoActivateButton, 5)
+    UI.AddStroke(AutoActivateButton, UI.Colors.Border, 0.3)
+
+    AutoRaidButton = UI.Create("TextButton", {
+        Name = "AutoRaidInstantKill",
+        Position = UDim2.fromOffset(12, 460),
+        Size = UDim2.new(1, -24, 0, 30),
+        BackgroundColor3 = UI.Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "Auto Raid: OFF",
+        TextColor3 = UI.Colors.Muted,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, Card)
+    UI.AddCorner(AutoRaidButton, 5)
+    UI.AddStroke(AutoRaidButton, UI.Colors.Border, 0.3)
+
+    AutoAwakenButton = UI.Create("TextButton", {
+        Name = "AutoAwakenFruit",
+        Position = UDim2.fromOffset(12, 495),
+        Size = UDim2.new(1, -24, 0, 30),
+        BackgroundColor3 = UI.Colors.PanelHover,
+        BorderSizePixel = 0,
+        Text = "Auto Awaken: OFF",
+        TextColor3 = UI.Colors.Muted,
+        TextSize = 10,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true,
+    }, Card)
+    UI.AddCorner(AutoAwakenButton, 5)
+    UI.AddStroke(AutoAwakenButton, UI.Colors.Border, 0.3)
+
     StatusLabel = UI.Create("TextLabel", {
         Name = "RaidChipStatus",
-        Position = UDim2.fromOffset(12, 425),
-        Size = UDim2.new(1, -24, 0, 32),
+        Position = UDim2.fromOffset(12, 535),
+        Size = UDim2.new(1, -24, 0, 34),
         BackgroundTransparency = 1,
         Text = "Idle. Select a Normal Raid and trade fruit, then enable Auto Buy. Advanced chip purchases are manual-only.",
         TextColor3 = UI.Colors.Muted,
@@ -1168,7 +1912,19 @@ return function(Context)
         SetAutoBuy(not AutoBuyEnabled)
     end))
 
-    -- Raid event state prevents chip purchases during an active session.
+    KeepConnection(AutoActivateButton.MouseButton1Click:Connect(function()
+        SetAutoActivate(not AutoActivateEnabled)
+    end))
+
+    KeepConnection(AutoRaidButton.MouseButton1Click:Connect(function()
+        SetAutoRaid(not AutoRaidEnabled)
+    end))
+
+    KeepConnection(AutoAwakenButton.MouseButton1Click:Connect(function()
+        SetAutoAwaken(not AutoAwakenEnabled)
+    end))
+
+    -- Raid state events are primary; Main.Timer is monitored as a fallback.
     local Remotes = ReplicatedStorage:FindFirstChild("Remotes")
     local RaidRemote = Remotes and Remotes:FindFirstChild("Raids")
     if RaidRemote and RaidRemote:IsA("RemoteEvent") then
@@ -1176,19 +1932,46 @@ return function(Context)
             if not IsCurrentGeneration() then
                 return
             end
+
             if Kind == "StartTimer" then
                 RaidEventState = true
-                if AutoBuyEnabled then
+                RaidFinishHandledAt = nil
+                AutoRaidCurrentIslandIndex = nil
+                AutoRaidHighestIslandIndex = 1
+
+                if AutoRaidEnabled then
+                    PauseAutoFarmForRaid()
+                    SetStatus("Raid started • Auto Raid is tracking Islands 1–5.")
+                elseif AutoBuyEnabled then
                     SetStatus("Raid started. Auto Buy is paused until the Raid finishes.")
                 end
             elseif Kind == "Finished" then
                 RaidEventState = false
-                if AutoBuyEnabled then
-                    SetStatus("Raid finished. Auto Buy can prepare the next chip.")
-                end
+                HandleRaidFinished()
             end
         end))
     end
+
+    -- Fallback for servers/builds where the Raid RemoteEvent is not observed.
+    task.spawn(function()
+        local WasActive = IsRaidActive()
+        while IsCurrentGeneration() do
+            local Active = IsRaidActive()
+            if Active then
+                WasActive = true
+                if AutoRaidEnabled then
+                    PauseAutoFarmForRaid()
+                end
+            elseif WasActive then
+                WasActive = false
+                if RaidEventState == nil then
+                    RaidEventState = false
+                end
+                HandleRaidFinished()
+            end
+            task.wait(0.25)
+        end
+    end)
 
     -- Stop at once when one Special Microchip enters either inventory container.
     local function WatchForChip(Container)
@@ -1217,12 +2000,16 @@ return function(Context)
 
     State.StopRaid = StopRaidPreparation
     State.RaidAutoBuyEnabled = AutoBuyEnabled
+    State.RaidAutomationEnabled = AutoRaidEnabled
 
     UpdateRaidButton()
     UpdateFruitButton()
     UpdateToggleButton(AutoLoadButton, AutoLoadFruit, "Auto Load: ON", "Auto Load: OFF")
     UpdateToggleButton(MaxedTradeButton, AllowMaxedTrade, "Maxed Trade: ON", "Maxed Trade: OFF")
     UpdateToggleButton(AutoBuyButton, AutoBuyEnabled, "Auto Buy: ON", "Auto Buy: OFF")
+    UpdateToggleButton(AutoActivateButton, AutoActivateEnabled, "Auto Activate: ON", "Auto Activate: OFF")
+    UpdateToggleButton(AutoRaidButton, AutoRaidEnabled, "Auto Raid: ON", "Auto Raid: OFF")
+    UpdateToggleButton(AutoAwakenButton, AutoAwakenEnabled, "Auto Awaken: ON", "Auto Awaken: OFF")
     RefreshRaidPopup()
     RefreshFruitPopup()
 
@@ -1294,6 +2081,9 @@ return function(Context)
         GetSelectedRaid = function() return SelectedRaid end,
         GetSelectedFruit = function() return SelectedFruitOrder[1] end,
         GetSelectedFruits = function() return GetSelectedFruitNames() end,
+        SetAutoActivate = SetAutoActivate,
+        SetAutoRaid = SetAutoRaid,
+        SetAutoAwaken = SetAutoAwaken,
         Stop = StopRaidPreparation,
     }
 end
