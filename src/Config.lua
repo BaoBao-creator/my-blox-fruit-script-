@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 7
+    local SETTINGS_VERSION = 8
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -25,9 +25,11 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 through 6 remain readable; version 7 adds the paid Submarine route preference.
+        -- Versions 1 through 7 remain readable; version 8 adds persisted Raid preferences.
         if not DecodeSuccess or type(Data) ~= "table"
-            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= 4 and Data.Version ~= 5 and Data.Version ~= 6 and Data.Version ~= SETTINGS_VERSION) then
+            or type(Data.Version) ~= "number"
+            or Data.Version < 1 or Data.Version > SETTINGS_VERSION
+            or Data.Version % 1 ~= 0 then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -85,6 +87,13 @@ return function(Env)
         if type(SavedSettings.AllowPaidSubmarineTravel) == "boolean" then
             Config.AllowPaidSubmarineTravel = SavedSettings.AllowPaidSubmarineTravel
         end
+        if type(SavedSettings.RaidSettings) == "table" then
+            Config.RaidSettings = SavedSettings.RaidSettings
+        end
+    end
+
+    if type(Config.RaidSettings) ~= "table" then
+        Config.RaidSettings = {}
     end
 
     local StatOptions = {
@@ -277,6 +286,7 @@ return function(Env)
             NoclipEnabled = Config.NoclipEnabled == true,
             AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
             AllowPaidSubmarineTravel = Config.AllowPaidSubmarineTravel == true,
+            RaidSettings = Config.RaidSettings,
         }
 
         local EncodeSuccess, Encoded = pcall(function()
