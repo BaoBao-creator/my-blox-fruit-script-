@@ -632,7 +632,7 @@ return function(Context)
         TextYAlignment = Enum.TextYAlignment.Center,
     }, StorageCard)
 
-    local AutoStoreEnabled = false
+    local AutoStoreEnabled = Context.Config.AutoStoreFruitEnabled == true
     local AutoStoreBusy = false
     local AutoStoreToken = 0
     local AutoStoreCapacity = nil
@@ -664,7 +664,8 @@ return function(Context)
     end
 
     local function AutoStoreStep()
-        if not AutoStoreEnabled or AutoStoreBusy then
+        if not AutoStoreEnabled or AutoStoreBusy
+            or State.RaidFruitPreparationBusy == true then
             return
         end
         if State.Generation ~= Generation or not UI.ScreenGui.Parent then
@@ -731,12 +732,21 @@ return function(Context)
         end
 
         AutoStoreBusy = true
+        State.AutoStoreFruitBusy = true
         AutoStoreTried[Candidate.Tool] = os.clock() + 20
 
         task.spawn(function()
-            local Success, StateName, Detail, StorageKey = StoreFruitTool(Candidate.Tool)
+            local CallOk, Success, StateName, Detail, StorageKey =
+                pcall(StoreFruitTool, Candidate.Tool)
+            if State.Generation == Generation then
+                State.AutoStoreFruitBusy = false
+            end
 
-            if Success and StateName == "stored" then
+            if not CallOk then
+                AutoStoreTried[Candidate.Tool] = os.clock() + 30
+                SetAutoStoreStatus("Could not store " .. tostring(Candidate.Name)
+                    .. ": " .. tostring(Success), true)
+            elseif Success and StateName == "stored" then
                 AutoStoreTried[Candidate.Tool] = math.huge
                 AutoStoreLocalCounts[Detail] = (AutoStoreLocalCounts[Detail] or 0) + 1
                 SetAutoStoreStatus("Stored " .. tostring(Detail) .. ".", false)
@@ -908,8 +918,13 @@ return function(Context)
             .. tostring(QuantityChangedConnection))
     end
 
-    local function SetAutoStore(Enabled)
+    local function SetAutoStore(Enabled, SavePreference)
         AutoStoreEnabled = Enabled == true
+        Context.Config.AutoStoreFruitEnabled = AutoStoreEnabled
+        if SavePreference ~= false and type(Context.SaveSettings) == "function" then
+            Context.SaveSettings()
+        end
+
         AutoStoreToken = AutoStoreToken + 1
         local Token = AutoStoreToken
 
@@ -951,6 +966,8 @@ return function(Context)
         SetAutoStoreStatus("CommF_ is unavailable.", true)
     end
 
+    -- Resume the saved Auto Store preference after the Fruit module is ready.
+    SetAutoStore(AutoStoreEnabled, false)
 
     local RollConnection = RollButton.MouseButton1Click:Connect(function()
         task.spawn(RequestRoll)
