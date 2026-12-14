@@ -101,7 +101,7 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 ### Normal chip preparation
 - The **Normal Raid type** dropdown uses `ReplicatedStorage.Raids.raids` and filters out every entry in `advancedRaids`. The fallback Normal list is Flame, Ice, Quake, Light, Dark, Spider, Magma, Buddha, and Sand.
 - **Advanced chip purchasing is not automated**: Phoenix, Dough, and every entry in `advancedRaids` are excluded from the dropdown and rejected by the purchase guard. Buy Advanced chips manually in-game.
-- **Preferred trade fruit** is populated from `CommF_:InvokeServer("GetFruits")` and shows the server price. Any listed physical fruit is eligible for a Normal chip.
+- **Preferred trade fruit** is populated from `CommF_:InvokeServer("GetFruits", false)` and shows the server price. The explicit `false` option matches the working client request form; any listed physical fruit is eligible for a Normal chip.
 - **Auto Load** starts ON. When the preferred fruit is not already carried, it checks stored counts and calls the shared `LoadFruit` helper only when that fruit exists in storage. The Fruit module's item-quantity listener protects loaded-out fruits from the Auto Store worker.
 - Before buying, any other carried physical fruit is offered to `StoreFruitTool`. If storage is full, preparation stops by default. **Allow Maxed Trade** starts OFF; when enabled, another listed carried fruit may be traded instead.
 - **Auto Buy** starts OFF. When enabled, it checks `RaidsNpc / Check`, then calls `RaidsNpc / Select` for the selected Normal Raid. It stops when one Special Microchip appears in Backpack or Character.
