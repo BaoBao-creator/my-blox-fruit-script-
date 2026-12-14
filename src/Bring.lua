@@ -69,11 +69,16 @@ return function(Context)
             and AssemblyRoot.Parent ~= nil
             and not AssemblyRoot.Anchored
     end
-    local function IsRaidSpecialName(Name)
-        local Normalized = string.lower(tostring(Name or ""))
-        return Normalized:match("^tanky%s+") ~= nil
-            or Normalized:find("boss", 1, true) ~= nil
-            or Normalized:find(" master", 1, true) ~= nil
+    local function IsRaidSpecialModel(Model)
+        local Normalized = string.lower(tostring(Model and Model.Name or ""))
+        if Normalized:match("^tanky%s+") or Normalized:find("boss", 1, true)
+            or Normalized:find(" master", 1, true) then
+            return true
+        end
+
+        local Humanoid = GetHumanoid(Model)
+        local MaxHealth = Humanoid and tonumber(Humanoid.MaxHealth)
+        return MaxHealth ~= nil and MaxHealth >= 15000
     end
 
     local function IsAlive(Model, Name)
@@ -83,7 +88,7 @@ return function(Context)
         if Name ~= nil and Model.Name ~= Name then
             return false
         end
-        if Name == nil and IsRaidSpecialName(Model.Name) then
+        if Name == nil and IsRaidSpecialModel(Model) then
             return false
         end
 
@@ -463,7 +468,7 @@ return function(Context)
 
             if Model.Parent ~= Enemies
                 or (Name ~= nil and Model.Name ~= Name)
-                or (Name == nil and IsRaidSpecialName(Model.Name))
+                or (Name == nil and IsRaidSpecialModel(Model))
                 or not Humanoid
                 or Humanoid.Health <= 0
                 or not Root
@@ -525,7 +530,7 @@ return function(Context)
         local Candidates = {}
 
         for _, Model in ipairs(EnemyUtils.GetAlive(Name)) do
-            if Model ~= Anchor and (Name ~= nil or not IsRaidSpecialName(Model.Name)) then
+            if Model ~= Anchor and (Name ~= nil or not IsRaidSpecialModel(Model)) then
                 local Humanoid = GetHumanoid(Model)
                 local Root = GetRoot(Model)
                 local SpawnOrigin = EnemyUtils.GetSpawnOrigin(Model)
