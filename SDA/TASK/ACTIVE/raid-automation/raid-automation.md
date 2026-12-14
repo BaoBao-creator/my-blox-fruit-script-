@@ -28,7 +28,7 @@ Advanced chip purchasing remains manual-only.
 ### Auto Activate
 
 - Session-only; defaults OFF after every reload.
-- Resolves the actual BasePart owning `RaidSummon2.Button.Main.ClickDetector`, reads its live `Position`, and moves to that position plus 3 studs before clicking. The status line reports the exact target part path and coordinates while travelling.
+- First flies to the Sea-specific Raid summon area, then waits up to 15 seconds for the summon button to stream in. Sea 2 approaches Hot and Cold at `(-6438.735, 250.645, -4501.507)`; Sea 3 calls `requestEntrance` for Castle on the Sea, then approaches `(-5017.409, 314.844, -2823.013)`. Once `RaidSummon2.Button.Main.ClickDetector` exists, it resolves the owning BasePart's live `Position` and moves there plus 3 studs before clicking. Status distinguishes the area approach, streaming wait, and button approach.
 - Sea 2 path: `Workspace.Map.CircleIsland.RaidSummon2`.
 - Sea 3 path: `Workspace.Map["Boat Castle"].RaidSummon2`.
 - Retries no faster than every 14 seconds while no Raid is active. It does not invoke a Remote to activate the chip and does not buy chips.
@@ -63,7 +63,7 @@ Advanced chip purchasing remains manual-only.
 - PASS (static): preserved Normal Raid filtering and purchase guard still reject Advanced/unknown raid names.
 - PASS (static): preserved `GetFruits(false)`, ordered multi-select, Auto Load, store-full/Maxed Trade, selected-carried/stored/Beli purchase priority, one-chip pending guard, and persisted two-hour Beli cooldown.
 - PASS (static): Auto Buy does not purchase while a chip is held, summon activation is pending, Auto Activate is working, or a Raid is active; it checks both before starting preparation and again immediately before `RaidsNpc / Select`. The pending window clears on failed click, `StartTimer`, fallback active detection, and reload; if Auto Raid stays ON after `Finished`, purchase remains paused until return teleport detection.
-- PASS (static): Auto Activate equips a found Special Microchip, resolves Sea 2 / Sea 3 summon ClickDetector paths, uses `fireclickdetector`, and does not call the chip-purchase remote.
+- PASS (static): Auto Activate equips a found Special Microchip, travels to the Sea 2 Hot and Cold / Sea 3 Castle on the Sea approach before looking for `RaidSummon2`, uses `requestEntrance` for the Sea 3 approach, polls up to 15 seconds for the ClickDetector to stream in, resolves its live BasePart, uses `fireclickdetector`, and does not call the chip-purchase remote.
 - PASS (static): Auto Raid checks `StartTimer` / `Finished`, falls back to Main.Timer, filters `Island 1`–`Island 5` markers within 4,500 studs, chooses the highest numbered active marker, scans nearby NPCs within 1,000 studs of the player, cancels stale movement when a later marker appears, uses 60-stud hover plus continuous Raid anti-gravity/position hold, reasserts `HoldPosition` on every worker pass, preserves a position hold when Auto Raid is switched OFF mid-Raid, and when Auto Raid remains ON after `Finished` retains anti-gravity without anchoring the old Raid position until the summon return area or a large teleport displacement confirms exit. It then releases flight after Auto Awaken completes and does not route through FastAttack remotes.
 - PASS (static): Auto Awaken calls `Awakener / Check` once and limits `Awakener / Awaken` to 30 attempts, stopping on non-success.
 - PASS (static): session-only toggles initialize OFF, are cancelled on reload, and do not add settings-file fields.
