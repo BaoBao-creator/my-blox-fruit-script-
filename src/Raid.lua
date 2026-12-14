@@ -679,7 +679,7 @@ return function(Context)
             return "complete", "Special Microchip is already in Backpack / Character."
         end
 
-        if IsRaidActive() or RaidSummonPendingUntil > os.clock() then
+        if IsRaidActive() or RaidExitPending or RaidSummonPendingUntil > os.clock() then
             return "wait", "Raid activation or a running Raid is in progress. Auto Buy is paused until it finishes."
         end
 
@@ -722,7 +722,7 @@ return function(Context)
         end
 
         -- Recheck after fruit preparation because the Raid can start while storage calls yield.
-        if IsRaidActive() or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
+        if IsRaidActive() or RaidExitPending or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
             return "wait", "Raid activation or a running Raid is in progress. Chip purchase was skipped."
         end
 
@@ -856,7 +856,7 @@ return function(Context)
                 and AutoBuyToken == Token
                 and IsCurrentGeneration() do
 
-                if IsRaidActive() or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
+                if IsRaidActive() or RaidExitPending or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
                     if AutoBuyPauseReason ~= "raid" then
                         SetStatus("Raid activation / Raid in progress • Auto Buy is paused; no extra chip will be purchased.")
                     end
@@ -1762,11 +1762,15 @@ return function(Context)
         SummonMovementOwned = false
 
         if AutoAwakenEnabled then
-            SetStatus("Raid finished • Auto Awaken is running before Auto Farm resumes.")
+            SetStatus(RaidExitPending
+                and "Raid finished • Auto Awaken is running; flight stays active until return teleport."
+                or "Raid finished • Auto Awaken is running before Auto Farm resumes.")
             StartAutoAwaken()
         else
             RestoreAutoFarmAfterRaid()
-            if AutoBuyEnabled then
+            if RaidExitPending then
+                SetStatus("Raid finished • flight and Auto Buy are waiting for the return teleport.")
+            elseif AutoBuyEnabled then
                 SetStatus("Raid finished • Auto Buy is ready to prepare the next chip.")
             else
                 SetStatus("Raid finished.")
