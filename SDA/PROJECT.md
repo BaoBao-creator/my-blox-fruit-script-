@@ -63,4 +63,4 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 
 
-- `archive/raid-legacy/` contains the complete previous Raid controller and full pre-extraction snapshots of `main.lua`, `UI.lua`, `FastAttack.lua`, `AutoFarm.lua`, and `Config.lua`. These files are not loaded; the active Raid page is reserved for a clean, function-by-function rebuild.
+- `archive/raid-legacy/` contains the complete previous Raid controller and full pre-extraction snapshots of `main.lua`, `UI.lua`, `FastAttack.lua`, `AutoFarm.lua`, and `Config.lua`. These files are not loaded; the active Raid page currently implements chip preparation only. Summoning, island movement, wave handling, and reward-based stopping remain unimplemented.
