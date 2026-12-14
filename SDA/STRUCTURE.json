@@ -84,7 +84,7 @@
       },
       "ACTIVE": {
         "raid-automation": {
-          "raid-automation.md": "Active Raid work. Normal chip Auto Buy is retained. Auto Activate resolves the ClickDetector BasePart's live coordinates; Auto Raid chooses the highest Island 1–5 marker within 4,500 studs, uses anti-gravity 100-stud hover and a 1,000-stud nearby NPC scan; Auto Awaken runs after Raid Finished with a 30-attempt cap. Live server behavior remains unverified."
+          "raid-automation.md": "Active Raid work. Normal chip Auto Buy is retained. Auto Activate resolves the ClickDetector BasePart's live coordinates; Auto Raid chooses the highest Island 1–5 marker within 4,500 studs, uses 60-stud hover with continuous Raid anti-gravity/position hold and a 1,000-stud nearby NPC scan; chip purchasing pauses during summon activation and active Raid; Auto Awaken runs after Raid Finished with a 30-attempt cap. Live server behavior remains unverified."
         }
       }
     }
