@@ -535,8 +535,16 @@ return function(Context)
                     return nil, "LoadFruit call failed for " .. Name .. ": " .. tostring(LoadOk)
                 end
 
-                local WaitTime = LoadOk and 4 or 2
-                local Appeared = WaitForFruit(Name, true, WaitTime)
+                if LoadOk then
+                    local Appeared = WaitForFruit(Name, true, 4)
+                    if Appeared then
+                        return Name
+                    end
+                    return nil, "LoadFruit was accepted for " .. Name
+                        .. " but its Tool did not appear. Stopped to avoid another load request."
+                end
+
+                local Appeared = WaitForFruit(Name, true, 2)
                 if Appeared then
                     return Name
                 end
