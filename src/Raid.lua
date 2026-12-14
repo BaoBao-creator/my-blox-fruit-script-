@@ -1360,6 +1360,13 @@ return function(Context)
                 return
             end
 
+            if not CallOk or not Activated then
+                if SummonMovementOwned and Movement and type(Movement.Stop) == "function" then
+                    Movement.Stop()
+                end
+                SummonMovementOwned = false
+            end
+
             if not CallOk then
                 if not IsRaidActive() then
                     RestoreAutoFarmAfterRaid()
