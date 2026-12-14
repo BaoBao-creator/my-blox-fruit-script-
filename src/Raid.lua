@@ -168,7 +168,6 @@ return function(Context)
     local FruitButton
     local RaidPopup
     local FruitPopup
-    local __REMOVED_AUTOLOAD_BUTTON__
     local TradeMaxedFruitsButton
     local AutoBuyButton
     local AutoActivateButton
