@@ -1481,6 +1481,12 @@ return function(Context)
         AutoRaidCurrentIslandIndex = DesiredMarker.Index
         AutoRaidMovingToIslandIndex = nil
 
+        -- Reassert the active island hover on every Raid worker pass, matching
+        -- Auto Farm's repeated HoldPosition updates instead of relying on one call.
+        if Movement and type(Movement.HoldPosition) == "function" then
+            Movement.HoldPosition(TargetPosition)
+        end
+
         local Targets = GetRaidEnemySnapshot()
         if #Targets == 0 then
             SetStatus("Auto Raid • above " .. DesiredMarker.Name
