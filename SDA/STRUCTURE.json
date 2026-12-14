@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-raid-combat-fastattack-batch-hold-89; initializes feature modules independently and reports per-tab initialization failures.",
+  "main.lua": "Modular loader build 20261214-raid-off-release-flight-90; initializes feature modules independently and reports per-tab initialization failures.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 9, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, and Auto Store Fruit ON/OFF; reload increments Generation, stops Raid workers, and clears storage-operation coordination flags.",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-combat-fastattack-batch-hold-89; adds independent Raid normal-mob FastAttack batches, cross-name Bring, close-range Tanky/Boss Instant Kill, no fixed island wait point, pending summon guard and post-Raid velocity stabilization.",
+  "main": "Modular loader build 20261214-raid-off-release-flight-90; adds Raid OFF flight release so turning off Auto Raid cancels hover constraints and restores normal gravity/manual player control during a live Raid.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
