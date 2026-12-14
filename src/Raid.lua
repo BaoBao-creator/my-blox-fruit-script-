@@ -129,6 +129,8 @@ return function(Context)
 
     local AutoFarmPauseCaptured = false
     local AutoFarmWasEnabled = false
+    local PauseAutoFarmForRaid
+    local RestoreAutoFarmAfterRaid
 
     local Card
     local RaidButton
@@ -1141,6 +1143,7 @@ return function(Context)
                     return false, "Character root is unavailable."
                 end
 
+                PauseAutoFarmForRaid()
                 if (ButtonPosition - Root.Position).Magnitude > 8 then
                     if not Movement or type(Movement.MoveTo) ~= "function" then
                         return false, "Movement module is unavailable."
@@ -1174,6 +1177,15 @@ return function(Context)
                     return false, ClickError
                 end
 
+                task.delay(6, function()
+                    if State.Generation == Generation
+                        and IsCurrentGeneration()
+                        and AutoActivateToken == Token
+                        and not IsRaidActive() then
+                        RestoreAutoFarmAfterRaid()
+                    end
+                end)
+
                 return true, "Summon click sent. Waiting for the Raid StartTimer event."
             end)
 
@@ -1185,10 +1197,16 @@ return function(Context)
             end
 
             if not CallOk then
+                if not IsRaidActive() then
+                    RestoreAutoFarmAfterRaid()
+                end
                 SetStatus("Auto Activate error: " .. tostring(Activated), true)
             elseif Activated then
                 SetStatus(tostring(Message))
             else
+                if not IsRaidActive() then
+                    RestoreAutoFarmAfterRaid()
+                end
                 SetStatus(tostring(Message or "Could not activate the Raid chip."), true)
             end
         end)
@@ -1217,6 +1235,9 @@ return function(Context)
                 Movement.Stop()
             end
             SummonMovementOwned = false
+            if not IsRaidActive() then
+                RestoreAutoFarmAfterRaid()
+            end
             SetStatus("Auto Activate is OFF.")
             return
         end
@@ -1234,7 +1255,7 @@ return function(Context)
         end)
     end
 
-    local function PauseAutoFarmForRaid()
+    PauseAutoFarmForRaid = function()
         if not AutoFarmPauseCaptured then
             AutoFarmWasEnabled = Context.Config.AutoFarmEnabled == true
             AutoFarmPauseCaptured = true
@@ -1246,7 +1267,7 @@ return function(Context)
         end
     end
 
-    local function RestoreAutoFarmAfterRaid()
+    RestoreAutoFarmAfterRaid = function()
         local ShouldRestore = AutoFarmPauseCaptured and AutoFarmWasEnabled
         AutoFarmPauseCaptured = false
         AutoFarmWasEnabled = false
@@ -1948,8 +1969,8 @@ return function(Context)
                 AutoRaidCurrentIslandIndex = nil
                 AutoRaidHighestIslandIndex = 1
 
+                PauseAutoFarmForRaid()
                 if AutoRaidEnabled then
-                    PauseAutoFarmForRaid()
                     SetStatus("Raid started • Auto Raid is tracking Islands 1–5.")
                 elseif AutoBuyEnabled then
                     SetStatus("Raid started. Auto Buy is paused until the Raid finishes.")
@@ -1968,9 +1989,7 @@ return function(Context)
             local Active = IsRaidActive()
             if Active then
                 WasActive = true
-                if AutoRaidEnabled then
-                    PauseAutoFarmForRaid()
-                end
+                PauseAutoFarmForRaid()
             elseif WasActive then
                 WasActive = false
                 if RaidEventState == nil then
