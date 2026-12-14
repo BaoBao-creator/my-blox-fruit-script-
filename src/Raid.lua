@@ -20,7 +20,8 @@ return function(Context)
     local RAID_ENEMY_MAX_DISTANCE = 1000
     local RAID_FARM_HOVER_OFFSET = 22
     local RAID_FARM_MOVE_SPEED = 220
-    local RAID_INSTANT_KILL_DISTANCE = 120
+    local RAID_INSTANT_KILL_DISTANCE = 60
+    local RAID_SPECIAL_MIN_MAX_HEALTH = 15000
     local RAID_FARM_TOOL_RETRY_INTERVAL = 0.5
     local RAID_MOVE_SPEED = 180
     local RAID_WORK_INTERVAL = 0.2
@@ -1072,9 +1073,13 @@ return function(Context)
         end
 
         local Name = string.lower(tostring(Model.Name or ""))
-        return Name:match("^tanky%s+") ~= nil
-            or Name:find("boss", 1, true) ~= nil
-            or Name:find(" master", 1, true) ~= nil
+        if Name:match("^tanky%s+") or Name:find("boss", 1, true)
+            or Name:find(" master", 1, true) then
+            return true
+        end
+
+        local MaxHealth = tonumber(Humanoid.MaxHealth)
+        return MaxHealth ~= nil and MaxHealth >= RAID_SPECIAL_MIN_MAX_HEALTH
     end
 
     local function SetRaidNormalAttack(Enabled)
@@ -1087,51 +1092,6 @@ return function(Context)
             State.SetRaidNormalAttackEnabled(ShouldEnable)
         else
             State.RaidNormalAttackEnabled = ShouldEnable
-        end
-    end
-
-    -- In Raid, only Tanky variants and the themed Master boss use the
-    -- user-requested local instant-kill path. Normal mobs go through the
-    -- same equipped-weapon + RegisterAttack/RegisterHit path as Auto Farm.
-    local function IsRaidInstantKillTarget(Target)
-        local Model = Target and Target.Model
-        local Humanoid = Target and Target.Humanoid
-        if not Model or not Humanoid then
-            return false
-        end
-
-        local Name = string.lower(tostring(Model.Name or ""))
-        if Name:match("^tanky%s+") or Name == "raid boss" or Name:find(" master", 1, true) then
-            return true
-        end
-
-        local MaxHealth = tonumber(Humanoid.MaxHealth)
-        return MaxHealth ~= nil and MaxHealth >= RAID_SPECIAL_MIN_MAX_HEALTH
-    end
-
-    local function SetRaidNormalAttack(Enabled, MobName)
-        if Enabled and type(MobName) == "string" and MobName ~= "" then
-            if type(State.SetAutoFarmAttack) == "function" then
-                State.SetAutoFarmAttack(true, MobName)
-            else
-                State.AutoFarmAttackEnabled = true
-                State.AutoFarmTargetName = MobName
-            end
-            return
-        end
-
-        if type(State.SetAutoFarmAttack) == "function" then
-            State.SetAutoFarmAttack(false)
-        else
-            State.AutoFarmAttackEnabled = false
-        end
-
-        -- FastAttack is target-name driven; clear the filter as well as the
-        -- boolean, otherwise its worker would keep attacking the old mob type.
-        if type(State.SetAutoFarmTargetName) == "function" then
-            State.SetAutoFarmTargetName(nil)
-        else
-            State.AutoFarmTargetName = nil
         end
     end
 
@@ -1619,6 +1579,10 @@ return function(Context)
             return false
         end
 
+        if Movement and type(Movement.SetRaidFlightStabilization) == "function" then
+            Movement.SetRaidFlightStabilization(false)
+        end
+
         local ShouldRestore = AutoFarmPauseCaptured and AutoFarmWasEnabled
         AutoFarmPauseCaptured = false
         AutoFarmWasEnabled = false
@@ -1634,9 +1598,6 @@ return function(Context)
 
         -- Auto Farm may have been OFF before Raid; release Raid-only flight.
         RaidFlightHoldCaptured = false
-        if Movement and type(Movement.SetRaidFlightStabilization) == "function" then
-            Movement.SetRaidFlightStabilization(false)
-        end
         if Movement and type(Movement.SetAutoFarmFlight) == "function" then
             Movement.SetAutoFarmFlight(false)
         end
@@ -2502,7 +2463,8 @@ return function(Context)
 
                 PauseAutoFarmForRaid()
                 if AutoRaidEnabled then
-                    SetStatus("Raid started • Auto Raid is tracking Islands 1–5.")
+                    StartRaidCombat()
+                    SetStatus("Raid started • weapon equipped; continuous FastAttack is active.")
                 elseif AutoBuyEnabled then
                     SetStatus("Raid started. Auto Buy Chip is paused until the Raid finishes.")
                 end
