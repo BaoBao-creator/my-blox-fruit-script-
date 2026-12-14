@@ -58,7 +58,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 
 ## Loader lifecycle and safe reload
-- `main.lua` build `20261214-normal-raid-chip-only-78` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
+- `main.lua` build `20261214-getfruits-arg-fix-79` exposes `getgenv().BloxFruitReload()` and a Misc-tab Reload Script action. Reload fetches the latest `main.lua` with a fresh cache key, then loads version-tagged modules.
 - Feature initializers run independently under protected calls. Failures are retained in `getgenv().BloxFruitInitErrors` / `BloxFruitInitStatus` and displayed on the affected Farm, Raid, or Fruit page; a Fruit Storage failure no longer prevents Raid or Auto Farm UI initialization.
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
 - `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopRaid` when present to stop the active Normal chip-preparation worker or an older Raid worker plus `State.StopMisc` / `State.StopMovement` / `State.StopNoclip`, and disconnects tracked connections before the new UI/runtime is initialized.
