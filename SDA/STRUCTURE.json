@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-raid-off-release-flight-90; initializes feature modules independently and reports per-tab initialization failures.",
+  "main.lua": "Modular loader build 20261214-raid-island-scan-91; initializes feature modules independently and reports per-tab initialization failures.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 9, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, and Auto Store Fruit ON/OFF; reload increments Generation, stops Raid workers, and clears storage-operation coordination flags.",
@@ -50,7 +50,7 @@
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, and delegates Level 700+ progression to SeaUnlock.",
     "Raid.lua": "Compact Raid/Fruit dropdown UI, persisted chip purchase and Auto Store coordination. Auto Activate clicks the streamed summon ClickDetector and blocks repeat travel during its pending StartTimer window. Auto Raid equips weapon on StartTimer; independent FastAttack handles all group-1 mob names, Bring gathers all group-1 mobs, Tanky/Boss/MaxHealth-special Instant Kill is limited to 60 studs, no fixed high wait waypoint is used, and post-Finished velocity stabilization remains active until return teleport. Turning Auto Raid OFF during an active Raid always cancels movement, releases AlignPosition and disables Raid anti-gravity to restore manual control; Auto Farm remains paused until Raid finishes.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
-    "Raid": "Normal chip preparation and session-only Auto Activate, Auto Raid and Auto Awaken. Auto Raid uses the highest nearby Island marker only to search, equips the weapon at StartTimer, independently attacks all normal mob names in AttackRange, uses cross-name Bring, approaches special targets before 60-stud Instant Kill, holds the last position during empty waves; turning Auto Raid OFF releases hover and anti-gravity for manual movement while keeping Auto Farm paused; after Raid Finished, velocity stabilization remains active until server return teleport."
+    "Raid": "Normal chip preparation and session-only Auto Activate, Auto Raid and Auto Awaken. Auto Raid scans nearby Island markers in descending Raid order and selects the first with living NPCs, equips the weapon at StartTimer, independently attacks all normal mob names in AttackRange, uses cross-name Bring, approaches special targets before 60-stud Instant Kill, holds the last position only when every scanned island is empty; turning Auto Raid OFF releases hover and anti-gravity for manual movement while keeping Auto Farm paused; after Raid Finished, velocity stabilization remains active until server return teleport."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, Raid live summon coordinate resolution, dynamic island selection, stabilized hover flight, awakening behavior, and verification facts.",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-off-release-flight-90; adds Raid OFF flight release so turning off Auto Raid cancels hover constraints and restores normal gravity/manual player control during a live Raid.",
+  "main": "Modular loader build 20261214-raid-island-scan-91; adds Raid OFF flight release and cross-island live-target scanning so Auto Raid advances to the next island containing enemies while empty waves hold position.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
