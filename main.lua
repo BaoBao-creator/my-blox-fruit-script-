@@ -17,7 +17,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
 local MAIN_URL = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"
-local MODULE_BUILD = "20261214-raid-activation-instantkill-awaken-83"
+local MODULE_BUILD = "20261214-raid-dynamic-island-hover-stability-84"
 
 local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
 Env.BloxFruitLoaderToken = LoaderToken
