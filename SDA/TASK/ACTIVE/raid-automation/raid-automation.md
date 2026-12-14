@@ -53,3 +53,23 @@ Wait for the user's first specific Raid function request. Implement only that fu
 - No server-authorized instant-death remote or equivalent Blox Fruits mechanic has been verified. Do not add a fake local-death function or guess remote names/payloads.
 - Candidate implementation if the user accepts automated attacks: detect Raid NPCs as soon as they spawn and immediately pass valid targets into the existing server-hit pipeline, respecting normal attack range and target validation.
 - Verification: documentation reviewed; live server-credit behavior and any game-specific kill mechanism are NOT RUN / UNVERIFIED.
+
+## Public KillAura repository comparison (2026-12-14)
+Static source review of public repositories found several implementations with the same local-death pattern; none of the inspected KillAura functions demonstrates a server-authorized instant kill without damage.
+
+Representative sources:
+- `BLOXFRUIT-SCRIPT/REDZ-HUB-V2` — `REDZ HUB V2`, `KillAura()` directly sets each nearby enemy's `Humanoid.Health = 0`, changes its root part size/collision, and sets the local player's `SimulationRadius`. The routine does not call a damage remote. Treat as client-side visual/local manipulation, not verified server kill credit.
+- `bravo08tpjp/flt-thz-v4` — `redz.lua`, same direct-health-zero pattern; it also iterates `ReplicatedStorage` children. This is not evidence of a separate server kill mechanic.
+- `ppcat123/Red` — `Utils/Module.lua`: `Module.KillAura` tags nearby enemies; a `CollectionService:GetInstanceAddedSignal(KILLAURA_TAG)` callback later sets local `Humanoid.Health = 0`, resizes/disables collision on root, and sets `SimulationRadius`. The same large module separately contains normal RegisterAttack/RegisterHit combat code; those are not called by its KillAura callback.
+- `arnit-dev/redz-blox-fruits-71b43d8` — `Utils/BloxFruits/Module.luau`, same tag-to-local-health-zero pattern as the Red module.
+- `HOSTI1315/Opensurs` — `MainModules.lua`, same tag event and local `Humanoid.Health = 0` pattern.
+- `ScXtray/BF` — `Games/BloxFruits.luau`: the section explicitly labelled Kill Aura (credited in comment to newredzv3) sets local `hum.Health = 0` plus physics/collision changes and `SimulationRadius`. A separate feature named Super Clique sends RegisterAttack/RegisterHit requests, which is a distinct attack-based implementation rather than a no-damage kill.
+- `BASKATI/bloxfruits-script` — `bloxfruits_ultimate_gui.lua`: its Kill Aura teleports near each enemy and simulates mouse button down/up through VirtualUser; this is automated conventional attacking, not instant-death without attacking.
+
+Conclusion:
+- The popular script implementations found under the KillAura label mostly simulate instant death by changing local NPC state. They do not prove that Blox Fruits' server records NPC deaths or awards Raid Fragments.
+- The other observed route is automated normal attacks (simulated clicks or RegisterAttack/RegisterHit), which still deals damage and is not the requested no-attack instant kill.
+- No verified server-side instant-kill remote or valid no-damage kill mechanic was found. Do not copy local Health=0 / SimulationRadius tricks into the new Raid module.
+- Roblox Creator Hub documents Humanoid.Health as Not Replicated. Network ownership can grant clients authority over physics for owned assemblies, but Roblox warns that clients can manipulate physics and servers must validate gameplay-critical events. This does not make local Humanoid.Health writes authoritative.
+
+Verification: static source review only; no scripts executed. Server kill credit / Raid Fragment rewards were NOT RUN.
