@@ -982,7 +982,7 @@ return function(Context)
     -- GetFruits provides the server's real StorageKey/price catalogue used by LoadFruit.
     task.spawn(function()
         local Ok, Result = pcall(function()
-            return CommF:InvokeServer("GetFruits")
+            return CommF:InvokeServer("GetFruits", false)
         end)
 
         if not IsCurrentGeneration() then
