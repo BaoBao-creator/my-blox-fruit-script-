@@ -12,11 +12,17 @@ return function(Context)
     local FruitStorage = Context.FruitStorage
     local Workspace = Context.Workspace or workspace
     local Movement = Context.Movement
+    local WeaponUtils = Context.WeaponUtils
+    local Bring = Context.Bring
     local EnemyFolder = Context.Enemies or Workspace:FindFirstChild("Enemies")
 
     local RAID_MARKER_MAX_DISTANCE = 4500
     local RAID_ENEMY_MAX_DISTANCE = 1000
     local RAID_HOVER_HEIGHT = 60
+    local RAID_FARM_HOVER_OFFSET = 22
+    local RAID_FARM_MOVE_SPEED = 220
+    local RAID_SPECIAL_MIN_MAX_HEALTH = 15000
+    local RAID_FARM_TOOL_RETRY_INTERVAL = 0.5
     local RAID_MOVE_SPEED = 180
     local RAID_WORK_INTERVAL = 0.2
     local SUMMON_RETRY_INTERVAL = 14
@@ -134,6 +140,14 @@ return function(Context)
     local AutoRaidMoveRetryAt = 0
     local AutoRaidMovingToIslandIndex = nil
     local AutoRaidCurrentIslandIndex = nil
+    local AutoRaidCombatMoveBusy = false
+    local AutoRaidCombatMoveEpoch = 0
+    local AutoRaidCombatMovingTarget = nil
+    local AutoRaidCombatMoveRetryAt = 0
+    local RaidFarmTool = nil
+    local RaidFarmToolCategory = nil
+    local RaidFarmToolCharacter = nil
+    local RaidFarmToolRetryAt = 0
 
     local AutoAwakenEnabled = false
     local AutoAwakenToken = 0
@@ -1045,6 +1059,98 @@ return function(Context)
         return Targets
     end
 
+    -- In Raid, only Tanky variants and the themed Master boss use the
+    -- user-requested local instant-kill path. Normal mobs go through the
+    -- same equipped-weapon + RegisterAttack/RegisterHit path as Auto Farm.
+    local function IsRaidInstantKillTarget(Target)
+        local Model = Target and Target.Model
+        local Humanoid = Target and Target.Humanoid
+        if not Model or not Humanoid then
+            return false
+        end
+
+        local Name = string.lower(tostring(Model.Name or ""))
+        if Name:match("^tanky%s+") or Name == "raid boss" or Name:find(" master", 1, true) then
+            return true
+        end
+
+        local MaxHealth = tonumber(Humanoid.MaxHealth)
+        return MaxHealth ~= nil and MaxHealth >= RAID_SPECIAL_MIN_MAX_HEALTH
+    end
+
+    local function SetRaidNormalAttack(Enabled, MobName)
+        if Enabled and type(MobName) == "string" and MobName ~= "" then
+            if type(State.SetAutoFarmAttack) == "function" then
+                State.SetAutoFarmAttack(true, MobName)
+            else
+                State.AutoFarmAttackEnabled = true
+                State.AutoFarmTargetName = MobName
+            end
+            return
+        end
+
+        if type(State.SetAutoFarmAttack) == "function" then
+            State.SetAutoFarmAttack(false)
+        else
+            State.AutoFarmAttackEnabled = false
+        end
+
+        -- FastAttack is target-name driven; clear the filter as well as the
+        -- boolean, otherwise its worker would keep attacking the old mob type.
+        if type(State.SetAutoFarmTargetName) == "function" then
+            State.SetAutoFarmTargetName(nil)
+        else
+            State.AutoFarmTargetName = nil
+        end
+    end
+
+    local function StopRaidCombatMovement()
+        local WasBusy = AutoRaidCombatMoveBusy
+        AutoRaidCombatMoveEpoch = AutoRaidCombatMoveEpoch + 1
+        AutoRaidCombatMoveBusy = false
+        AutoRaidCombatMovingTarget = nil
+        AutoRaidCombatMoveRetryAt = 0
+
+        if WasBusy and Movement and type(Movement.Stop) == "function" then
+            Movement.Stop()
+        end
+    end
+
+    local function EquipRaidFarmWeapon()
+        if not WeaponUtils then
+            return false
+        end
+
+        local Character = LocalPlayer.Character
+        local Category = Context.Config.FarmWeapon or "Melee"
+        if RaidFarmToolCategory ~= Category or RaidFarmToolCharacter ~= Character then
+            RaidFarmTool = nil
+            RaidFarmToolCategory = Category
+            RaidFarmToolCharacter = Character
+            RaidFarmToolRetryAt = 0
+        end
+
+        if RaidFarmTool and RaidFarmTool.Parent == Character then
+            return true
+        end
+
+        local Now = os.clock()
+        if Now < RaidFarmToolRetryAt then
+            return false
+        end
+
+        RaidFarmToolRetryAt = Now + RAID_FARM_TOOL_RETRY_INTERVAL
+        local Tool = WeaponUtils.Equip(Category)
+        if Tool and Tool.Parent == Character then
+            RaidFarmTool = Tool
+            RaidFarmToolRetryAt = 0
+            return true
+        end
+
+        RaidFarmTool = nil
+        return false
+    end
+
     local RAID_SUMMON_APPROACH = {
         [2] = {
             Name = "Hot and Cold Raid area",
@@ -1485,6 +1591,8 @@ return function(Context)
     end
 
     local function StopAutoRaidMovement()
+        StopRaidCombatMovement()
+        SetRaidNormalAttack(false)
         AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
         if (AutoRaidMovementOwned or RaidFlightHoldCaptured or RaidExitPending)
             and Movement and type(Movement.Stop) == "function" then
@@ -1529,20 +1637,23 @@ return function(Context)
 
         local Markers = GetRaidIslandMarkers()
         if #Markers == 0 then
+            StopRaidCombatMovement()
+            SetRaidNormalAttack(false)
             SetStatus("Auto Raid • waiting for a nearby Island 1–5 marker (within 4,500 studs).")
             return
         end
 
         local DesiredMarker = Markers[1]
-        local TargetPosition = DesiredMarker.Position + Vector3.new(0, RAID_HOVER_HEIGHT, 0)
+        local IslandPosition = DesiredMarker.Position
+        local IslandHoverPosition = IslandPosition + Vector3.new(0, RAID_HOVER_HEIGHT, 0)
         local Root = Movement and Movement.GetRoot and Movement.GetRoot()
         if not Root then
             SetStatus("Auto Raid • character root is unavailable.", true)
             return
         end
 
-        -- If a later island appears during a long tween, cancel the stale move
-        -- and immediately retarget the newly available marker.
+        -- A newly exposed later island takes priority over both the previous
+        -- island hover and any normal-mob combat movement.
         if AutoRaidMoveBusy
             and AutoRaidMovingToIslandIndex ~= DesiredMarker.Index then
             AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
@@ -1553,76 +1664,202 @@ return function(Context)
             AutoRaidMovingToIslandIndex = nil
         end
 
-        if (Root.Position - TargetPosition).Magnitude > 10 then
-            if not AutoRaidMoveBusy and os.clock() >= AutoRaidMoveRetryAt then
-                AutoRaidMoveBusy = true
-                AutoRaidMovementOwned = true
-                AutoRaidMovingToIslandIndex = DesiredMarker.Index
-                local MoveEpoch = AutoRaidMoveEpoch
-                local MovingMarker = DesiredMarker
-
-                task.spawn(function()
-                    local CallOk, Moved, MoveError = pcall(function()
-                        return Movement.MoveTo(TargetPosition, RAID_MOVE_SPEED, true)
-                    end)
-
-                    if AutoRaidToken ~= Token or AutoRaidMoveEpoch ~= MoveEpoch then
-                        return
-                    end
-                    AutoRaidMoveBusy = false
-                    AutoRaidMovingToIslandIndex = nil
-                    if not AutoRaidEnabled or not IsCurrentGeneration() or not IsRaidActive() then
-                        return
-                    end
-
-                    if CallOk and Moved then
-                        AutoRaidCurrentIslandIndex = MovingMarker.Index
-                        SetStatus("Auto Raid • stable hover above " .. MovingMarker.Name
-                            .. " • " .. tostring(RAID_HOVER_HEIGHT) .. " studs.")
-                    else
-                        AutoRaidMoveRetryAt = os.clock() + 1.5
-                        SetStatus("Auto Raid movement failed: "
-                            .. tostring(CallOk and MoveError or Moved), true)
-                    end
-                end)
-            end
+        if AutoRaidMoveBusy then
             return
         end
 
-        AutoRaidCurrentIslandIndex = DesiredMarker.Index
-        AutoRaidMovingToIslandIndex = nil
+        if AutoRaidCurrentIslandIndex ~= DesiredMarker.Index then
+            StopRaidCombatMovement()
+            SetRaidNormalAttack(false)
 
-        -- Reassert the active island hover on every Raid worker pass, matching
-        -- Auto Farm's repeated HoldPosition updates instead of relying on one call.
-        if Movement and type(Movement.HoldPosition) == "function" then
-            Movement.HoldPosition(TargetPosition)
+            if (Root.Position - IslandHoverPosition).Magnitude > 10 then
+                if os.clock() >= AutoRaidMoveRetryAt then
+                    AutoRaidMoveBusy = true
+                    AutoRaidMovementOwned = true
+                    AutoRaidMovingToIslandIndex = DesiredMarker.Index
+                    local MoveEpoch = AutoRaidMoveEpoch
+                    local MovingMarker = DesiredMarker
+
+                    task.spawn(function()
+                        local CallOk, Moved, MoveError = pcall(function()
+                            return Movement.MoveTo(IslandHoverPosition, RAID_MOVE_SPEED, true)
+                        end)
+
+                        if AutoRaidToken ~= Token or AutoRaidMoveEpoch ~= MoveEpoch then
+                            return
+                        end
+                        AutoRaidMoveBusy = false
+                        AutoRaidMovingToIslandIndex = nil
+                        if not AutoRaidEnabled or not IsCurrentGeneration() or not IsRaidActive() then
+                            return
+                        end
+
+                        if CallOk and Moved then
+                            AutoRaidCurrentIslandIndex = MovingMarker.Index
+                            SetStatus("Auto Raid • stable hover above " .. MovingMarker.Name
+                                .. " • " .. tostring(RAID_HOVER_HEIGHT) .. " studs.")
+                        else
+                            AutoRaidMoveRetryAt = os.clock() + 1.5
+                            SetStatus("Auto Raid island movement failed: "
+                                .. tostring(CallOk and MoveError or Moved), true)
+                        end
+                    end)
+                end
+                return
+            end
+
+            AutoRaidCurrentIslandIndex = DesiredMarker.Index
+            AutoRaidMovingToIslandIndex = nil
         end
 
         local Targets = GetRaidEnemySnapshot()
         if #Targets == 0 then
+            StopRaidCombatMovement()
+            SetRaidNormalAttack(false)
+            if Movement and type(Movement.HoldPosition) == "function" then
+                Movement.HoldPosition(IslandHoverPosition)
+            end
             SetStatus("Auto Raid • above " .. DesiredMarker.Name
                 .. " • no NPCs within " .. tostring(RAID_ENEMY_MAX_DISTANCE)
                 .. " studs; scanning for the next island marker.")
             return
         end
 
-        local Killed = 0
+        local InstantKillAttempts = 0
+        local RegularTargets = {}
         for _, Target in ipairs(Targets) do
             local Model = Target.Model
             local Humanoid = Target.Humanoid
-            if Model.Parent == EnemyFolder and Humanoid.Parent and Humanoid.Health > 0 then
-                local Ok = pcall(function()
-                    Humanoid.Health = 0
-                end)
-                if Ok then
-                    Killed = Killed + 1
+            local EnemyRoot = Target.Root
+
+            if Model.Parent == EnemyFolder
+                and Humanoid.Parent
+                and Humanoid.Health > 0 then
+                if IsRaidInstantKillTarget(Target) then
+                    local Ok = pcall(function()
+                        Humanoid.Health = 0
+                    end)
+                    if Ok then
+                        InstantKillAttempts = InstantKillAttempts + 1
+                    end
+                elseif EnemyRoot and EnemyRoot.Parent then
+                    local Offset = EnemyRoot.Position - Root.Position
+                    Target.DistanceSquared = Offset:Dot(Offset)
+                    RegularTargets[#RegularTargets + 1] = Target
                 end
             end
         end
 
+        if #RegularTargets == 0 then
+            StopRaidCombatMovement()
+            SetRaidNormalAttack(false)
+            if Movement and type(Movement.HoldPosition) == "function" then
+                Movement.HoldPosition(IslandHoverPosition)
+            end
+            SetStatus("Auto Raid • " .. DesiredMarker.Name
+                .. " • instant-kill attempted on " .. tostring(InstantKillAttempts)
+                .. " Tanky/Boss NPC(s); waiting for regular mobs or the next wave.")
+            return
+        end
+
+        table.sort(RegularTargets, function(A, B)
+            return A.DistanceSquared < B.DistanceSquared
+        end)
+
+        local Target = RegularTargets[1]
+        local Model = Target.Model
+        local EnemyRoot = Target.Root
+        if AutoRaidCombatMoveBusy and AutoRaidCombatMovingTarget ~= Model then
+            StopRaidCombatMovement()
+        end
+
+        if AutoRaidCombatMoveBusy then
+            SetStatus("Auto Raid • moving above regular mob " .. Model.Name .. ".")
+            return
+        end
+
+        local HoverPosition = Vector3.new(
+            EnemyRoot.Position.X,
+            EnemyRoot.Position.Y + RAID_FARM_HOVER_OFFSET,
+            EnemyRoot.Position.Z
+        )
+        local HorizontalOffset = Vector3.new(
+            Root.Position.X - HoverPosition.X,
+            0,
+            Root.Position.Z - HoverPosition.Z
+        )
+
+        if HorizontalOffset.Magnitude > 14 then
+            SetRaidNormalAttack(false)
+            if os.clock() >= AutoRaidCombatMoveRetryAt then
+                AutoRaidCombatMoveBusy = true
+                AutoRaidCombatMovingTarget = Model
+                local MoveEpoch = AutoRaidCombatMoveEpoch
+
+                task.spawn(function()
+                    local CallOk, Moved, MoveError = pcall(function()
+                        return Movement.MoveTo(HoverPosition, RAID_FARM_MOVE_SPEED, true)
+                    end)
+
+                    if AutoRaidToken ~= Token or AutoRaidCombatMoveEpoch ~= MoveEpoch then
+                        return
+                    end
+                    AutoRaidCombatMoveBusy = false
+                    AutoRaidCombatMovingTarget = nil
+                    if not AutoRaidEnabled or not IsCurrentGeneration() or not IsRaidActive() then
+                        return
+                    end
+
+                    if CallOk and Moved then
+                        local ArrivalRoot = Movement.GetRoot()
+                        if ArrivalRoot then
+                            Movement.HoldPosition(HoverPosition)
+                        end
+                        AutoRaidCombatMoveRetryAt = 0
+                    else
+                        AutoRaidCombatMoveRetryAt = os.clock() + 1.5
+                        SetStatus("Auto Raid combat movement failed: "
+                            .. tostring(CallOk and MoveError or Moved), true)
+                    end
+                end)
+            else
+                SetStatus("Auto Raid • waiting to retry movement toward " .. Model.Name .. ".")
+            end
+            return
+        end
+
+        AutoRaidCombatMoveRetryAt = 0
+        if Movement and type(Movement.HoldPosition) == "function" then
+            Movement.HoldPosition(HoverPosition)
+        end
+
+        if not EquipRaidFarmWeapon() then
+            SetRaidNormalAttack(false)
+            SetStatus("Auto Raid • waiting for the selected Auto Farm weapon ("
+                .. tostring(Context.Config.FarmWeapon or "Melee") .. ").")
+            return
+        end
+
+        -- Reuse Auto Farm's real hit pipeline. FastAttack filters to this normal
+        -- Raid mob name and submits RegisterAttack/RegisterHit, not a local HP write.
+        SetRaidNormalAttack(true, Model.Name)
+
+        if Context.Config.AutoFarmBringEnabled == true
+            and Bring
+            and type(Bring.Bring) == "function" then
+            Bring.Bring(
+                Model.Name,
+                Model,
+                Context.Config.FarmBringDistance or 200,
+                9,
+                Context.Config.AttackRange or 60
+            )
+        end
+
         SetStatus("Auto Raid • " .. DesiredMarker.Name
-            .. " • instant-kill attempted on " .. tostring(Killed)
-            .. " nearby NPC(s); scanning for the next island.")
+            .. " • Auto Farm combat: " .. Model.Name
+            .. " • instant-kill attempted on " .. tostring(InstantKillAttempts)
+            .. " Tanky/Boss NPC(s).")
     end
 
     local function SetAutoRaid(Enabled)
@@ -1904,6 +2141,8 @@ return function(Context)
         AutoActivateToken = AutoActivateToken + 1
         AutoRaidEnabled = false
         AutoRaidToken = AutoRaidToken + 1
+        StopRaidCombatMovement()
+        SetRaidNormalAttack(false)
         AutoAwakenEnabled = false
         AutoAwakenToken = AutoAwakenToken + 1
         AutoAwakenBusy = false
