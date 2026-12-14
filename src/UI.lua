@@ -33,23 +33,36 @@ return function(Context)
         }, Object)
     end
 
-    local function GetGuiParent()
-        if type(gethui) == "function" then
-            local Success, Result = pcall(gethui)
-            if Success and Result then
-                return Result
-            end
+    -- Keep the shared UI under PlayerGui. Game-owned ModuleScripts required by
+    -- feature modules can reduce the current thread's access to gethui(), which
+    -- would make later UI.Create calls fail when parenting child controls.
+    local GuiParent = LocalPlayer:WaitForChild("PlayerGui")
+
+    -- Remove stale copies from both the current parent and older builds that
+    -- preferred gethui() / CoreGui, preventing duplicate windows after reload.
+    local LegacyParents = {GuiParent}
+    if type(gethui) == "function" then
+        local Success, Result = pcall(gethui)
+        if Success and Result and Result ~= GuiParent then
+            LegacyParents[#LegacyParents + 1] = Result
         end
-        return CoreGui
+    end
+    if CoreGui and CoreGui ~= GuiParent then
+        LegacyParents[#LegacyParents + 1] = CoreGui
     end
 
-    local GuiParent = GetGuiParent()
-    pcall(function()
-        local Existing = GuiParent:FindFirstChild("BFCoreUI")
-        if Existing then
-            Existing:Destroy()
+    local SeenParents = {}
+    for _, Parent in ipairs(LegacyParents) do
+        if Parent and not SeenParents[Parent] then
+            SeenParents[Parent] = true
+            pcall(function()
+                local Existing = Parent:FindFirstChild("BFCoreUI")
+                if Existing then
+                    Existing:Destroy()
+                end
+            end)
         end
-    end)
+    end
 
     local ScreenGui = Create("ScreenGui", {
         Name = "BFCoreUI",
@@ -57,15 +70,7 @@ return function(Context)
         IgnoreGuiInset = true,
         DisplayOrder = 900,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-    }, nil)
-
-    local ParentSuccess = pcall(function()
-        ScreenGui.Parent = GuiParent
-    end)
-
-    if not ParentSuccess then
-        ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
-    end
+    }, GuiParent)
 
     local Colors = {
         Background = Color3.fromRGB(22, 23, 26),
