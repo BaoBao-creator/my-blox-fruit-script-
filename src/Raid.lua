@@ -14,8 +14,10 @@ return function(Context)
     local Movement = Context.Movement
     local EnemyFolder = Context.Enemies or Workspace:FindFirstChild("Enemies")
 
-    local RAID_ISLAND_RADIUS = 1050
+    local RAID_MARKER_MAX_DISTANCE = 4500
+    local RAID_ENEMY_MAX_DISTANCE = 1000
     local RAID_HOVER_HEIGHT = 100
+    local RAID_MOVE_SPEED = 180
     local RAID_WORK_INTERVAL = 0.2
     local SUMMON_RETRY_INTERVAL = 14
     local AWAKEN_MAX_ATTEMPTS = 30
@@ -119,8 +121,8 @@ return function(Context)
     local AutoRaidMovementOwned = false
     local AutoRaidMoveEpoch = 0
     local AutoRaidMoveRetryAt = 0
+    local AutoRaidMovingToIslandIndex = nil
     local AutoRaidCurrentIslandIndex = nil
-    local AutoRaidHighestIslandIndex = 1
 
     local AutoAwakenEnabled = false
     local AutoAwakenToken = 0
@@ -951,75 +953,72 @@ return function(Context)
     local function GetRaidIslandMarkers()
         local WorldOrigin = Workspace:FindFirstChild("_WorldOrigin")
         local Locations = WorldOrigin and WorldOrigin:FindFirstChild("Locations")
+        local Root = Movement and Movement.GetRoot and Movement.GetRoot()
         local Markers = {}
 
-        if not Locations then
+        if not Locations or not Root then
             return Markers
         end
 
+        -- Public Raid scripts identify currently spawned/nearby island markers
+        -- with a 4,500-stud player-distance window, not NPC counts at each marker.
         for _, Marker in ipairs(Locations:GetChildren()) do
             local Index = tonumber(Marker.Name:match("^Island ([1-5])$"))
             local Position = Index and GetWorldPosition(Marker)
             if Position then
-                Markers[#Markers + 1] = {
-                    Instance = Marker,
-                    Index = Index,
-                    Name = Marker.Name,
-                    Position = Position,
-                    Count = 0,
-                }
-            end
-        end
-
-        table.sort(Markers, function(A, B)
-            return A.Index < B.Index
-        end)
-        return Markers
-    end
-
-    local function GetRaidEnemySnapshot(Markers)
-        if not EnemyFolder or not EnemyFolder.Parent then
-            EnemyFolder = Workspace:FindFirstChild("Enemies")
-        end
-
-        local TargetsByIsland = {}
-        for _, Marker in ipairs(Markers) do
-            TargetsByIsland[Marker.Index] = {}
-        end
-
-        for _, Model in ipairs(EnemyFolder and EnemyFolder:GetChildren() or {}) do
-            if Model:IsA("Model") then
-                local Humanoid = Model:FindFirstChildOfClass("Humanoid")
-                local Root = Model:FindFirstChild("HumanoidRootPart")
-                    or Model.PrimaryPart
-
-                if Humanoid and Humanoid.Health > 0 and Root and Root:IsA("BasePart") then
-                    local NearestMarker
-                    local NearestDistance = math.huge
-
-                    for _, Marker in ipairs(Markers) do
-                        local Distance = (Root.Position - Marker.Position).Magnitude
-                        if Distance < NearestDistance then
-                            NearestDistance = Distance
-                            NearestMarker = Marker
-                        end
-                    end
-
-                    -- Only NPCs geometrically associated with a Raid island qualify.
-                    if NearestMarker and NearestDistance <= RAID_ISLAND_RADIUS then
-                        local Group = TargetsByIsland[NearestMarker.Index]
-                        Group[#Group + 1] = {
-                            Model = Model,
-                            Humanoid = Humanoid,
-                            Root = Root,
-                        }
-                        NearestMarker.Count = NearestMarker.Count + 1
-                    end
+                local Distance = (Position - Root.Position).Magnitude
+                if Distance <= RAID_MARKER_MAX_DISTANCE then
+                    Markers[#Markers + 1] = {
+                        Instance = Marker,
+                        Index = Index,
+                        Name = Marker.Name,
+                        Position = Position,
+                        Distance = Distance,
+                    }
                 end
             end
         end
 
-        return TargetsByIsland
+        -- Raid progression exposes later island markers as the run advances.
+        -- Prefer the highest numbered marker in range (Island 5 -> Island 1).
+        table.sort(Markers, function(A, B)
+            return A.Index > B.Index
+        end)
+        return Markers
+    end
+
+    local function GetRaidEnemySnapshot()
+        if not EnemyFolder or not EnemyFolder.Parent then
+            EnemyFolder = Workspace:FindFirstChild("Enemies")
+        end
+
+        local Root = Movement and Movement.GetRoot and Movement.GetRoot()
+        if not Root then
+            return {}
+        end
+
+        local Targets = {}
+        -- After moving to the active island, use the nearby-NPC radius from
+        -- public Raid scripts rather than assigning NPCs to stale/overlapping markers.
+        for _, Model in ipairs(EnemyFolder and EnemyFolder:GetChildren() or {}) do
+            if Model:IsA("Model") then
+                local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+                local EnemyRoot = Model:FindFirstChild("HumanoidRootPart")
+                    or Model.PrimaryPart
+
+                if Humanoid and Humanoid.Health > 0
+                    and EnemyRoot and EnemyRoot:IsA("BasePart")
+                    and (EnemyRoot.Position - Root.Position).Magnitude <= RAID_ENEMY_MAX_DISTANCE then
+                    Targets[#Targets + 1] = {
+                        Model = Model,
+                        Humanoid = Humanoid,
+                        Root = EnemyRoot,
+                    }
+                end
+            end
+        end
+
+        return Targets
     end
 
     local function GetSummonClickDetector()
@@ -1060,7 +1059,9 @@ return function(Context)
             return nil, "Raid summon ClickDetector has no BasePart."
         end
 
-        return Detector, Part.Position
+        -- Use the ClickDetector's actual BasePart/ancestor as the target,
+        -- not the Raid island origin or an assumed button coordinate.
+        return Detector, Part.Position, Part
     end
 
     local function GetExecutorFunction(Name)
@@ -1132,7 +1133,7 @@ return function(Context)
 
         task.spawn(function()
             local CallOk, Activated, Message = pcall(function()
-                local Detector, ButtonPosition = GetSummonClickDetector()
+                local Detector, ButtonPosition, ButtonPart = GetSummonClickDetector()
                 if not Detector then
                     return false, ButtonPosition
                 end
@@ -1152,11 +1153,14 @@ return function(Context)
                     if not Movement or type(Movement.MoveTo) ~= "function" then
                         return false, "Movement module is unavailable."
                     end
-                    SetStatus("Auto Activate • moving to the Raid summon button...")
+                    SetStatus("Auto Activate • target "
+                        .. ButtonPart:GetFullName()
+                        .. " at " .. tostring(ButtonPosition)
+                        .. " • moving to ClickDetector range.")
                     SummonMovementOwned = true
                     local Moved, MoveError = Movement.MoveTo(
                         ButtonPosition + Vector3.new(0, 3, 0),
-                        300,
+                        220,
                         true
                     )
                     if not Moved then
@@ -1280,6 +1284,12 @@ return function(Context)
             and type(State.SetAutoFarmEnabled) == "function" then
             State.SetAutoFarmEnabled(false)
         end
+
+        -- Counteract gravity during the long vertical Raid tween so network
+        -- physics does not repeatedly pull the character down mid-flight.
+        if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+            Movement.SetAutoFarmFlight(true)
+        end
     end
 
     RestoreAutoFarmAfterRaid = function()
@@ -1294,6 +1304,11 @@ return function(Context)
             State.SetAutoFarmEnabled(true)
             return true
         end
+
+        -- Auto Farm may have been OFF before Raid; release Raid-only flight.
+        if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+            Movement.SetAutoFarmFlight(false)
+        end
         return false
     end
 
@@ -1304,9 +1319,12 @@ return function(Context)
         end
         AutoRaidMovementOwned = false
         AutoRaidMoveBusy = false
+        AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
-        AutoRaidHighestIslandIndex = 1
         AutoRaidMoveRetryAt = 0
+        if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+            Movement.SetAutoFarmFlight(false)
+        end
     end
 
     local function RunAutoRaidStep(Token)
@@ -1319,35 +1337,11 @@ return function(Context)
 
         local Markers = GetRaidIslandMarkers()
         if #Markers == 0 then
-            SetStatus("Auto Raid • waiting for Island 1–5 markers.")
+            SetStatus("Auto Raid • waiting for a nearby Island 1–5 marker (within 4,500 studs).")
             return
         end
 
-        local TargetsByIsland = GetRaidEnemySnapshot(Markers)
-        local DesiredMarker
-
-        -- Progress in island order; skip an island only when it has no living Raid NPCs.
-        for _, Marker in ipairs(Markers) do
-            if Marker.Index >= AutoRaidHighestIslandIndex
-                and #(TargetsByIsland[Marker.Index] or {}) > 0 then
-                DesiredMarker = Marker
-                break
-            end
-        end
-
-        if not DesiredMarker and AutoRaidCurrentIslandIndex then
-            for _, Marker in ipairs(Markers) do
-                if Marker.Index == AutoRaidCurrentIslandIndex then
-                    DesiredMarker = Marker
-                    break
-                end
-            end
-        end
-
-        if not DesiredMarker then
-            DesiredMarker = Markers[1]
-        end
-
+        local DesiredMarker = Markers[1]
         local TargetPosition = DesiredMarker.Position + Vector3.new(0, RAID_HOVER_HEIGHT, 0)
         local Root = Movement and Movement.GetRoot and Movement.GetRoot()
         if not Root then
@@ -1355,31 +1349,44 @@ return function(Context)
             return
         end
 
-        if (Root.Position - TargetPosition).Magnitude > 24 then
+        -- If a later island appears during a long tween, cancel the stale move
+        -- and immediately retarget the newly available marker.
+        if AutoRaidMoveBusy
+            and AutoRaidMovingToIslandIndex ~= DesiredMarker.Index then
+            AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
+            if Movement and type(Movement.Stop) == "function" then
+                Movement.Stop()
+            end
+            AutoRaidMoveBusy = false
+            AutoRaidMovingToIslandIndex = nil
+        end
+
+        if (Root.Position - TargetPosition).Magnitude > 10 then
             if not AutoRaidMoveBusy and os.clock() >= AutoRaidMoveRetryAt then
                 AutoRaidMoveBusy = true
                 AutoRaidMovementOwned = true
+                AutoRaidMovingToIslandIndex = DesiredMarker.Index
                 local MoveEpoch = AutoRaidMoveEpoch
+                local MovingMarker = DesiredMarker
+
                 task.spawn(function()
                     local CallOk, Moved, MoveError = pcall(function()
-                        return Movement.MoveTo(TargetPosition, 300, true)
+                        return Movement.MoveTo(TargetPosition, RAID_MOVE_SPEED, true)
                     end)
 
                     if AutoRaidToken ~= Token or AutoRaidMoveEpoch ~= MoveEpoch then
                         return
                     end
                     AutoRaidMoveBusy = false
+                    AutoRaidMovingToIslandIndex = nil
                     if not AutoRaidEnabled or not IsCurrentGeneration() or not IsRaidActive() then
                         return
                     end
 
                     if CallOk and Moved then
-                        AutoRaidCurrentIslandIndex = DesiredMarker.Index
-                        AutoRaidHighestIslandIndex = math.max(
-                            AutoRaidHighestIslandIndex,
-                            DesiredMarker.Index
-                        )
-                        SetStatus("Auto Raid • positioned above " .. DesiredMarker.Name .. ".")
+                        AutoRaidCurrentIslandIndex = MovingMarker.Index
+                        SetStatus("Auto Raid • stable hover above " .. MovingMarker.Name
+                            .. " • " .. tostring(RAID_HOVER_HEIGHT) .. " studs.")
                     else
                         AutoRaidMoveRetryAt = os.clock() + 1.5
                         SetStatus("Auto Raid movement failed: "
@@ -1391,14 +1398,13 @@ return function(Context)
         end
 
         AutoRaidCurrentIslandIndex = DesiredMarker.Index
-        AutoRaidHighestIslandIndex = math.max(
-            AutoRaidHighestIslandIndex,
-            DesiredMarker.Index
-        )
+        AutoRaidMovingToIslandIndex = nil
 
-        local Targets = TargetsByIsland[DesiredMarker.Index] or {}
+        local Targets = GetRaidEnemySnapshot()
         if #Targets == 0 then
-            SetStatus("Auto Raid • above " .. DesiredMarker.Name .. " • waiting for the next wave.")
+            SetStatus("Auto Raid • above " .. DesiredMarker.Name
+                .. " • no NPCs within " .. tostring(RAID_ENEMY_MAX_DISTANCE)
+                .. " studs; scanning for the next island marker.")
             return
         end
 
@@ -1418,7 +1424,7 @@ return function(Context)
 
         SetStatus("Auto Raid • " .. DesiredMarker.Name
             .. " • instant-kill attempted on " .. tostring(Killed)
-            .. " NPC(s); remaining targets are rechecked.")
+            .. " nearby NPC(s); scanning for the next island.")
     end
 
     local function SetAutoRaid(Enabled)
@@ -1460,8 +1466,8 @@ return function(Context)
             return
         end
 
+        AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
-        AutoRaidHighestIslandIndex = 1
         AutoRaidMoveRetryAt = 0
         if IsRaidActive() then
             PauseAutoFarmForRaid()
@@ -1989,8 +1995,8 @@ return function(Context)
             if Kind == "StartTimer" then
                 RaidEventState = true
                 RaidFinishHandledAt = nil
+                AutoRaidMovingToIslandIndex = nil
                 AutoRaidCurrentIslandIndex = nil
-                AutoRaidHighestIslandIndex = 1
 
                 PauseAutoFarmForRaid()
                 if AutoRaidEnabled then
