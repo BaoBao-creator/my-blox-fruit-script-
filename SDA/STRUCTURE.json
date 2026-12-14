@@ -24,11 +24,11 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-playergui-fix-77; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
+  "main.lua": "Modular loader build 20261214-normal-raid-chip-only-78; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7; on reload, calls State.StopRaid when present to stop active Raid preparation or a legacy Raid worker, then stops Misc, Movement, and Noclip.",
-    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs under LocalPlayer.PlayerGui to avoid gethui capability loss after game ModuleScript calls; cleans stale GUI copies from legacy parents.",
+    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Normal Raid chip-preparation, Settings, and Teleport tabs under LocalPlayer.PlayerGui to avoid gethui capability loss after game ModuleScript calls; cleans stale GUI copies from legacy parents.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, hover lifecycle, and Dijkstra shortest-distance route planning across Touch, MeleePortal, Remote, inbound Submarine, and 15 outbound SubmarineTransport edges; excludes paid Submarine edges unless the saved opt-in is enabled.",
@@ -48,11 +48,12 @@
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "FastAttack": "Runs automatically for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; contains no Raid-specific filter or activation hook.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, and delegates Level 700+ Sea 1 progression to SeaUnlock; has no Raid pause/resume integration.",
-    "Raid.lua": "Builds Raid type and preferred trade-fruit dropdowns; stores a different carried fruit when possible, optionally loads the selected stored fruit, applies maxed-storage behavior, checks Raid access/unlocks, requests one Special Microchip, and stops Auto Buy when the chip appears. No summon, island movement, or wave handling.",
-    "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation."
+    "Raid.lua": "Builds only Normal Raid chip-preparation controls; filters advanced raid types from the selector and purchase guard, keeps preferred fruit selection, safe fruit storage/loading, maxed-storage trade override, and one-chip Auto Buy stop. Advanced chips must be purchased manually.",
+    "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
+    "Raid": "Normal Raid chip-only Auto Buy: Normal type selector, preferred trade fruit, safe store/load, maxed-storage trade override, and stop after one chip. No Advanced chip purchase."
   },
   "SDA": {
-    "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
+    "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts; documents that automated chip purchasing is restricted to Normal Raids.",
     "STRUCTURE.json": "Selective repository map and importance metadata.",
     "TASK": {
       "ARCHIVE": {
@@ -83,12 +84,12 @@
       },
       "ACTIVE": {
         "raid-automation": {
-          "raid-automation.md": "Active incremental Raid rebuild. Current stage: select Raid type and trade fruit, prepare/store/load physical fruit safely, request one Special Microchip through RaidsNpc, and stop when one chip appears. Summon, default Instant Kill, AutoRaid movement, and wave handling are not implemented."
+          "raid-automation.md": "Active incremental Raid work. Current implemented stage is Normal chip Auto Buy only; Advanced chips are manual-only. No summon, island movement, or wave handling in the active module."
         }
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-chip-prep-74; loads Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
+  "main": "Modular loader build 20261214-normal-raid-chip-only-78; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
