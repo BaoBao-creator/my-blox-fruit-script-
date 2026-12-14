@@ -628,7 +628,7 @@ return function(Context)
     -- Shared cancellable Tween primitive used for both portal approach and final travel.
     -- ArrivalCheck lets a physical portal interrupt the approach tween if teleport occurs
     -- before the tween reaches its exact endpoint.
-    local function TweenTo(Root, Target, Speed, Token, ArrivalCheck)
+    local function TweenTo(Root, Target, Speed, Token, ArrivalCheck, HoldAfter)
         Target = NormalizeMovementTarget(Target)
         local PositionOnly = typeof(Target) == "Vector3"
         local TargetPosition = PositionOnly
@@ -745,6 +745,12 @@ return function(Context)
             end
 
             if PlaybackState == Enum.PlaybackState.Completed then
+                -- Attach the arrival hold before waiting for the network correction check.
+                -- This removes the short gravity-only gap at the end of an Auto Farm/Raid move.
+                if HoldAfter == true then
+                    HoldPosition(TargetPosition)
+                end
+
                 -- Allow one network/physics update before accepting completion. A server
                 -- correction can arrive just after the local tween reaches its endpoint.
                 task.wait(0.12)
@@ -768,6 +774,10 @@ return function(Context)
             end
 
             if ServerCorrection and not TimedOut and CorrectionRetries < MAX_CORRECTION_RETRIES then
+                if HoldAfter == true then
+                    HoverTarget = nil
+                    ReleaseHover()
+                end
                 CorrectionRetries = CorrectionRetries + 1
                 MoveSpeed = math.max(MIN_CORRECTED_SPEED, MoveSpeed * 0.8)
                 AdaptiveTravelSpeed = MoveSpeed
@@ -1382,7 +1392,7 @@ return function(Context)
             return true
         end
 
-        local Completed, FinalRoot = TweenTo(Root, Target, Speed, Token)
+        local Completed, FinalRoot = TweenTo(Root, Target, Speed, Token, nil, HoldAfter)
         Root = FinalRoot or GetRoot() or Root
 
         if Token ~= MovementToken or State.Generation ~= Generation then
