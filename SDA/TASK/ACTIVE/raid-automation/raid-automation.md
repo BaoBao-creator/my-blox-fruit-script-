@@ -54,6 +54,8 @@ Advanced chip purchasing remains manual-only.
 
 ## Shared-state and lifecycle contracts
 
+- **Flight ownership regression found and fixed:** `AutoFarm.lua` initialized and toggled anti-gravity correctly, but its background polling loop also called `SetAutoFarmFlight(Config.AutoFarmEnabled)` every 0.2 seconds. During a Raid or Auto Activate, Auto Farm is intentionally OFF while the temporary controller needs anti-gravity ON; the two workers therefore alternated `SetAutoFarmFlight(false/true)`, destroying and recreating the `VectorForce` and causing repeated vertical jolts. The polling call is removed. Auto Farm now initializes flight once and changes it only through `SetAutoFarmEnabled`; Raid/Auto Activate retain temporary ownership while Auto Farm is paused.
+
 - Auto Farm exposes `State.SetAutoFarmEnabled` so Raid can pause and restore it through the existing UI/state transition instead of changing `Config.AutoFarmEnabled` directly.
 - `State.StopRaid` invalidates the Auto Buy Chip, Auto Activate, Auto Raid, and Auto Awaken workers, clears the Raid fruit-preparation lock, and stops Raid-owned movement during loader teardown.
 - `State.RaidFruitPreparationBusy` and `State.AutoStoreFruitBusy` coordinate Fruit Storage operations: Auto Store pauses new work during Raid preparation, and Raid waits for an in-flight Auto Store request before selecting a trade fruit.
@@ -73,7 +75,7 @@ Advanced chip purchasing remains manual-only.
 - PASS (static): Auto Raid OFF cancels the movement tween and hover constraint, disables Raid anti-gravity during the active Raid, and does not restore Auto Farm until the Raid finishes; the post-Finished return monitor still retains anti-gravity/stabilization.
 - PASS (static): Auto Awaken calls `Awakener / Check` once and limits `Awakener / Awaken` to 30 attempts, stopping on non-success.
 - PASS (static): Auto Activate / Auto Raid / Auto Awaken remain session-only; Auto Buy Chip and Trade Maxed Fruits persist in RaidSettings; Auto Store Fruit loads/saves its preference through settings version 9, which continues accepting versions 1–8.
-- PASS (static): Auto Farm pause/resume setter is exported and cleared on reload.
+- PASS (static): Auto Farm pause/resume setter is exported and cleared on reload. Anti-gravity is initialized once, changed through explicit state transitions, and is no longer rewritten by the 0.2-second Auto Farm polling loop; Raid and Auto Activate can retain flight while Auto Farm is paused.
 - PASS (static): shared Movement attaches `AlignPosition` to a `HoldAfter` destination immediately on tween completion, releases the constraint before a rollback retry, and Auto Farm / Teleport request 220 studs/s instead of 300.
 - PASS (static): Raid UI removes the preparation/header labels and Auto Load control, uses Select Raid Type / Select Fruits to Buy Chip, and positions both option popups over the compact control stack. README, PROJECT.md, STRUCTURE.json, and loader build metadata are updated.
 - NOT RUN: Luau compiler, live executor, live weapon equip timing, RegisterAttack/RegisterHit acceptance for all normal mob names, Bring server reconciliation, close-range Instant Kill server credit, island wave progression, post-Finished stability/return teleport, Fragment award, and Awakener response in the current game server.
