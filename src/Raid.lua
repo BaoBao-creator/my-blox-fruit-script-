@@ -1346,16 +1346,16 @@ return function(Context)
     end
 
     RestoreAutoFarmAfterRaid = function()
+        if RaidExitPending then
+            -- Finished is sent before the character's return teleport; do not
+            -- clear the previous Auto Farm state or release flight yet.
+            return false
+        end
+
         local ShouldRestore = AutoFarmPauseCaptured and AutoFarmWasEnabled
         AutoFarmPauseCaptured = false
         AutoFarmWasEnabled = false
         RaidFlightHoldCaptured = false
-
-        if RaidExitPending then
-            -- Finished is sent before the character's return teleport; do not
-            -- release flight or resume Auto Farm until the exit monitor confirms it.
-            return false
-        end
 
         if ShouldRestore
             and State.Generation == Generation
