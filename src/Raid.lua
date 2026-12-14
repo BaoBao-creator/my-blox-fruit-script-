@@ -1553,22 +1553,19 @@ return function(Context)
             State.SetAutoFarmEnabled(false)
         end
 
-        -- Counteract gravity during the long vertical Raid tween so network
-        -- physics does not repeatedly pull the character down mid-flight.
-        if Movement and type(Movement.SetAutoFarmFlight) == "function" then
-            Movement.SetAutoFarmFlight(true)
-        end
-
-        -- When no Auto Raid movement worker is active, hold the current air position
-        -- once for the entire Raid instead of releasing the character above lava.
-        if IsRaidActive() and not AutoRaidEnabled and not RaidFlightHoldCaptured
-            and Movement and type(Movement.GetRoot) == "function"
-            and type(Movement.HoldPosition) == "function" then
-            local Root = Movement.GetRoot()
-            if Root then
-                Movement.HoldPosition(Root.Position)
-                RaidFlightHoldCaptured = true
+        if IsRaidActive() and not AutoRaidEnabled then
+            -- Auto Raid is OFF: remove any summon/hover constraint and return
+            -- control/normal gravity to the player while Auto Farm stays paused.
+            if Movement and type(Movement.Stop) == "function" then
+                Movement.Stop()
             end
+            if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+                Movement.SetAutoFarmFlight(false)
+            end
+            RaidFlightHoldCaptured = false
+        elseif Movement and type(Movement.SetAutoFarmFlight) == "function" then
+            -- Keep anti-gravity only while Auto Raid or the summon approach owns flight.
+            Movement.SetAutoFarmFlight(true)
         end
     end
 
@@ -1608,33 +1605,32 @@ return function(Context)
         StopRaidCombatMovement()
         SetRaidNormalAttack(false)
         AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
-        if (AutoRaidMovementOwned or RaidFlightHoldCaptured or RaidExitPending)
-            and Movement and type(Movement.Stop) == "function" then
+
+        -- Always cancel the active tween and destroy AlignPosition. In particular,
+        -- toggling Auto Raid OFF must never pin the player to a mid-air position.
+        if Movement and type(Movement.Stop) == "function" then
             Movement.Stop()
         end
+
         AutoRaidMovementOwned = false
         AutoRaidMoveBusy = false
         AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
         AutoRaidMoveRetryAt = 0
-        if IsRaidActive() or RaidExitPending then
-            -- Keep vertical lift active through the end animation. During the
-            -- post-Finished teleport window, do not anchor the old Raid position:
-            -- AlignPosition could pull the character back from the server teleport.
+        RaidFlightHoldCaptured = false
+
+        if RaidExitPending then
+            -- The completion teleport is still pending: keep anti-gravity, but
+            -- do not attach an AlignPosition that could fight the server CFrame.
             if Movement and type(Movement.SetAutoFarmFlight) == "function" then
                 Movement.SetAutoFarmFlight(true)
             end
-            if IsRaidActive() then
-                local Root = Movement and Movement.GetRoot and Movement.GetRoot()
-                if Root and Movement and type(Movement.HoldPosition) == "function" then
-                    Movement.HoldPosition(Root.Position)
-                    RaidFlightHoldCaptured = true
-                end
-            else
-                RaidFlightHoldCaptured = false
-            end
         else
-            RaidFlightHoldCaptured = false
+            -- Auto Raid OFF during a live Raid means manual character control:
+            -- release both the hover constraint and the Raid-only anti-gravity.
+            if Movement and type(Movement.SetRaidFlightStabilization) == "function" then
+                Movement.SetRaidFlightStabilization(false)
+            end
             if Movement and type(Movement.SetAutoFarmFlight) == "function" then
                 Movement.SetAutoFarmFlight(false)
             end
