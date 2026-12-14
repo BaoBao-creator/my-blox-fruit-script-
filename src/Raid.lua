@@ -104,11 +104,13 @@ return function(Context)
     local FruitCatalogueReady = false
     local FruitCatalogueError = nil
 
-    local AutoLoadFruit = true
-    if type(SavedRaidSettings.AutoLoadFruit) == "boolean" then
-        AutoLoadFruit = SavedRaidSettings.AutoLoadFruit
+    local TradeMaxedFruitsEnabled = false
+    if type(SavedRaidSettings.TradeMaxedFruitsEnabled) == "boolean" then
+        TradeMaxedFruitsEnabled = SavedRaidSettings.TradeMaxedFruitsEnabled
+    else
+        -- Migrate the previous Maxed Trade preference.
+        TradeMaxedFruitsEnabled = SavedRaidSettings.AllowMaxedTrade == true
     end
-    local AllowMaxedTrade = SavedRaidSettings.AllowMaxedTrade == true
     local AutoBuyEnabled = SavedRaidSettings.AutoBuyEnabled == true
     local AutoBuyToken = 0
     local AutoBuyBusy = false
@@ -166,8 +168,8 @@ return function(Context)
     local FruitButton
     local RaidPopup
     local FruitPopup
-    local AutoLoadButton
-    local MaxedTradeButton
+    local __REMOVED_AUTOLOAD_BUTTON__
+    local TradeMaxedFruitsButton
     local AutoBuyButton
     local AutoActivateButton
     local AutoRaidButton
@@ -267,8 +269,7 @@ return function(Context)
             SelectedRaid = SelectedRaid,
             SelectedFruits = SavedFruits,
             FruitSelectionInitialized = FruitSelectionInitialized,
-            AutoLoadFruit = AutoLoadFruit,
-            AllowMaxedTrade = AllowMaxedTrade,
+            TradeMaxedFruitsEnabled = TradeMaxedFruitsEnabled,
             AutoBuyEnabled = AutoBuyEnabled,
             BeliCooldownUntil = BeliCooldownUntil,
         }
@@ -290,13 +291,13 @@ return function(Context)
 
         local Count = GetSelectedFruitCount()
         if Count == 0 then
-            FruitButton.Text = "No trade fruits selected  v"
+            FruitButton.Text = "No fruits selected  v"
         elseif Count == 1 then
             local Name = SelectedFruitOrder[1]
             local Data = FruitByName[Name]
             FruitButton.Text = Name .. (Data and (" • " .. FormatPrice(Data.Price)) or "") .. "  v"
         else
-            FruitButton.Text = tostring(Count) .. " trade fruits selected  v"
+            FruitButton.Text = tostring(Count) .. " fruits selected  v"
         end
     end
 
@@ -568,20 +569,14 @@ return function(Context)
                     local PriceData = FruitByName[Entry.Name]
                     local Price = PriceData and tonumber(PriceData.Price) or nil
 
-                    if AllowMaxedTrade then
-                        if Price and Price > 0 then
-                            SetStatus("Storage is full. Override is trading " .. tostring(Entry.Name)
-                                .. " instead of the selected trade fruit.")
-                            return Entry.Name
-                        end
-
-                        -- Unknown/unpriced fruit is left untouched; let the server use currency.
-                        SetStatus("Storage is full and this fruit is not in the trade catalogue. Proceeding with currency.")
-                        return "__USE_CURRENCY__"
+                    if TradeMaxedFruitsEnabled and Price and Price > 0 then
+                        SetStatus("Storage is full. Trading excess fruit " .. tostring(Entry.Name) .. ".")
+                        return Entry.Name
                     end
 
+                    -- Never consume a full-storage fruit unless the user enabled this option.
                     SetStatus("Storage is full for " .. tostring(StorageKey or Entry.Name)
-                        .. ". Keeping that fruit and using the Beli purchase path.")
+                        .. ". Keeping that fruit and falling back to Beli.")
                     return "__USE_CURRENCY__"
                 else
                     return nil, "Could not store " .. tostring(Entry.Name) .. ": "
@@ -619,38 +614,39 @@ return function(Context)
             end
         end
 
-        -- A selected fruit already in Backpack / Character is always preferred.
-        for _, Name in ipairs(SelectedNames) do
-            if FindCarriedFruit(Name, Carried) then
-                return Name
-            end
-        end
-
-        local OverrideName, StoreError = StoreUnselectedCarriedFruits()
-        if OverrideName == nil and StoreError then
+        -- Excess carried fruits are handled first. StoreFruit is attempted to
+        -- preserve them; Trade Maxed Fruits only allows using one when its own
+        -- storage capacity has been reached.
+        local ExcessName, StoreError = StoreUnselectedCarriedFruits()
+        if ExcessName == nil and StoreError then
             return nil, StoreError
         end
-        if OverrideName == "__USE_CURRENCY__" then
+        if ExcessName == "__USE_CURRENCY__" then
             return nil
         end
-        if type(OverrideName) == "string" then
-            return OverrideName
+        if type(ExcessName) == "string" then
+            return ExcessName
         end
 
         Carried, ReadError = GetCarriedFruits()
         if not Carried then
             return nil, "Cannot re-read carried fruits: " .. tostring(ReadError)
         end
+
+        -- Once excess fruit has been stored, use a carried fruit selected in
+        -- the dropdown before loading any selected fruit from Fruit Storage.
         for _, Name in ipairs(SelectedNames) do
             if FindCarriedFruit(Name, Carried) then
                 return Name
             end
         end
 
-        if not AutoLoadFruit or #SelectedNames == 0 then
+        if #SelectedNames == 0 then
             return nil
         end
 
+        -- Auto Load is intentionally implicit: a selected fruit in storage is
+        -- eligible whenever it is selected. Clear the dropdown to disable this.
         local Counts, CountError = GetStoredFruitCounts()
         if not Counts then
             return nil, "Cannot read stored fruit counts: " .. tostring(CountError)
@@ -659,7 +655,7 @@ return function(Context)
         -- Try selected stored fruits in the user's selection order, loading only one.
         for _, Name in ipairs(SelectedNames) do
             if (Counts[Name] or 0) > 0 then
-                SetStatus("Loading " .. Name .. " from Fruit Storage...")
+                SetStatus("Loading selected fruit " .. Name .. " from storage...")
                 local CallOk, LoadOk, LoadResult =
                     pcall(FruitStorage.LoadStoredFruit, Name)
                 if not CallOk then
@@ -714,12 +710,34 @@ return function(Context)
             return "retry", CheckError
         end
 
-        local TradeFruit, PrepareError = PrepareTradeFruit()
+        -- Prevent Auto Store from taking a fruit while Raid preparation is
+        -- deciding whether to store it, trade it, or load a selected fruit.
+        State.RaidFruitPreparationBusy = true
+        local AutoStoreWaitUntil = os.clock() + 8
+        while State.AutoStoreFruitBusy == true
+            and os.clock() < AutoStoreWaitUntil
+            and IsCurrentGeneration() do
+            task.wait(0.1)
+        end
+        if State.AutoStoreFruitBusy == true then
+            State.RaidFruitPreparationBusy = false
+            return "wait", "Waiting for Auto Store Fruit to finish its current storage request."
+        end
+
+        local PrepareCallOk, TradeFruit, PrepareError = pcall(PrepareTradeFruit)
+        State.RaidFruitPreparationBusy = false
+        if not PrepareCallOk then
+            return "retry", "Fruit preparation failed: " .. tostring(TradeFruit)
+        end
         if PrepareError then
             if string.find(PrepareError, "LoadFruit was accepted", 1, true) then
                 return "wait", PrepareError
             end
             return "retry", PrepareError
+        end
+
+        if GetChipTool() then
+            return "complete", "Special Microchip is already in Backpack / Character."
         end
 
         local UsingBeli = TradeFruit == nil
@@ -731,9 +749,9 @@ return function(Context)
                         .. tostring(math.ceil(Remaining / 60)) .. " minute(s).",
                     Remaining
             end
-            SetStatus("No selected physical fruit available. Requesting Normal chip using 100,000 Beli...")
+            SetStatus("No eligible physical fruit available. Requesting the Normal chip with 100,000 Beli...")
         else
-            SetStatus("Preferred trade fruit ready: " .. TradeFruit .. ". Requesting " .. SelectedRaid .. " chip...")
+            SetStatus("Trade fruit ready: " .. TradeFruit .. ". Requesting " .. SelectedRaid .. " chip...")
         end
 
         -- Recheck after fruit preparation because the Raid can start while storage calls yield.
@@ -803,34 +821,18 @@ return function(Context)
             or UI.Colors.PanelHover
     end
 
-    local function SetAutoLoadFruit(Enabled)
-        AutoLoadFruit = Enabled == true
+    local function SetTradeMaxedFruitsEnabled(Enabled)
+        TradeMaxedFruitsEnabled = Enabled == true
         SaveRaidSettings()
         UpdateToggleButton(
-            AutoLoadButton,
-            AutoLoadFruit,
-            "Auto Load: ON",
-            "Auto Load: OFF"
+            TradeMaxedFruitsButton,
+            TradeMaxedFruitsEnabled,
+            "Trade Maxed Fruits: ON",
+            "Trade Maxed Fruits: OFF"
         )
-        if AutoLoadFruit then
-            SetStatus("Auto Load enabled. Selected fruit will be loaded from storage when available.")
-        else
-            SetStatus("Auto Load disabled. If selected fruit is not carried, Normal chip purchase uses currency.")
-        end
-    end
-
-    local function SetAllowMaxedTrade(Enabled)
-        AllowMaxedTrade = Enabled == true
-        SaveRaidSettings()
-        UpdateToggleButton(
-            MaxedTradeButton,
-            AllowMaxedTrade,
-            "Allow Maxed Trade: ON",
-            "Allow Maxed Trade: OFF"
-        )
-        SetStatus(AllowMaxedTrade
-            and "Allow Maxed Trade ON. If storage is full, another listed physical fruit may be traded instead."
-            or "Allow Maxed Trade OFF. If storage is full, keep unselected fruit and use Beli instead.")
+        SetStatus(TradeMaxedFruitsEnabled
+            and "Trade Maxed Fruits enabled. An unselected carried fruit is used only when its storage is full."
+            or "Trade Maxed Fruits disabled. Fruits at storage capacity are kept; Auto Buy falls back to Beli.")
     end
 
     local function SetAutoBuy(Enabled, Reason, SavePreference)
@@ -845,8 +847,8 @@ return function(Context)
         UpdateToggleButton(
             AutoBuyButton,
             AutoBuyEnabled,
-            "Auto Buy: ON",
-            "Auto Buy: OFF"
+            "Auto Buy Chip: ON",
+            "Auto Buy Chip: OFF"
         )
 
         if not AutoBuyEnabled then
@@ -871,20 +873,20 @@ return function(Context)
                 and AutoBuyToken == Token
                 and IsCurrentGeneration() do
 
-                if IsRaidActive() or RaidExitPending or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
-                    if AutoBuyPauseReason ~= "raid" then
-                        SetStatus("Raid activation / Raid in progress • Auto Buy is paused; no extra chip will be purchased.")
-                    end
-                    AutoBuyPauseReason = "raid"
-                    AutoBuyNextAt = os.clock() + 1
-
-                elseif GetChipTool() then
+                if GetChipTool() then
                     PurchasePending = false
                     PendingPurchaseUsesBeli = false
                     if AutoBuyPauseReason ~= "chip" then
-                        SetStatus("Special Microchip is in Backpack / Character. Auto Buy stays ON and waits until it is used.")
+                        SetStatus("Special Microchip is in Backpack / Character. Auto Buy Chip stays ON and waits until it is used.")
                     end
                     AutoBuyPauseReason = "chip"
+                    AutoBuyNextAt = os.clock() + 1
+
+                elseif IsRaidActive() or RaidExitPending or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
+                    if AutoBuyPauseReason ~= "raid" then
+                        SetStatus("Raid activation / Raid in progress • Auto Buy Chip is paused; no extra chip will be purchased.")
+                    end
+                    AutoBuyPauseReason = "raid"
                     AutoBuyNextAt = os.clock() + 1
 
                 elseif PurchasePending then
@@ -2141,6 +2143,7 @@ return function(Context)
         AutoActivateToken = AutoActivateToken + 1
         AutoRaidEnabled = false
         AutoRaidToken = AutoRaidToken + 1
+        State.RaidFruitPreparationBusy = false
         StopRaidCombatMovement()
         SetRaidNormalAttack(false)
         AutoAwakenEnabled = false
@@ -2165,7 +2168,7 @@ return function(Context)
         AutoRaidMoveBusy = false
         AutoActivateBusy = false
 
-        UpdateToggleButton(AutoBuyButton, false, "Auto Buy: ON", "Auto Buy: OFF")
+        UpdateToggleButton(AutoBuyButton, false, "Auto Buy Chip: ON", "Auto Buy Chip: OFF")
         UpdateToggleButton(AutoActivateButton, false, "Auto Activate: ON", "Auto Activate: OFF")
         UpdateToggleButton(AutoRaidButton, false, "Auto Raid: ON", "Auto Raid: OFF")
         UpdateToggleButton(AutoAwakenButton, false, "Auto Awaken: ON", "Auto Awaken: OFF")
@@ -2176,7 +2179,7 @@ return function(Context)
     Card = UI.Create("Frame", {
         Name = "RaidChipPreparationCard",
         Position = UDim2.fromOffset(12, 12),
-        Size = UDim2.new(1, -24, 0, 577),
+        Size = UDim2.new(1, -24, 0, 344),
         BackgroundColor3 = UI.Colors.Panel,
         BorderSizePixel = 0,
     }, Page)
@@ -2185,20 +2188,9 @@ return function(Context)
 
     UI.Create("TextLabel", {
         Position = UDim2.fromOffset(12, 8),
-        Size = UDim2.new(1, -24, 0, 20),
+        Size = UDim2.new(1, -24, 0, 14),
         BackgroundTransparency = 1,
-        Text = "NORMAL RAID CHIP PREPARATION",
-        TextColor3 = UI.Colors.Text,
-        TextSize = 12,
-        Font = Enum.Font.GothamSemibold,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, Card)
-
-    UI.Create("TextLabel", {
-        Position = UDim2.fromOffset(12, 31),
-        Size = UDim2.new(1, -24, 0, 15),
-        BackgroundTransparency = 1,
-        Text = "Normal Raid type",
+        Text = "Select Raid Type",
         TextColor3 = UI.Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -2207,7 +2199,7 @@ return function(Context)
 
     RaidButton = UI.Create("TextButton", {
         Name = "RaidTypeDropdown",
-        Position = UDim2.fromOffset(12, 48),
+        Position = UDim2.fromOffset(12, 25),
         Size = UDim2.new(1, -24, 0, 30),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
@@ -2222,10 +2214,10 @@ return function(Context)
     UI.AddStroke(RaidButton, UI.Colors.Border, 0.3)
 
     UI.Create("TextLabel", {
-        Position = UDim2.fromOffset(12, 88),
-        Size = UDim2.new(1, -24, 0, 15),
+        Position = UDim2.fromOffset(12, 62),
+        Size = UDim2.new(1, -24, 0, 14),
         BackgroundTransparency = 1,
-        Text = "Preferred trade fruit",
+        Text = "Select Fruits to Buy Chip",
         TextColor3 = UI.Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -2234,7 +2226,7 @@ return function(Context)
 
     FruitButton = UI.Create("TextButton", {
         Name = "TradeFruitDropdown",
-        Position = UDim2.fromOffset(12, 105),
+        Position = UDim2.fromOffset(12, 79),
         Size = UDim2.new(1, -24, 0, 30),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
@@ -2248,58 +2240,32 @@ return function(Context)
     UI.AddCorner(FruitButton, 5)
     UI.AddStroke(FruitButton, UI.Colors.Border, 0.3)
 
-    RaidPopup = CreatePopup("RaidTypeOptions", 82)
-    FruitPopup = CreatePopup("TradeFruitOptions", 140)
+    -- Popups float over the controls below instead of reserving layout space.
+    RaidPopup = CreatePopup("RaidTypeOptions", 58)
+    FruitPopup = CreatePopup("TradeFruitOptions", 112)
 
-    MaxedTradeButton = UI.Create("TextButton", {
-        Name = "AllowMaxedFruitTrade",
-        Position = UDim2.fromOffset(12, 294),
-        Size = UDim2.new(1, -24, 0, 32),
-        BackgroundColor3 = UI.Colors.PanelHover,
-        BorderSizePixel = 0,
-        Text = "Allow Maxed Trade: OFF",
-        TextColor3 = UI.Colors.Muted,
-        TextSize = 10,
-        Font = Enum.Font.GothamSemibold,
-        AutoButtonColor = true,
-    }, Card)
-    UI.AddCorner(MaxedTradeButton, 5)
-    UI.AddStroke(MaxedTradeButton, UI.Colors.Border, 0.3)
-
-    UI.Create("TextLabel", {
-        Position = UDim2.fromOffset(12, 328),
-        Size = UDim2.new(1, -24, 0, 24),
-        BackgroundTransparency = 1,
-        Text = "When storage is full, ON allows another listed physical fruit to be traded instead of the selected fruit.",
-        TextColor3 = UI.Colors.Muted,
-        TextSize = 8,
-        Font = Enum.Font.Gotham,
-        TextWrapped = true,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, Card)
-
-    AutoLoadButton = UI.Create("TextButton", {
-        Name = "AutoLoadTradeFruit",
-        Position = UDim2.fromOffset(12, 355),
+    TradeMaxedFruitsButton = UI.Create("TextButton", {
+        Name = "TradeMaxedFruits",
+        Position = UDim2.fromOffset(12, 114),
         Size = UDim2.new(1, -24, 0, 30),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
-        Text = "Auto Load: ON",
-        TextColor3 = UI.Colors.Text,
+        Text = "Trade Maxed Fruits: OFF",
+        TextColor3 = UI.Colors.Muted,
         TextSize = 10,
         Font = Enum.Font.GothamSemibold,
         AutoButtonColor = true,
     }, Card)
-    UI.AddCorner(AutoLoadButton, 5)
-    UI.AddStroke(AutoLoadButton, UI.Colors.Border, 0.3)
+    UI.AddCorner(TradeMaxedFruitsButton, 5)
+    UI.AddStroke(TradeMaxedFruitsButton, UI.Colors.Border, 0.3)
 
     AutoBuyButton = UI.Create("TextButton", {
         Name = "AutoBuyOneChip",
-        Position = UDim2.fromOffset(12, 390),
+        Position = UDim2.fromOffset(12, 149),
         Size = UDim2.new(1, -24, 0, 30),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
-        Text = "Auto Buy: OFF",
+        Text = "Auto Buy Chip: OFF",
         TextColor3 = UI.Colors.Muted,
         TextSize = 10,
         Font = Enum.Font.GothamSemibold,
@@ -2310,7 +2276,7 @@ return function(Context)
 
     AutoActivateButton = UI.Create("TextButton", {
         Name = "AutoActivateRaidChip",
-        Position = UDim2.fromOffset(12, 425),
+        Position = UDim2.fromOffset(12, 184),
         Size = UDim2.new(1, -24, 0, 30),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
@@ -2325,7 +2291,7 @@ return function(Context)
 
     AutoRaidButton = UI.Create("TextButton", {
         Name = "AutoRaidInstantKill",
-        Position = UDim2.fromOffset(12, 460),
+        Position = UDim2.fromOffset(12, 219),
         Size = UDim2.new(1, -24, 0, 30),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
@@ -2340,7 +2306,7 @@ return function(Context)
 
     AutoAwakenButton = UI.Create("TextButton", {
         Name = "AutoAwakenFruit",
-        Position = UDim2.fromOffset(12, 495),
+        Position = UDim2.fromOffset(12, 254),
         Size = UDim2.new(1, -24, 0, 30),
         BackgroundColor3 = UI.Colors.PanelHover,
         BorderSizePixel = 0,
@@ -2355,10 +2321,10 @@ return function(Context)
 
     StatusLabel = UI.Create("TextLabel", {
         Name = "RaidChipStatus",
-        Position = UDim2.fromOffset(12, 535),
-        Size = UDim2.new(1, -24, 0, 34),
+        Position = UDim2.fromOffset(12, 292),
+        Size = UDim2.new(1, -24, 0, 42),
         BackgroundTransparency = 1,
-        Text = "Idle • Auto Buy, Auto Activate, Auto Raid, and Auto Awaken are independent controls. Advanced chip purchase is manual.",
+        Text = "Idle • Auto Buy Chip, Auto Activate, Auto Raid, and Auto Awaken are independent controls. Advanced chip purchase is manual.",
         TextColor3 = UI.Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -2409,7 +2375,7 @@ return function(Context)
 
             UpdateFruitButton()
             SaveRaidSettings()
-            SetStatus(tostring(GetSelectedFruitCount()) .. " trade fruit(s) selected.")
+            SetStatus(tostring(GetSelectedFruitCount()) .. " fruit(s) selected.")
             RefreshFruitPopup()
         end, FruitCatalogueError or "Fruit catalogue is empty.", true)
 
@@ -2453,7 +2419,7 @@ return function(Context)
             SelectedFruitOrder = {}
             UpdateFruitButton()
             SaveRaidSettings()
-            SetStatus("Trade fruit selection cleared. Auto Buy will use Beli unless a maxed-trade override applies.")
+            SetStatus("Fruit selection cleared. Auto Buy Chip will use Trade Maxed Fruits if enabled, otherwise Beli.")
             RefreshFruitPopup()
         end)
 
@@ -2481,12 +2447,8 @@ return function(Context)
         RefreshFruitPopup()
     end))
 
-    KeepConnection(MaxedTradeButton.MouseButton1Click:Connect(function()
-        SetAllowMaxedTrade(not AllowMaxedTrade)
-    end))
-
-    KeepConnection(AutoLoadButton.MouseButton1Click:Connect(function()
-        SetAutoLoadFruit(not AutoLoadFruit)
+    KeepConnection(TradeMaxedFruitsButton.MouseButton1Click:Connect(function()
+        SetTradeMaxedFruitsEnabled(not TradeMaxedFruitsEnabled)
     end))
 
     KeepConnection(AutoBuyButton.MouseButton1Click:Connect(function()
@@ -2590,9 +2552,9 @@ return function(Context)
 
     UpdateRaidButton()
     UpdateFruitButton()
-    UpdateToggleButton(AutoLoadButton, AutoLoadFruit, "Auto Load: ON", "Auto Load: OFF")
-    UpdateToggleButton(MaxedTradeButton, AllowMaxedTrade, "Maxed Trade: ON", "Maxed Trade: OFF")
-    UpdateToggleButton(AutoBuyButton, AutoBuyEnabled, "Auto Buy: ON", "Auto Buy: OFF")
+    
+    UpdateToggleButton(TradeMaxedFruitsButton, TradeMaxedFruitsEnabled, "Trade Maxed Fruits: ON", "Trade Maxed Fruits: OFF")
+    UpdateToggleButton(AutoBuyButton, AutoBuyEnabled, "Auto Buy Chip: ON", "Auto Buy Chip: OFF")
     UpdateToggleButton(AutoActivateButton, AutoActivateEnabled, "Auto Activate: ON", "Auto Activate: OFF")
     UpdateToggleButton(AutoRaidButton, AutoRaidEnabled, "Auto Raid: ON", "Auto Raid: OFF")
     UpdateToggleButton(AutoAwakenButton, AutoAwakenEnabled, "Auto Awaken: ON", "Auto Awaken: OFF")
@@ -2662,8 +2624,7 @@ return function(Context)
 
     return {
         SetAutoBuy = SetAutoBuy,
-        SetAutoLoadFruit = SetAutoLoadFruit,
-        SetAllowMaxedTrade = SetAllowMaxedTrade,
+        SetTradeMaxedFruitsEnabled = SetTradeMaxedFruitsEnabled,
         GetSelectedRaid = function() return SelectedRaid end,
         GetSelectedFruit = function() return SelectedFruitOrder[1] end,
         GetSelectedFruits = function() return GetSelectedFruitNames() end,
