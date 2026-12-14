@@ -109,7 +109,7 @@ The Raid module uses the user's tested client-side `Humanoid.Health = 0` behavio
 - Advanced chip purchase remains manual. The purchase flow is `LoadFruit` followed by `RaidsNpc / Select`; the module does not force-equip fruit Tools for the purchase step.
 
 ### Chip activation
-- **Auto Activate** starts OFF and is session-only. It waits for a Special Microchip in Backpack / Character, equips it, resolves the actual `ClickDetector` under `RaidSummon2.Button.Main`, reads the owning BasePart or nearest BasePart ancestor's live `Position`, and travels to that coordinate plus 3 studs before firing. While travelling, the status line displays the exact part path and coordinates; it does not assume the island center is the button position.
+- **Auto Activate** starts OFF and is session-only. It first flies to the Sea-specific Raid summon area: Sea 2 approaches the Hot and Cold Raid room at `(-6438.735, 250.645, -4501.507)`; Sea 3 requests the Castle on the Sea entrance, then flies to `(-5017.409, 314.844, -2823.013)`. Only after reaching the area does it wait up to 15 seconds for `RaidSummon2.Button.Main.ClickDetector` to stream in, read the live owning BasePart position, and move to that button plus 3 studs before firing. Status messages distinguish approach, streaming wait, and final button travel.
 - Sea 2 uses `Workspace.Map.CircleIsland.RaidSummon2`; Sea 3 uses `Workspace.Map["Boat Castle"].RaidSummon2`. The button is a ClickDetector interaction, not a `CommF_` Remote request.
 - The activation loop does not buy a chip. Enable **Auto Buy** separately when automatic purchasing is wanted. Activation retries are spaced by 14 seconds and wait while a Raid is active.
 
