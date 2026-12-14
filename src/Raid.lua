@@ -16,10 +16,11 @@ return function(Context)
 
     local RAID_MARKER_MAX_DISTANCE = 4500
     local RAID_ENEMY_MAX_DISTANCE = 1000
-    local RAID_HOVER_HEIGHT = 100
+    local RAID_HOVER_HEIGHT = 60
     local RAID_MOVE_SPEED = 180
     local RAID_WORK_INTERVAL = 0.2
     local SUMMON_RETRY_INTERVAL = 14
+    local RAID_SUMMON_START_TIMEOUT = 30
     local AWAKEN_MAX_ATTEMPTS = 30
 
     assert(Page, "RaidPage is unavailable.")
@@ -107,6 +108,7 @@ return function(Context)
     local PendingFruitLoadName = nil
     local AutoBuyPauseReason = nil
     local RaidEventState = nil
+    local RaidSummonPendingUntil = 0
 
     -- Session-only controls: never auto-resume these actions after a reload.
     local AutoActivateEnabled = false
@@ -132,6 +134,7 @@ return function(Context)
 
     local AutoFarmPauseCaptured = false
     local AutoFarmWasEnabled = false
+    local RaidFlightHoldCaptured = false
     local PauseAutoFarmForRaid
     local RestoreAutoFarmAfterRaid
 
@@ -668,8 +671,8 @@ return function(Context)
             return "complete", "Special Microchip is already in Backpack / Character."
         end
 
-        if IsRaidActive() then
-            return "wait", "A Raid is active. Waiting until it finishes before buying another chip."
+        if IsRaidActive() or RaidSummonPendingUntil > os.clock() then
+            return "wait", "Raid activation or a running Raid is in progress. Auto Buy is paused until it finishes."
         end
 
         if not NormalRaidSet[SelectedRaid] then
@@ -708,6 +711,11 @@ return function(Context)
             SetStatus("No selected physical fruit available. Requesting Normal chip using 100,000 Beli...")
         else
             SetStatus("Preferred trade fruit ready: " .. TradeFruit .. ". Requesting " .. SelectedRaid .. " chip...")
+        end
+
+        -- Recheck after fruit preparation because the Raid can start while storage calls yield.
+        if IsRaidActive() or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
+            return "wait", "Raid activation or a running Raid is in progress. Chip purchase was skipped."
         end
 
         local Ok, Result = pcall(function()
@@ -840,7 +848,14 @@ return function(Context)
                 and AutoBuyToken == Token
                 and IsCurrentGeneration() do
 
-                if GetChipTool() then
+                if IsRaidActive() or RaidSummonPendingUntil > os.clock() or AutoActivateBusy then
+                    if AutoBuyPauseReason ~= "raid" then
+                        SetStatus("Raid activation / Raid in progress • Auto Buy is paused; no extra chip will be purchased.")
+                    end
+                    AutoBuyPauseReason = "raid"
+                    AutoBuyNextAt = os.clock() + 1
+
+                elseif GetChipTool() then
                     PurchasePending = false
                     PendingPurchaseUsesBeli = false
                     if AutoBuyPauseReason ~= "chip" then
@@ -1181,8 +1196,12 @@ return function(Context)
                 end
                 task.wait(0.1)
 
+                -- Lock Auto Buy as soon as the summon interaction is sent; the chip may
+                -- disappear before StartTimer reaches the client.
+                RaidSummonPendingUntil = os.clock() + RAID_SUMMON_START_TIMEOUT
                 local Clicked, ClickError = FireSummonClick(Detector)
                 if not Clicked then
+                    RaidSummonPendingUntil = 0
                     return false, ClickError
                 end
 
@@ -1290,6 +1309,18 @@ return function(Context)
         if Movement and type(Movement.SetAutoFarmFlight) == "function" then
             Movement.SetAutoFarmFlight(true)
         end
+
+        -- When no Auto Raid movement worker is active, hold the current air position
+        -- once for the entire Raid instead of releasing the character above lava.
+        if IsRaidActive() and not AutoRaidEnabled and not RaidFlightHoldCaptured
+            and Movement and type(Movement.GetRoot) == "function"
+            and type(Movement.HoldPosition) == "function" then
+            local Root = Movement.GetRoot()
+            if Root then
+                Movement.HoldPosition(Root.Position)
+                RaidFlightHoldCaptured = true
+            end
+        end
     end
 
     RestoreAutoFarmAfterRaid = function()
@@ -1306,6 +1337,7 @@ return function(Context)
         end
 
         -- Auto Farm may have been OFF before Raid; release Raid-only flight.
+        RaidFlightHoldCaptured = false
         if Movement and type(Movement.SetAutoFarmFlight) == "function" then
             Movement.SetAutoFarmFlight(false)
         end
@@ -1322,8 +1354,21 @@ return function(Context)
         AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
         AutoRaidMoveRetryAt = 0
-        if Movement and type(Movement.SetAutoFarmFlight) == "function" then
-            Movement.SetAutoFarmFlight(false)
+        if IsRaidActive() then
+            -- Turning Auto Raid OFF must not drop the character into a lava pool.
+            if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+                Movement.SetAutoFarmFlight(true)
+            end
+            local Root = Movement and Movement.GetRoot and Movement.GetRoot()
+            if Root and Movement and type(Movement.HoldPosition) == "function" then
+                Movement.HoldPosition(Root.Position)
+                RaidFlightHoldCaptured = true
+            end
+        else
+            RaidFlightHoldCaptured = false
+            if Movement and type(Movement.SetAutoFarmFlight) == "function" then
+                Movement.SetAutoFarmFlight(false)
+            end
         end
     end
 
@@ -1469,6 +1514,7 @@ return function(Context)
         AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
         AutoRaidMoveRetryAt = 0
+        RaidFlightHoldCaptured = false
         if IsRaidActive() then
             PauseAutoFarmForRaid()
         end
@@ -1593,6 +1639,7 @@ return function(Context)
 
         RaidFinishHandledAt = os.clock()
         LastRaidFinishedAt = RaidFinishHandledAt
+        RaidSummonPendingUntil = 0
         StopAutoRaidMovement()
 
         if SummonMovementOwned and Movement and type(Movement.Stop) == "function" then
@@ -1630,6 +1677,8 @@ return function(Context)
         AutoAwakenEnabled = false
         AutoAwakenToken = AutoAwakenToken + 1
         AutoAwakenBusy = false
+        RaidSummonPendingUntil = 0
+        RaidFlightHoldCaptured = false
         State.RaidAutomationEnabled = false
         AutoFarmWasEnabled = false
         AutoFarmPauseCaptured = false
@@ -1994,6 +2043,7 @@ return function(Context)
 
             if Kind == "StartTimer" then
                 RaidEventState = true
+                RaidSummonPendingUntil = 0
                 RaidFinishHandledAt = nil
                 AutoRaidMovingToIslandIndex = nil
                 AutoRaidCurrentIslandIndex = nil
@@ -2018,6 +2068,7 @@ return function(Context)
             local Active = IsRaidActive()
             if Active then
                 WasActive = true
+                RaidSummonPendingUntil = 0
                 PauseAutoFarmForRaid()
             elseif WasActive then
                 WasActive = false
