@@ -127,7 +127,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 `main.lua` loads the active modules from `src/`:
 
 - `Config.lua` — configuration, settings migration, and persistence.
-- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, an empty reserved Raid page, Settings, and Teleport tabs.
+- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs.
 - `EnemyUtils.lua` — event-maintained per-name enemy index, immutable per-model spawn-origin registry preserved across reloads, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`.
 - `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
 - `Movement.lua` — cancellable linear TweenService CFrame travel preserving requested Y, rollback-aware retries, and Dijkstra route planning across Touch, MeleePortal, Remote, and Submarine gates. It includes the measured Tiki-to-Submerged entry plus all 15 Submerged Worker exits; paid exits are opt-in through Settings.
