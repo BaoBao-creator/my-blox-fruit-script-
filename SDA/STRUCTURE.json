@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-raid-autobuy-persistence-81; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
+  "main.lua": "Modular loader build 20261214-raid-autobuy-persistence-82; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 8, including Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; on reload, pauses workers without clearing saved Raid preferences.",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-autobuy-persistence-81; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
+  "main": "Modular loader build 20261214-raid-autobuy-persistence-82; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
