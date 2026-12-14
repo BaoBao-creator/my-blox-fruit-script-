@@ -903,9 +903,10 @@ return function(Context)
 
     task.spawn(function()
         while State.Generation == Generation and UI.ScreenGui.Parent do
-            if type(Movement.SetAutoFarmFlight) == "function" then
-                Movement.SetAutoFarmFlight(Config.AutoFarmEnabled)
-            end
+            -- Flight ownership is changed only by SetAutoFarmEnabled and the
+            -- temporary Raid/Auto Activate controller. Do not mirror the
+            -- Auto Farm toggle every 0.2s: when Raid pauses Auto Farm, that
+            -- would repeatedly disable Raid's anti-gravity during flight.
 
             if not Config.AutoFarmEnabled then
                 SetFarmAttack(false)
