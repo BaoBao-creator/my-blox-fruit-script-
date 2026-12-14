@@ -2,51 +2,74 @@
 
 Status: ACTIVE
 
-## Current scope: Normal Raid chip preparation only
+## Current scope
 
-The active `src/Raid.lua` supports automatic purchase preparation for Normal Raid chips. Advanced Raid chips are intentionally excluded from automation and must be purchased manually in-game.
+Continue the existing active Raid module without restoring the archived all-in-one controller. Preserve the Normal chip preparation flow and add three separate session-only controls:
 
-- Normal Raid dropdown reads `ReplicatedStorage.Raids.raids`, filters out every entry in `advancedRaids`, and falls back to Flame, Ice, Quake, Light, Dark, Spider, Magma, Buddha, and Sand.
-- A second guard validates the selected raid against the filtered Normal list immediately before any `RaidsNpc / Select` request. An Advanced or unknown raid name is rejected.
-- Preferred trade-fruit dropdown is multi-select, populated from `CommF_:InvokeServer("GetFruits", false)` and sorted by server price. Each option toggles independently; Select all, Clear selection, and Done are provided. Every listed physical fruit is eligible for a Normal chip; there is no Advanced 1,000,000-value filter.
-- Auto Buy first uses a selected fruit already in Backpack/Character. If none is carried, it tries selected stored fruits in the order the user selected them and loads one at a time. If an accepted LoadFruit request has not replicated yet, Auto Buy stays ON and waits rather than sending a duplicate load request.
-- Auto Load defaults ON: if the selected fruit is not carried and exists in storage, use the shared `LoadStoredFruit` helper. The active Fruit module's quantity-change listener protects intentional load-outs from Auto Store.
-- Before purchase, if no selected fruit is already carried, try storing a carried fruit that is not selected with shared `StoreFruitTool`. Verify that it disappears from Backpack/Character before proceeding.
-- If storage is full, keep an unselected carried fruit untouched and use Beli when Maxed Trade is OFF. Allow Maxed Trade defaults OFF; when ON, another listed carried fruit may be traded instead.
-- Auto Buy defaults OFF on a fresh settings file, but its ON/OFF preference is persisted. While ON it purchases only when no Special Microchip is in Backpack / Character; it stays ON and waits while a chip is held, then resumes when the chip is consumed.
-- Purchase priority is selected carried fruit, then selected stored fruit in selection order when Auto Load is ON, then the 100,000 Beli path when no selected physical fruit is available. A successful Beli purchase or server-reported Beli cooldown records a two-hour Unix timestamp; fruit trades are not blocked by this timer.
-- The module does not force-equip fruit Tools; the purchase flow remains `LoadFruit` followed by `RaidsNpc / Select`.
-- Raid type, selected fruit names/order, Auto Load, Allow Maxed Trade, Auto Buy, and Beli cooldown timestamp are saved in `MyBloxFruitScript_Settings.json` (settings version 8). Loader teardown pauses the active loop but preserves the saved Auto Buy preference.
+1. **Auto Activate**: equip an existing Special Microchip and activate the Sea-specific summon ClickDetector. This does not buy a chip.
+2. **Auto Raid**: after the Raid starts, move above the active Raid island marker and use the user-tested local Instant Kill method for NPCs belonging to that island, progressing Island 1 through Island 5.
+3. **Auto Awaken**: after the Raid finishes and the game performs its completion/teleport sequence, request awakening until the server indicates there are no more available abilities.
 
-## Verified project contracts
+Advanced chip purchasing remains manual-only.
 
-- Active Fruit module: `Context.FruitStorage.GetCarriedFruits`, `GetStoredFruitCounts`, `StoreFruitTool`, `LoadStoredFruit`, plus `StorageReady` / `StorageError`.
-- Raid NPC access: `CommF:InvokeServer("RaidsNpc", "Check")`, followed by `CommF:InvokeServer("RaidsNpc", "Select", raidName)`.
-- The purchase guard permits names from the filtered Normal list only, even if another caller changes the selected value.
-- The server still decides whether it accepts the request and which payment is charged.
+## Existing chip preparation (preserved)
 
-## Explicitly out of scope
+- Normal Raid dropdown reads `ReplicatedStorage.Raids.raids`, filters out entries in `advancedRaids`, and falls back to Flame, Ice, Quake, Light, Dark, Spider, Magma, Buddha, and Sand.
+- The purchase guard validates the selected raid against the filtered Normal list before calling `RaidsNpc / Select`.
+- Preferred trade-fruit dropdown is multi-select, populated from `CommF_:InvokeServer("GetFruits", false)`, sorted by server price, and supports Select all / Clear selection / Done.
+- Auto Buy prefers selected carried fruit, then selected stored fruit in selection order when Auto Load is ON, then the 100,000 Beli path if no selected physical fruit is available.
+- A carried unselected fruit is offered to `StoreFruitTool`. When storage is full, Maxed Trade OFF keeps that fruit and uses Beli instead; Maxed Trade ON allows another listed physical fruit to be traded.
+- A successful Beli purchase or server-reported cooldown stores a two-hour Unix cooldown timestamp. Fruit trades are not blocked by that timer.
+- Auto Buy defaults OFF on a fresh settings file, persists its ON/OFF preference, remains ON while one chip is held, and resumes after the chip is consumed.
+- Purchase uses `LoadFruit` followed by `RaidsNpc / Select`; it does not force-equip fruit Tools.
 
-- Automatic purchase of Advanced chips (Phoenix, Dough, or any entry in `advancedRaids`); buy them manually in-game.
-- Summon ClickDetector activation.
-- AutoRaid toggle and movement through Islands 1–5.
-- Default Instant Kill during active Raid waves, target tracking, wave transitions, or Fragment reward detection.
-- Restoring old Raid combat hooks to FastAttack/AutoFarm.
+## New Raid execution controls
+
+### Auto Activate
+
+- Session-only; defaults OFF after every reload.
+- Waits for a Special Microchip in Backpack / Character, equips it with the character Humanoid, approaches the summon button, and calls the executor's `fireclickdetector` on the discovered ClickDetector.
+- Sea 2 path: `Workspace.Map.CircleIsland.RaidSummon2`.
+- Sea 3 path: `Workspace.Map["Boat Castle"].RaidSummon2`.
+- Retries no faster than every 14 seconds while no Raid is active. It does not invoke a Remote to activate the chip and does not buy chips.
+
+### Auto Raid
+
+- Session-only; defaults OFF after every reload.
+- Raid state comes from `ReplicatedStorage.Remotes.Raids.OnClientEvent` (`StartTimer` / `Finished`) with `PlayerGui.Main.Timer.Visible` as a fallback.
+- Reads exact `Island 1`–`Island 5` markers from `Workspace._WorldOrigin.Locations`. Living NPCs under `Workspace.Enemies` are associated with their nearest marker only when the distance is at most 1,050 studs.
+- Moves to the current eligible island marker plus 100 studs vertically, using shared `Movement.MoveTo(..., 300, true)`. It waits until the character reaches the safe hover position before clearing the current island.
+- Applies `Humanoid.Health = 0` only to living NPCs grouped under the selected current Raid island. It does not send `RegisterAttack` / `RegisterHit`, change NPC part size/collision, or force `SimulationRadius`.
+- Rechecks every 0.2 seconds, advances in marker index order when the current island has no living targets, and holds the current island position while waiting for the next wave.
+- Auto Raid pauses Auto Farm through `State.SetAutoFarmEnabled` while a Raid is active and restores its prior enabled state after `Finished`. Turning Auto Raid OFF stops its clear/movement worker but does not cancel the game Raid.
+- The local health write is the method the user explicitly tested. Roblox documents `Humanoid.Health` as Not Replicated; successful client-side writes do not by themselves prove server kill credit or Fragment reward.
+
+### Auto Awaken
+
+- Session-only; defaults OFF after every reload.
+- On Raid `Finished`, waits one second for the completion/teleport sequence, invokes `CommF_:InvokeServer("Awakener", "Check")` once, then invokes `("Awakener", "Awaken")` until the server result is not `1` / `true`.
+- Each run is capped at 30 attempts with a 0.25-second interval. Turning the toggle OFF invalidates the active worker. When left ON, it runs after each subsequent Raid finish.
+
+## Shared-state and lifecycle contracts
+
+- Auto Farm exposes `State.SetAutoFarmEnabled` so Raid can pause and restore it through the existing UI/state transition instead of changing `Config.AutoFarmEnabled` directly.
+- `State.StopRaid` invalidates the Auto Buy, Auto Activate, Auto Raid, and Auto Awaken workers and stops Raid-owned movement during loader teardown.
+- `Config.lua` increments `State.Generation` before calling `State.StopRaid`; teardown must not restore Auto Farm into the stale generation.
+- Auto Activate / Auto Raid / Auto Awaken are not written into saved Raid settings. Auto Buy remains the only Raid automation toggle that resumes from saved preferences.
+- The archived controller is reference-only. Its old FastAttack/RaidTargetFilter integration is not restored.
 
 ## Verification
 
-- PASS (static): active dropdown is populated only from the filtered Normal list.
-- PASS (static): purchase function checks membership in the Normal list before calling `RaidsNpc / Select`.
-- PASS (static): Advanced unlock checks and Advanced fruit-price threshold logic are removed from the active module.
-- PASS (static): Raid fruit catalogue invokes `GetFruits` with the explicit second argument `false`.
-- PASS (static): fruit dropdown supports multiple simultaneous selections and remains open while individual rows are toggled.
-- PASS (static): Auto Buy prefers selected carried fruit, then selected stored fruits one at a time in selection order, then Beli if no selected physical fruit is available.
-- PASS (static): an existing chip pauses Auto Buy without disabling it; the worker resumes after the chip is no longer held.
-- PASS (static): Beli purchases are throttled for two hours using a persisted Unix timestamp, while fruit trades are independent of that timer.
-- PASS (static): Raid preferences and Auto Buy ON/OFF state are included in settings version 8 and preserved across loader teardown.
-- PASS (static): `SDA/STRUCTURE.json` parses.
-- NOT RUN: Luau compiler, live executor, actual StoreFruit/LoadFruit transaction, server payment selection, and confirmation that the two-hour cooldown response matches the current game server.
+- PASS (static): preserved Normal Raid filtering and purchase guard still reject Advanced/unknown raid names.
+- PASS (static): preserved `GetFruits(false)`, ordered multi-select, Auto Load, store-full/Maxed Trade, selected-carried/stored/Beli purchase priority, one-chip pending guard, and persisted two-hour Beli cooldown.
+- PASS (static): Auto Activate equips a found Special Microchip, resolves Sea 2 / Sea 3 summon ClickDetector paths, uses `fireclickdetector`, and does not call the chip-purchase remote.
+- PASS (static): Auto Raid checks `StartTimer` / `Finished`, falls back to Main.Timer, reads only `Island 1`–`Island 5`, constrains candidate NPCs by nearest marker and 1,050-stud radius, waits for the elevated position, and does not route through FastAttack remotes.
+- PASS (static): Auto Awaken calls `Awakener / Check` once and limits `Awakener / Awaken` to 30 attempts, stopping on non-success.
+- PASS (static): session-only toggles initialize OFF, are cancelled on reload, and do not add settings-file fields.
+- PASS (static): Auto Farm pause/resume setter is exported and cleared on reload.
+- PASS (static): README, PROJECT.md, STRUCTURE.json, and loader build metadata are updated.
+- NOT RUN: Luau compiler, live executor, ClickDetector execution, Raid entry, hover/stun avoidance, server-confirmed NPC death, island wave progression, Fragment award, and Awakener response in the current game server.
 
 ## Historical context
 
-The complete former Raid controller and pre-extraction shared-file snapshots remain in `archive/raid-legacy/`; they are reference-only. The user asked to retain automatic chip purchasing for Normal Raids only; Advanced purchases are manual.
+The complete former Raid controller and pre-extraction integration snapshots remain in `archive/raid-legacy/`. The current implementation was rebuilt incrementally in the active `src/Raid.lua`; archived FastAttack and AutoFarm Raid hooks were not re-enabled.
