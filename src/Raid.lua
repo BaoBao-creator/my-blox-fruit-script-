@@ -1673,11 +1673,26 @@ return function(Context)
         SetRaidNormalAttack(true)
 
         local Markers = GetRaidIslandMarkers()
-        local DesiredMarker = Markers[1]
+        local DesiredMarker = nil
+        local Targets = {}
+
+        -- Raid markers may overlap in the player's 4,500-stud window. Checking
+        -- only Markers[1] can leave Auto Raid parked on a cleared island while
+        -- the next island already has living NPCs. Scan in Raid order (5 -> 1)
+        -- and select the first island that actually contains live targets.
+        for _, Marker in ipairs(Markers) do
+            local MarkerTargets = GetRaidEnemySnapshot(Marker.Position)
+            if #MarkerTargets > 0 then
+                DesiredMarker = Marker
+                Targets = MarkerTargets
+                break
+            end
+        end
+
         if not DesiredMarker then
             StopRaidCombatMovement()
             HoldRaidCurrentPosition()
-            SetStatus("Auto Raid • no active Island 1–5 marker nearby; holding the last position.")
+            SetStatus("Auto Raid • no living targets on active Island 1–5; holding the last position.")
             return
         end
 
@@ -1685,12 +1700,12 @@ return function(Context)
             StopRaidCombatMovement()
             AutoRaidCurrentIslandIndex = DesiredMarker.Index
             AutoRaidMovingToIslandIndex = nil
-            SetStatus("Auto Raid • tracking " .. DesiredMarker.Name .. ".")
+            SetStatus("Auto Raid • tracking " .. DesiredMarker.Name .. " with live targets.")
         end
 
-        -- The marker is only a search reference. Never fly to a fixed high
-        -- center-of-island waiting point when the wave has no living NPCs.
-        local Targets = GetRaidEnemySnapshot(DesiredMarker.Position)
+        -- Only move toward real NPCs found around this island marker. When all
+        -- islands are between waves, retain the exact current position instead
+        -- of traveling to a fixed island-center hover waypoint.
         local RegularTargets = {}
         local DistantInstantTargets = {}
         local InstantKillAttempts = 0
