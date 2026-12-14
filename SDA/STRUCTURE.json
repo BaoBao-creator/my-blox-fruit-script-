@@ -106,5 +106,5 @@
     }
   },
   "Config": "Migrates and persists settings through version 8, including Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; on reload, pauses workers without clearing saved Raid preferences.",
-  "Raid.lua": "Builds Normal Raid chip-preparation controls with persisted raid/fruit preferences and Auto Buy resume state; buys only when no chip is held or Raid activation/session is active, pauses during summon activation and active Raid, prefers selected carried/stored fruits before Beli, and persists a two-hour Beli cooldown."
+  "Raid.lua": "Builds Normal Raid chip-preparation controls with persisted raid/fruit preferences and Auto Buy resume state; buys only when no chip is held and no summon activation or Raid session is active, pauses during summon activation and active Raid, prefers selected carried/stored fruits before Beli, and persists a two-hour Beli cooldown."
 }
