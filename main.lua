@@ -244,6 +244,8 @@ InitializeModule("Teleport", TeleportFactory)
 InitializeModule("Fruit", FruitFactory)
 if type(Context.FruitStorage) ~= "table" then
     local StorageError = Context.InitErrors.Fruit or "Fruit Storage API was not created."
+    Context.InitErrors.Fruit = StorageError
+    Context.InitStatus.Fruit = "FAILED"
     local function StorageUnavailable()
         return nil, StorageError
     end
