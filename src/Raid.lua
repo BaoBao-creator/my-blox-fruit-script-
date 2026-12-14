@@ -1664,6 +1664,7 @@ return function(Context)
 
     local function StopRaidPreparation()
         -- Loader teardown pauses the worker but must not overwrite the saved ON preference.
+        local HadRaidFlightHold = RaidFlightHoldCaptured
         AutoBuyEnabled = false
         AutoBuyToken = AutoBuyToken + 1
         State.RaidAutoBuyEnabled = false
@@ -1685,7 +1686,7 @@ return function(Context)
         AutoFarmWasEnabled = false
         AutoFarmPauseCaptured = false
 
-        if (AutoRaidMovementOwned or SummonMovementOwned)
+        if (AutoRaidMovementOwned or SummonMovementOwned or HadRaidFlightHold)
             and Movement and type(Movement.Stop) == "function" then
             Movement.Stop()
         end
