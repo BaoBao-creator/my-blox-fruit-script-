@@ -571,6 +571,8 @@ return function(Context)
 
     -- Keep the storage API reusable by later tabs/modules; only Auto Store is exposed here.
     Context.FruitStorage = {
+        StorageReady = StorageModuleError == nil,
+        StorageError = StorageModuleError,
         GetFruitToolInfo = GetFruitToolInfo,
         GetCarriedFruits = GetCarriedFruits,
         GetStoredFruits = GetStoredFruits,
