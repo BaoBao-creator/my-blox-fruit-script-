@@ -19,15 +19,16 @@
       "src/WeaponUtils.lua": "CORE",
       "src/Fruit.lua": "CORE",
       "src/Teleport.lua": "CORE",
-      "archive/raid-legacy": "LOW_PRIORITY"
+      "archive/raid-legacy": "LOW_PRIORITY",
+      "src/Raid.lua": "CORE"
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261213-raid-init-diagnostics-71; cache-busted module downloads, generation-token protection, legacy Soru dispatcher cleanup, isolated Raid initializer xpcall, and visible Raid initialization error panel.",
+  "main.lua": "Modular loader build 20261214-raid-chip-prep-74; loads Raid chip preparation after FruitStorage is initialized, alongside current feature modules, using cache-busted downloads and generation-token protection.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Migrates and persists settings through version 7, including the default-OFF paid Submarine route preference; invalidates old workers and explicitly stops Raid, Misc, Movement, and Noclip before disconnecting tracked connections on reload.",
-    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid, Settings, and Teleport tabs; pages are clipped and vertically scrollable, and the minimized restore button is draggable.",
+    "Config.lua": "Migrates and persists settings through version 7; on reload, calls State.StopRaid when present to stop active Raid preparation or a legacy Raid worker, then stops Misc, Movement, and Noclip.",
+    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, hover lifecycle, and Dijkstra shortest-distance route planning across Touch, MeleePortal, Remote, inbound Submarine, and 15 outbound SubmarineTransport edges; excludes paid Submarine edges unless the saved opt-in is enabled.",
@@ -41,12 +42,14 @@
     "Shop.lua": "Builds the collapsed-by-default Haki purchase group and sends the observed BuyHaki requests. Fighting Style purchase controls are intentionally omitted because the game enforces manual NPC proximity/interaction checks.",
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
-    "Fruit.lua": "Provides Zioles Gacha and Auto Random Fruit plus event-driven Auto Store via Backpack/Character ChildAdded and ItemReplicationService quantity-change events, with load-out protection, 5-second fallback scans, capacity handling, and reusable Context.FruitStorage helpers.",
+    "Fruit.lua": "Provides Zioles Gacha, Auto Random Fruit and event-driven Auto Store; exposes Context.FruitStorage inventory/carried-fruit/StoreFruit/LoadFruit helpers plus StorageReady and StorageError for dependent modules.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel.",
-    "Config": "Migrates and persists settings through version 7; on reload, stops a pre-reset legacy Raid controller only when its State.StopRaid cleanup hook still exists, then stops Misc, Movement, and Noclip before disconnecting tracked events.",
-    "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, an intentionally empty Raid page reserved for incremental rebuild, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
+    "Config": "Migrates and persists settings through version 7; on reload, stops the active Raid preparation worker or legacy Raid worker plus Misc, Movement, and Noclip.",
+    "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "FastAttack": "Runs automatically for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; contains no Raid-specific filter or activation hook.",
-    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, and delegates Level 700+ Sea 1 progression to SeaUnlock; has no Raid pause/resume integration."
+    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, and delegates Level 700+ Sea 1 progression to SeaUnlock; has no Raid pause/resume integration.",
+    "Raid.lua": "Builds Raid type and preferred trade-fruit dropdowns; stores a different carried fruit when possible, optionally loads the selected stored fruit, applies maxed-storage behavior, checks Raid access/unlocks, requests one Special Microchip, and stops Auto Buy when the chip appears. No summon, island movement, or wave handling.",
+    "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts.",
@@ -80,12 +83,12 @@
       },
       "ACTIVE": {
         "raid-automation": {
-          "raid-automation.md": "Active Raid tab work; buy/equip/summon chip, detect Raid events and islands, classify NPCs by nearest Raid marker, and reuse server-validated FastAttack. Live chip, summon, wave, damage, and Fragment tests remain pending."
+          "raid-automation.md": "Active incremental Raid rebuild. Current stage: select Raid type and trade fruit, prepare/store/load physical fruit safely, request one Special Microchip through RaidsNpc, and stop when one chip appears. Summon, default Instant Kill, AutoRaid movement, and wave handling are not implemented."
         }
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-tab-reset-72; loads active modules without the archived Raid controller, retains the blank Raid page, and uses cache-busted module downloads plus generation-token protection.",
+  "main": "Modular loader build 20261214-raid-chip-prep-74; loads Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
