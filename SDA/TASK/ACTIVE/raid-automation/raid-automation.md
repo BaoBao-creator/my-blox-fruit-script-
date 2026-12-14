@@ -20,7 +20,7 @@ Advanced chip purchasing remains manual-only.
 - Auto Buy prefers selected carried fruit, then selected stored fruit in selection order when Auto Load is ON, then the 100,000 Beli path if no selected physical fruit is available.
 - A carried unselected fruit is offered to `StoreFruitTool`. When storage is full, Maxed Trade OFF keeps that fruit and uses Beli instead; Maxed Trade ON allows another listed physical fruit to be traded.
 - A successful Beli purchase or server-reported cooldown stores a two-hour Unix cooldown timestamp. Fruit trades are not blocked by that timer.
-- Auto Buy defaults OFF on a fresh settings file, persists its ON/OFF preference, remains ON while one chip is held, and resumes after the chip is consumed.
+- Auto Buy defaults OFF on a fresh settings file and persists its ON/OFF preference. It waits while a chip is held, pauses throughout summon activation and the active Raid even after the chip is consumed, then resumes only after Raid Finished if its saved preference is still ON.
 - Purchase uses `LoadFruit` followed by `RaidsNpc / Select`; it does not force-equip fruit Tools.
 
 ## New Raid execution controls
@@ -38,10 +38,10 @@ Advanced chip purchasing remains manual-only.
 - Session-only; defaults OFF after every reload.
 - Raid state comes from `ReplicatedStorage.Remotes.Raids.OnClientEvent` (`StartTimer` / `Finished`) with `PlayerGui.Main.Timer.Visible` as a fallback.
 - Reads `Island 1`–`Island 5` markers from `Workspace._WorldOrigin.Locations`, keeps markers within 4,500 studs of the player, then selects the highest numbered marker in range. This follows the descending `Island 5` to `Island 1` selector found in public Raid scripts and detects a newly exposed later island without toggling Auto Raid OFF/ON.
-- Moves to the selected marker plus 100 studs vertically, using shared `Movement.MoveTo(..., 180, true)` with character anti-gravity enabled for the Raid flight. This avoids the previous 300-stud/s vertical tween and reduces gravity-driven network correction during ascent.
+- Moves to the selected marker plus 60 studs vertically, using shared `Movement.MoveTo(..., 180, true)` with character anti-gravity enabled for the Raid flight. The lower hover keeps the character closer to NPCs while retaining clearance from the island surface. Anti-gravity remains enabled for the entire Raid; if Auto Raid is turned OFF mid-run, the controller anchors the current position and keeps flight active until Raid Finished.
 - Applies `Humanoid.Health = 0` only to living NPCs in `Workspace.Enemies` within 1,000 studs of the player after arrival above the active marker. The old nearest-marker 1,050-stud grouping is removed because it could reject the next island's NPCs and leave the worker on Island 1. It does not send `RegisterAttack` / `RegisterHit`, change NPC part size/collision, or force `SimulationRadius`.
 - Rechecks every 0.2 seconds, advances in marker index order when the current island has no living targets, and holds the current island position while waiting for the next wave.
-- Detected Raid sessions pause Auto Farm through `State.SetAutoFarmEnabled` to prevent conflicting movement. After `Finished`, Auto Awaken runs first when enabled, and the previous Auto Farm state is restored after the awaken worker ends; otherwise Auto Farm resumes immediately. Turning Auto Raid OFF stops its clear/movement worker but does not cancel the game Raid.
+- Detected Raid sessions pause Auto Farm through `State.SetAutoFarmEnabled` to prevent conflicting movement. After `Finished`, Auto Awaken runs first when enabled, and the previous Auto Farm state is restored after the awaken worker ends; otherwise Auto Farm resumes immediately. Turning Auto Raid OFF stops its clear/movement worker but does not cancel the game Raid or release the Raid flight hold; anti-gravity and the current position hold remain until Raid Finished.
 - The local health write is the method the user explicitly tested. Roblox documents `Humanoid.Health` as Not Replicated; successful client-side writes do not by themselves prove server kill credit or Fragment reward.
 
 ### Auto Awaken
@@ -63,7 +63,7 @@ Advanced chip purchasing remains manual-only.
 - PASS (static): preserved Normal Raid filtering and purchase guard still reject Advanced/unknown raid names.
 - PASS (static): preserved `GetFruits(false)`, ordered multi-select, Auto Load, store-full/Maxed Trade, selected-carried/stored/Beli purchase priority, one-chip pending guard, and persisted two-hour Beli cooldown.
 - PASS (static): Auto Activate equips a found Special Microchip, resolves Sea 2 / Sea 3 summon ClickDetector paths, uses `fireclickdetector`, and does not call the chip-purchase remote.
-- PASS (static): Auto Raid checks `StartTimer` / `Finished`, falls back to Main.Timer, filters `Island 1`–`Island 5` markers within 4,500 studs, chooses the highest numbered active marker, scans nearby NPCs within 1,000 studs of the player, cancels stale movement when a later marker appears, uses 100-stud hover plus anti-gravity, and does not route through FastAttack remotes.
+- PASS (static): Auto Raid checks `StartTimer` / `Finished`, falls back to Main.Timer, filters `Island 1`–`Island 5` markers within 4,500 studs, chooses the highest numbered active marker, scans nearby NPCs within 1,000 studs of the player, cancels stale movement when a later marker appears, uses 60-stud hover plus continuous Raid anti-gravity/position hold, and does not route through FastAttack remotes.
 - PASS (static): Auto Awaken calls `Awakener / Check` once and limits `Awakener / Awaken` to 30 attempts, stopping on non-success.
 - PASS (static): session-only toggles initialize OFF, are cancelled on reload, and do not add settings-file fields.
 - PASS (static): Auto Farm pause/resume setter is exported and cleared on reload.
