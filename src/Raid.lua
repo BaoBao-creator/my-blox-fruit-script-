@@ -1172,6 +1172,7 @@ return function(Context)
                 if not ReEquipped then
                     return false, ReEquipError
                 end
+                task.wait(0.1)
 
                 local Clicked, ClickError = FireSummonClick(Detector)
                 if not Clicked then
