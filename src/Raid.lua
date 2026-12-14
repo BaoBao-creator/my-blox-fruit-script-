@@ -180,7 +180,7 @@ return function(Context)
 
     local function ClearPopup(Popup)
         for _, Child in ipairs(Popup:GetChildren()) do
-            if Child:IsA("TextButton") then
+            if Child:IsA("TextButton") or Child.Name == "EmptyOptionMessage" then
                 Child:Destroy()
             end
         end
@@ -224,6 +224,7 @@ return function(Context)
 
         if #Options == 0 then
             local Empty = UI.Create("TextLabel", {
+                Name = "EmptyOptionMessage",
                 Size = UDim2.new(1, -4, 0, 28),
                 BackgroundTransparency = 1,
                 Text = EmptyText or "No options available.",
@@ -600,7 +601,6 @@ return function(Context)
         )
 
         if not AutoBuyEnabled then
-            AutoBuyBusy = false
             if Reason then
                 SetStatus(Reason)
             elseif LastStatus == "" then
@@ -644,6 +644,9 @@ return function(Context)
                         Message = "Raid chip preparation failed: " .. tostring(ResultState)
                     end
                     AutoBuyBusy = false
+                    if not AutoBuyEnabled or AutoBuyToken ~= Token or not IsCurrentGeneration() then
+                        break
+                    end
 
                     if StateName == "complete" then
                         SetAutoBuy(false, Message)
@@ -665,7 +668,11 @@ return function(Context)
                         break
                     elseif StateName == "cooldown" then
                         SetStatus("Server cooldown: " .. tostring(Message), true)
-                        AutoBuyNextAt = os.clock() + 60
+                        local Lower = string.lower(tostring(Message))
+                        local Cooldown = (string.find(Lower, "2 hour", 1, true)
+                            or string.find(Lower, "every 2", 1, true))
+                            and 2 * 60 * 60 or 60
+                        AutoBuyNextAt = os.clock() + Cooldown
                     else
                         SetStatus(Message, true)
                         AutoBuyNextAt = os.clock() + CHIP_RETRY_INTERVAL
