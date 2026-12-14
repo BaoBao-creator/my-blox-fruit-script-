@@ -117,6 +117,7 @@ return function(Context)
     local AutoRaidToken = 0
     local AutoRaidMoveBusy = false
     local AutoRaidMovementOwned = false
+    local AutoRaidMoveEpoch = 0
     local AutoRaidMoveRetryAt = 0
     local AutoRaidCurrentIslandIndex = nil
     local AutoRaidHighestIslandIndex = 1
@@ -1283,6 +1284,7 @@ return function(Context)
     end
 
     local function StopAutoRaidMovement()
+        AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
         if AutoRaidMovementOwned and Movement and type(Movement.Stop) == "function" then
             Movement.Stop()
         end
@@ -1343,16 +1345,17 @@ return function(Context)
             if not AutoRaidMoveBusy and os.clock() >= AutoRaidMoveRetryAt then
                 AutoRaidMoveBusy = true
                 AutoRaidMovementOwned = true
+                local MoveEpoch = AutoRaidMoveEpoch
                 task.spawn(function()
                     local CallOk, Moved, MoveError = pcall(function()
                         return Movement.MoveTo(TargetPosition, 300, true)
                     end)
 
-                    if AutoRaidToken ~= Token then
+                    if AutoRaidToken ~= Token or AutoRaidMoveEpoch ~= MoveEpoch then
                         return
                     end
                     AutoRaidMoveBusy = false
-                    if not AutoRaidEnabled or not IsCurrentGeneration() then
+                    if not AutoRaidEnabled or not IsCurrentGeneration() or not IsRaidActive() then
                         return
                     end
 
