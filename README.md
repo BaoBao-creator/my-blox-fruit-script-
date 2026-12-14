@@ -17,7 +17,7 @@ After the first launch, reload in the same server using either:
 
 Reload downloads the latest loader and all modules, invalidates the old generation, stops Auto Farm and other workers, cancels movement, restores Noclip and auxiliary parts, flushes saved settings, disconnects registered connections, and then creates one new UI/runtime. Auto Farm and Auto Stat remain OFF after reload because they are session controls; saved preferences such as manual Noclip remain intact.
 
-Feature modules initialize independently: a failure in Fruit, Raid, or another feature no longer prevents later tabs from initializing. Initialization failures are shown on the affected page and recorded in `getgenv().BloxFruitInitErrors`; module status is available in `getgenv().BloxFruitInitStatus`.
+Feature modules initialize independently: a failure in Fruit, Raid, or another feature no longer prevents later tabs from initializing. Initialization failures are shown on the affected page and recorded in `getgenv().BloxFruitInitErrors`; module status is available in `getgenv().BloxFruitInitStatus`. The shared `BFCoreUI` is parented to `LocalPlayer.PlayerGui` rather than `gethui()` so game ModuleScript calls cannot block later tab controls through hidden-GUI capability restrictions.
 
 ## 1. Auto Farm Level
 
