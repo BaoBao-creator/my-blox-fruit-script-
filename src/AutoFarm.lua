@@ -333,11 +333,6 @@ return function(Context)
 
     local function SetAutoFarmEnabled(Enabled)
         local ShouldEnable = Enabled == true
-        if ShouldEnable and State.RaidAutomationEnabled == true then
-            SetStatus("Auto Farm is paused while Raid automation is active.", true)
-            return false
-        end
-
         if Config.AutoFarmEnabled == ShouldEnable then
             RefreshFarmToggle()
             return true
@@ -361,10 +356,6 @@ return function(Context)
 
         return true
     end
-
-    -- Raid automation can temporarily suspend the quest controller without
-    -- reaching into this module's local movement/hover state.
-    State.SetAutoFarmEnabled = SetAutoFarmEnabled
 
     FarmToggleButton.MouseButton1Click:Connect(function()
         SetAutoFarmEnabled(not Config.AutoFarmEnabled)
