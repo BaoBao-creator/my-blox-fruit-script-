@@ -16,7 +16,7 @@ return function(Context)
     assert(CommF, "CommF_ is unavailable.")
     assert(type(FruitStorage) == "table", "FruitStorage API is unavailable.")
 
-    local CHIP_RETRY_INTERVAL = 2
+    local CHIP_RETRY_INTERVAL = 30
     local CHIP_TOOL_WAIT = 8
     local CHIP_PENDING_TIMEOUT = 10
     local ADVANCED_FRUIT_MIN_PRICE = 1000000
@@ -396,7 +396,12 @@ return function(Context)
         for _, Entry in ipairs(Carried) do
             if Entry.Name ~= SelectedFruit then
                 SetStatus("Storing unselected fruit " .. tostring(Entry.Name) .. "...")
-                local Ok, StateName, Detail, StorageKey = FruitStorage.StoreFruitTool(Entry.Tool)
+                local CallOk, Ok, StateName, Detail, StorageKey =
+                    pcall(FruitStorage.StoreFruitTool, Entry.Tool)
+
+                if not CallOk then
+                    return nil, "StoreFruit call failed: " .. tostring(Ok)
+                end
 
                 if Ok and StateName == "stored" then
                     local Removed = WaitForFruit(Entry.Name, false, 3)
@@ -467,7 +472,11 @@ return function(Context)
         end
 
         SetStatus("Loading " .. SelectedFruit .. " from Fruit Storage...")
-        local LoadOk, LoadResult = FruitStorage.LoadStoredFruit(SelectedFruit)
+        local CallOk, LoadOk, LoadResult =
+            pcall(FruitStorage.LoadStoredFruit, SelectedFruit)
+        if not CallOk then
+            return nil, "LoadFruit call failed: " .. tostring(LoadOk)
+        end
         if not LoadOk then
             -- The item replication can arrive slightly after the remote response.
             local Appeared = WaitForFruit(SelectedFruit, true, 2)
