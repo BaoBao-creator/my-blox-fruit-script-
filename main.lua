@@ -17,7 +17,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
 local MAIN_URL = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"
-local MODULE_BUILD = "20261213-raid-init-diagnostics-71"
+local MODULE_BUILD = "20261214-raid-tab-reset-72"
 
 local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
 Env.BloxFruitLoaderToken = LoaderToken
@@ -103,7 +103,6 @@ local ShopFactory = LoadModule("Shop")
 local FruitFactory = LoadModule("Fruit")
 local SeaUnlockFactory = LoadModule("SeaUnlock")
 local AutoFarmFactory = LoadModule("AutoFarm")
-local RaidFactory = LoadModule("Raid")
 local AutoHakiFactory = LoadModule("AutoHaki")
 local MiscFactory = LoadModule("Misc")
 local TeleportFactory = LoadModule("Teleport")
@@ -159,62 +158,6 @@ ShopFactory(Context)
 TeleportFactory(Context)
 FruitFactory(Context)
 AutoFarmFactory(Context)
-
--- Keep a visible diagnostic on the Raid page if its initializer errors.
--- A failed Raid module must not abort the remaining feature modules.
-local RaidInitOk, RaidInitError = xpcall(function()
-    RaidFactory(Context)
-end, function(Error)
-    if debug and type(debug.traceback) == "function" then
-        return debug.traceback(tostring(Error), 2)
-    end
-    return tostring(Error)
-end)
-
-if not RaidInitOk then
-    warn("[BF Control] Raid initialization failed: " .. tostring(RaidInitError))
-
-    pcall(function()
-        local UI = Context.UI
-        local Create = UI.Create
-        local Colors = UI.Colors
-        local Page = UI.RaidPage
-
-        local ErrorCard = Create("Frame", {
-            Name = "RaidInitializationError",
-            Position = UDim2.fromOffset(12, 12),
-            Size = UDim2.new(1, -24, 0, 190),
-            BackgroundColor3 = Colors.Panel,
-            BorderSizePixel = 0,
-        }, Page)
-        UI.AddCorner(ErrorCard, 6)
-        UI.AddStroke(ErrorCard, Color3.fromRGB(190, 100, 100), 0.1)
-
-        Create("TextLabel", {
-            Position = UDim2.fromOffset(12, 10),
-            Size = UDim2.new(1, -24, 0, 22),
-            BackgroundTransparency = 1,
-            Text = "RAID INITIALIZATION ERROR",
-            TextColor3 = Color3.fromRGB(235, 135, 135),
-            TextSize = 12,
-            Font = Enum.Font.GothamSemibold,
-            TextXAlignment = Enum.TextXAlignment.Left,
-        }, ErrorCard)
-
-        Create("TextLabel", {
-            Position = UDim2.fromOffset(12, 40),
-            Size = UDim2.new(1, -24, 1, -50),
-            BackgroundTransparency = 1,
-            Text = tostring(RaidInitError),
-            TextColor3 = Colors.Text,
-            TextSize = 9,
-            Font = Enum.Font.Code,
-            TextWrapped = true,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextYAlignment = Enum.TextYAlignment.Top,
-        }, ErrorCard)
-    end)
-end
 
 AutoHakiFactory(Context)
 
