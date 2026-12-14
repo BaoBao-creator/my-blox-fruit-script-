@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-raid-autobuy-persistence-82; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
+  "main.lua": "Modular loader build 20261214-raid-purchase-guard-continuous-flight-85; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 8, including Normal Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; reload increments Generation, stops all Raid workers, and clears the exported Auto Farm state setter.",
@@ -48,9 +48,9 @@
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "FastAttack": "Runs for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; no Raid target filter or Instant Kill hook.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, and delegates Level 700+ progression to SeaUnlock.",
-    "Raid.lua": "Normal chip preparation with persisted Auto Buy plus session-only Auto Activate, Auto Raid, and Auto Awaken. Auto Activate reads the actual BasePart owning the Sea 2/3 RaidSummon2.Button.Main ClickDetector and travels to its live coordinates. Auto Raid filters Island 1–5 markers within 4,500 studs, chooses the highest index in range, moves at 180 studs/s to 100-stud elevation with anti-gravity, and clears nearby NPCs within 1,000 studs of the player. Auto Awaken uses a bounded Awakener loop after Raid Finished; Auto Farm restoration waits until awaken completes.",
+    "Raid.lua": "Normal chip preparation with persisted Auto Buy plus session-only Auto Activate, Auto Raid, and Auto Awaken. Auto Activate reads the actual BasePart owning the Sea 2/3 RaidSummon2.Button.Main ClickDetector and travels to its live coordinates. Auto Buy pauses during summon activation and active Raid, resuming after Finished. Auto Raid filters Island 1–5 markers within 4,500 studs, chooses the highest index in range, moves at 180 studs/s to 60-stud elevation with anti-gravity and position hold throughout the Raid, and clears nearby NPCs within 1,000 studs of the player. Auto Awaken uses a bounded Awakener loop after Raid Finished; Auto Farm restoration waits until awaken completes.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
-    "Raid": "Normal chip preparation with persisted Auto Buy plus session-only Auto Activate, Auto Raid, and Auto Awaken. Activation resolves live ClickDetector BasePart coordinates; Auto Raid selects the highest active Island 1–5 marker within 4,500 studs and clears nearby NPCs within 1,000 studs after a 100-stud anti-gravity hover; Auto Awaken uses a bounded Awakener loop after Raid Finished."
+    "Raid": "Normal chip preparation with persisted Auto Buy plus session-only Auto Activate, Auto Raid, and Auto Awaken. Activation resolves live ClickDetector BasePart coordinates; Auto Raid selects the highest active Island 1–5 marker within 4,500 studs and clears nearby NPCs within 1,000 studs after a 60-stud anti-gravity hover; flight and position hold remain until Raid completion even when Auto Raid is disabled. Auto Buy pauses during summon activation and active Raid."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, Raid live summon coordinate resolution, dynamic island selection, stabilized hover flight, awakening behavior, and verification facts.",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-dynamic-island-hover-stability-84; initializes Normal Raid chip preparation plus session-only live ClickDetector activation, descending Island 5-to-1 Raid marker selection, stable anti-gravity hover, and bounded fruit awakening.",
+  "main": "Modular loader build 20261214-raid-purchase-guard-continuous-flight-85; initializes Normal Raid chip preparation plus session-only live ClickDetector activation, descending Island 5-to-1 Raid marker selection, 60-stud hover, continuous Raid flight/position hold, chip-purchase pause, and bounded fruit awakening.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
@@ -106,5 +106,5 @@
     }
   },
   "Config": "Migrates and persists settings through version 8, including Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; on reload, pauses workers without clearing saved Raid preferences.",
-  "Raid.lua": "Builds Normal Raid chip-preparation controls with persisted raid/fruit preferences and Auto Buy resume state; buys only when no chip is held, pauses while a chip is held, prefers selected carried/stored fruits before Beli, and persists a two-hour Beli cooldown."
+  "Raid.lua": "Builds Normal Raid chip-preparation controls with persisted raid/fruit preferences and Auto Buy resume state; buys only when no chip is held or Raid activation/session is active, pauses during summon activation and active Raid, prefers selected carried/stored fruits before Beli, and persists a two-hour Beli cooldown."
 }
