@@ -644,8 +644,8 @@ return function(Context)
             return nil
         end
 
-        -- Auto Load is intentionally implicit: a selected fruit in storage is
-        -- eligible whenever it is selected. Clear the dropdown to disable this.
+        -- Selected fruits in storage are always eligible. Clear the dropdown selection
+        -- to disable selected stored-fruit trades.
         local Counts, CountError = GetStoredFruitCounts()
         if not Counts then
             return nil, "Cannot read stored fruit counts: " .. tostring(CountError)
@@ -690,7 +690,7 @@ return function(Context)
         end
 
         if IsRaidActive() or RaidExitPending or RaidSummonPendingUntil > os.clock() then
-            return "wait", "Raid activation or a running Raid is in progress. Auto Buy is paused until it finishes."
+            return "wait", "Raid activation or a running Raid is in progress. Auto Buy Chip is paused until it finishes."
         end
 
         if not NormalRaidSet[SelectedRaid] then
@@ -775,7 +775,7 @@ return function(Context)
             local Chip = WaitForChip(CHIP_TOOL_WAIT)
             if Chip then
                 PendingPurchaseUsesBeli = false
-                return "complete", "Received Special Microchip for " .. SelectedRaid .. ". Auto Buy remains ON."
+                return "complete", "Received Special Microchip for " .. SelectedRaid .. ". Auto Buy Chip remains ON."
             end
             return "pending", "Server accepted the request, but Special Microchip has not appeared yet. Waiting to avoid a duplicate purchase."
         end
@@ -858,14 +858,14 @@ return function(Context)
             if Reason then
                 SetStatus(Reason)
             elseif LastStatus == "" then
-                SetStatus("Auto Buy is OFF.")
+                SetStatus("Auto Buy Chip is OFF.")
             end
             return
         end
 
         AutoBuyNextAt = 0
         local Token = AutoBuyToken
-        SetStatus(Reason or "Auto Buy ON. It will buy only while no Special Microchip is held.")
+        SetStatus(Reason or "Auto Buy Chip ON. It will buy only while no Special Microchip is held.")
 
         task.spawn(function()
             while AutoBuyEnabled
@@ -2120,7 +2120,7 @@ return function(Context)
             if RaidExitPending then
                 SetStatus("Raid finished • flight and Auto Buy are waiting for the return teleport.")
             elseif AutoBuyEnabled then
-                SetStatus("Raid finished • Auto Buy is ready to prepare the next chip.")
+                SetStatus("Raid finished • Auto Buy Chip is ready to prepare the next chip.")
             else
                 SetStatus("Raid finished.")
             end
@@ -2490,7 +2490,7 @@ return function(Context)
                 if AutoRaidEnabled then
                     SetStatus("Raid started • Auto Raid is tracking Islands 1–5.")
                 elseif AutoBuyEnabled then
-                    SetStatus("Raid started. Auto Buy is paused until the Raid finishes.")
+                    SetStatus("Raid started. Auto Buy Chip is paused until the Raid finishes.")
                 end
             elseif Kind == "Finished" then
                 RaidEventState = false
@@ -2529,7 +2529,7 @@ return function(Context)
             if AutoBuyEnabled and Child:IsA("Tool") then
                 task.defer(function()
                     if AutoBuyEnabled and GetChipTool() then
-                        SetStatus("Special Microchip received. Auto Buy remains ON and waits until it is used.")
+                        SetStatus("Special Microchip received. Auto Buy Chip remains ON and waits until it is used.")
                     end
                 end)
             end
@@ -2561,7 +2561,7 @@ return function(Context)
     RefreshFruitPopup()
 
     if AutoBuyEnabled then
-        SetAutoBuy(true, "Auto Buy restored from saved settings. Waiting for a chip-free state.", false)
+        SetAutoBuy(true, "Auto Buy Chip restored from saved settings. Waiting for a chip-free state.", false)
     end
 
     -- GetFruits provides the server's real StorageKey/price catalogue used by LoadFruit.
