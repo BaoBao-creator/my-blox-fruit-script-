@@ -1044,7 +1044,10 @@ return function(Context)
             return nil, "Raid summon button is not present in this Sea."
         end
 
-        local Detector = SummonRoot:FindFirstChildWhichIsA("ClickDetector", true)
+        local Button = SummonRoot:FindFirstChild("Button")
+        local Main = Button and Button:FindFirstChild("Main")
+        local Detector = Main and Main:FindFirstChildOfClass("ClickDetector")
+            or SummonRoot:FindFirstChildWhichIsA("ClickDetector", true)
         if not Detector then
             return nil, "Raid summon ClickDetector is missing."
         end
