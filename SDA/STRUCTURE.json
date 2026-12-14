@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-getfruits-arg-fix-79; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
+  "main.lua": "Modular loader build 20261214-raid-multiselect-fruits-80; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7; on reload, calls State.StopRaid when present to stop active Raid preparation or a legacy Raid worker, then stops Misc, Movement, and Noclip.",
@@ -48,9 +48,9 @@
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "FastAttack": "Runs automatically for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; contains no Raid-specific filter or activation hook.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, and delegates Level 700+ Sea 1 progression to SeaUnlock; has no Raid pause/resume integration.",
-    "Raid.lua": "Builds only Normal Raid chip-preparation controls; filters advanced raid types from the selector and purchase guard, keeps preferred fruit selection, safe fruit storage/loading, maxed-storage trade override, and one-chip Auto Buy stop. Advanced chips must be purchased manually.",
+    "Raid.lua": "Builds Normal Raid chip-preparation controls with multi-select trade-fruit preferences, Select all/Clear/Done actions, safe storage of carried unselected fruit, selected-carried-first selection, ordered one-at-a-time loading of selected stored fruits, and one-chip Auto Buy stop. Advanced chips remain manual-only.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
-    "Raid": "Normal Raid chip-only Auto Buy: Normal type selector, preferred trade fruit, safe store/load, maxed-storage trade override, and stop after one chip. No Advanced chip purchase."
+    "Raid": "Normal Raid chip-only Auto Buy: Normal type selector, multi-select preferred trade fruits, safe store/load in selection order one at a time, maxed-storage trade override, and stop after one chip. Advanced chip purchase remains manual."
   },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts; documents that automated chip purchasing is restricted to Normal Raids.",
@@ -84,12 +84,12 @@
       },
       "ACTIVE": {
         "raid-automation": {
-          "raid-automation.md": "Active incremental Raid work. Current implemented stage is Normal chip Auto Buy only; Advanced chips are manual-only. No summon, island movement, or wave handling in the active module."
+          "raid-automation.md": "Active Raid work. Current stage: Normal chip Auto Buy only; fruit trade list supports multiple selected candidates and loads at most one at a time. Advanced chips are manual; summon/raid execution is not active."
         }
       }
     }
   },
-  "main": "Modular loader build 20261214-getfruits-arg-fix-79; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
+  "main": "Modular loader build 20261214-raid-multiselect-fruits-80; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
