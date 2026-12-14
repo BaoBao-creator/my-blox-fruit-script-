@@ -17,7 +17,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
 local MAIN_URL = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"
-local MODULE_BUILD = "20261214-raid-ui-fix-75"
+local MODULE_BUILD = "20261214-raid-init-guard-76"
 
 local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
 Env.BloxFruitLoaderToken = LoaderToken
@@ -141,27 +141,154 @@ local Context = {
     RegisterAttack = RegisterAttack,
     RegisterHit = RegisterHit,
     CommF = CommF,
+    InitErrors = {},
+    InitStatus = {},
 }
 
-Context.EnemyUtils = EnemyUtilsFactory(Context)
-Context.UI = UIFactory(Context)
-Context.WeaponUtils = WeaponUtilsFactory(Context)
-Context.Movement = MovementFactory(Context)
-Context.QuestData = QuestDataFactory(Context)
-Context.Bring = BringFactory(Context)
-Context.SeaUnlock = SeaUnlockFactory(Context)
+-- A feature initializer must not prevent unrelated tabs from loading.
+-- Preserve its exact error for the affected page and executor diagnostics.
+local function InitializeModule(Name, Factory)
+    if type(Factory) ~= "function" then
+        local Message = "Module factory is unavailable."
+        Context.InitErrors[Name] = Message
+        Context.InitStatus[Name] = "FAILED"
+        warn("[BF Control] " .. Name .. " initialization failed: " .. Message)
+        return nil
+    end
 
-FastAttackFactory(Context)
-AutoStatFactory(Context)
-MiscFactory(Context)
-SettingsFactory(Context)
-ShopFactory(Context)
-TeleportFactory(Context)
-FruitFactory(Context)
-RaidFactory(Context)
-AutoFarmFactory(Context)
+    local Success, Result = pcall(Factory, Context)
+    if not Success then
+        local Message = tostring(Result)
+        Context.InitErrors[Name] = Message
+        Context.InitStatus[Name] = "FAILED"
+        warn("[BF Control] " .. Name .. " initialization failed: " .. Message)
+        return nil
+    end
 
-AutoHakiFactory(Context)
+    Context.InitStatus[Name] = "OK"
+    return Result
+end
+
+local function AddDiagnosticsCard(Page, CardName, Title, ModuleNames)
+    if not Page or not Context.UI then
+        return
+    end
+
+    local Lines = {}
+    for _, ModuleName in ipairs(ModuleNames) do
+        local Message = Context.InitErrors[ModuleName]
+        if Message then
+            Lines[#Lines + 1] = ModuleName .. ": " .. Message
+        end
+    end
+    if #Lines == 0 then
+        return
+    end
+
+    local UI = Context.UI
+    local Success, ErrorMessage = pcall(function()
+        local Card = UI.Create("Frame", {
+            Name = CardName,
+            Position = UDim2.fromOffset(12, 12),
+            Size = UDim2.new(1, -24, 0, 86),
+            BackgroundColor3 = Color3.fromRGB(74, 39, 42),
+            BorderSizePixel = 0,
+        }, Page)
+        UI.AddCorner(Card, 6)
+
+        UI.Create("TextLabel", {
+            Position = UDim2.fromOffset(10, 7),
+            Size = UDim2.new(1, -20, 0, 17),
+            BackgroundTransparency = 1,
+            Text = Title,
+            TextColor3 = Color3.fromRGB(255, 220, 220),
+            TextSize = 10,
+            Font = Enum.Font.GothamSemibold,
+            TextXAlignment = Enum.TextXAlignment.Left,
+        }, Card)
+
+        UI.Create("TextLabel", {
+            Position = UDim2.fromOffset(10, 26),
+            Size = UDim2.new(1, -20, 1, -32),
+            BackgroundTransparency = 1,
+            Text = table.concat(Lines, "\\n"),
+            TextColor3 = Color3.fromRGB(245, 225, 225),
+            TextSize = 9,
+            Font = Enum.Font.Gotham,
+            TextWrapped = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Top,
+        }, Card)
+    end)
+
+    if not Success then
+        warn("[BF Control] Could not display " .. Title .. ": " .. tostring(ErrorMessage))
+    end
+end
+
+Context.EnemyUtils = InitializeModule("EnemyUtils", EnemyUtilsFactory)
+Context.UI = InitializeModule("UI", UIFactory)
+Context.WeaponUtils = InitializeModule("WeaponUtils", WeaponUtilsFactory)
+Context.Movement = InitializeModule("Movement", MovementFactory)
+Context.QuestData = InitializeModule("QuestData", QuestDataFactory)
+Context.Bring = InitializeModule("Bring", BringFactory)
+Context.SeaUnlock = InitializeModule("SeaUnlock", SeaUnlockFactory)
+
+InitializeModule("FastAttack", FastAttackFactory)
+InitializeModule("AutoStat", AutoStatFactory)
+InitializeModule("Misc", MiscFactory)
+InitializeModule("Settings", SettingsFactory)
+InitializeModule("Shop", ShopFactory)
+InitializeModule("Teleport", TeleportFactory)
+
+InitializeModule("Fruit", FruitFactory)
+if type(Context.FruitStorage) ~= "table" then
+    local StorageError = Context.InitErrors.Fruit or "Fruit Storage API was not created."
+    local function StorageUnavailable()
+        return nil, StorageError
+    end
+    Context.FruitStorage = {
+        StorageReady = false,
+        StorageError = StorageError,
+        GetCarriedFruits = StorageUnavailable,
+        GetStoredFruits = StorageUnavailable,
+        GetStoredFruitCounts = StorageUnavailable,
+        StoreFruitTool = function()
+            return false, "unavailable", StorageError
+        end,
+        LoadStoredFruit = function()
+            return false, StorageError
+        end,
+    }
+end
+
+InitializeModule("Raid", RaidFactory)
+InitializeModule("AutoFarm", AutoFarmFactory)
+InitializeModule("AutoHaki", AutoHakiFactory)
+
+Env.BloxFruitInitErrors = Context.InitErrors
+Env.BloxFruitInitStatus = Context.InitStatus
+
+AddDiagnosticsCard(
+    Context.UI and Context.UI.AutoFarmPage,
+    "AutoFarmInitDiagnostics",
+    "AUTO FARM INITIALIZATION ERROR",
+    {"UI", "EnemyUtils", "Movement", "WeaponUtils", "QuestData", "Bring", "SeaUnlock", "AutoFarm"}
+)
+AddDiagnosticsCard(
+    Context.UI and Context.UI.RaidPage,
+    "RaidInitDiagnostics",
+    "RAID INITIALIZATION ERROR",
+    {"UI", "Movement", "Fruit", "Raid"}
+)
 
 Env.BloxFruitActiveBuild = MODULE_BUILD
-warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Use getgenv().BloxFruitReload() or Misc > Reload Script to update in the same server.")
+local FailedModules = {}
+for Name, Message in pairs(Context.InitErrors) do
+    FailedModules[#FailedModules + 1] = Name .. ": " .. Message
+end
+if #FailedModules > 0 then
+    warn("[BF Control] Build " .. MODULE_BUILD .. " loaded with module errors: " .. table.concat(FailedModules, " | "))
+else
+    warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Use getgenv().BloxFruitReload() or Misc > Reload Script to update in the same server.")
+end
