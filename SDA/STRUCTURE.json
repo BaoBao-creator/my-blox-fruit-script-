@@ -27,7 +27,7 @@
   "main.lua": "Modular loader build 20261214-raid-return-flight-camera-smoothing-86; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Migrates and persists settings through version 8, including Normal Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; reload increments Generation, stops all Raid workers, and clears the exported Auto Farm state setter.",
+    "Config.lua": "Migrates and persists settings through version 9, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, and Auto Store Fruit ON/OFF; reload increments Generation, stops Raid workers, and clears storage-operation coordination flags.",
     "UI.lua": "Builds the resizable control window with a Raid page for Normal chip preparation, separate session-only Auto Activate / Auto Raid / Auto Awaken toggles, and status including summon target diagnostics; pages remain clipped and vertically scrollable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
@@ -42,13 +42,13 @@
     "Shop.lua": "Builds the collapsed-by-default Haki purchase group and sends the observed BuyHaki requests. Fighting Style purchase controls are intentionally omitted because the game enforces manual NPC proximity/interaction checks.",
     "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
-    "Fruit.lua": "Provides Zioles Gacha, Auto Random Fruit and event-driven Auto Store; exposes Context.FruitStorage inventory/carried-fruit/StoreFruit/LoadFruit helpers plus StorageReady and StorageError for dependent modules.",
+    "Fruit.lua": "Provides Zioles Gacha, Auto Random Fruit, and persistent event-driven Auto Store; storage work yields while Raid fruit preparation is active. Exposes Context.FruitStorage inventory/carried-fruit/StoreFruit/LoadFruit helpers plus StorageReady and StorageError.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo at 220 studs/s, with interruptible Teleport toggle and Dijkstra entrance route planning.",
-    "Config": "Migrates and persists settings through version 8; on reload, stops all Raid workers and clears State.SetAutoFarmEnabled before stopping Misc, Movement, and Noclip.",
+    "Config": "Migrates and persists settings through version 9, including Auto Store Fruit; on reload, stops Raid workers and clears Raid/Auto Store coordination flags before stopping Misc, Movement, and Noclip.",
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "FastAttack": "Runs for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; Raid reuses its name-filtered path for normal mobs without adding Raid-specific hit logic.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, and delegates Level 700+ progression to SeaUnlock.",
-    "Raid.lua": "Normal chip preparation with persisted Auto Buy plus session-only Auto Activate, Auto Raid, and Auto Awaken. Auto Activate flies to the Sea-specific summon area first (Sea 2 Hot and Cold; Sea 3 Castle on the Sea via requestEntrance), then polls for the streamed RaidSummon2 Button.Main ClickDetector before moving to its live BasePart. Auto Buy pauses during summon activation and Raid; if Auto Raid remains ON after Finished, purchases resume only after return teleport is confirmed. Auto Raid selects the highest Island 1–5 marker within 4,500 studs, first hovers 60 studs above the island, then uses Tanky/Boss-only local Instant Kill and Auto Farm-style selected-weapon / FastAttack combat for normal mobs at a 22-stud target hover, with optional Bring; anti-gravity remains active through the return teleport.",
+    "Raid.lua": "Compact overlapping Raid/Fruit dropdown UI; persisted Trade Maxed Fruits and Auto Buy Chip. Purchase priority is maxed unselected carried fruit when enabled, selected carried/stored fruit (stored fruit loads automatically), then Beli with two-hour cooldown. Purchase pauses for a held chip, summon/Raid, and return wait; Raid preparation coordinates with Auto Store. Auto Activate flies to the Sea-specific summon area and resolves the streamed ClickDetector. Auto Raid selects the highest Island 1–5 marker, uses Tanky/Boss-only local Instant Kill and selected-weapon FastAttack combat for normal mobs, with optional Bring; Auto Awaken remains session-only.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
     "Raid": "Normal chip preparation plus session-only Auto Activate, Auto Raid, and Auto Awaken. Auto Activate travels to Sea 2 Hot and Cold or Sea 3 Castle on the Sea before searching for the RaidSummon2 ClickDetector, then waits for streaming and resolves live button coordinates. Auto Raid selects the highest Island 1–5 marker within 4,500 studs, uses a 60-stud hover and continuous anti-gravity, and retains flight through the return teleport if enabled."
   },
@@ -84,12 +84,12 @@
       },
       "ACTIVE": {
         "raid-automation": {
-          "raid-automation.md": "Active Raid work. Normal chip Auto Buy is retained. Auto Activate resolves the ClickDetector BasePart's live coordinates; Auto Raid chooses the highest Island 1–5 marker within 4,500 studs, uses 60-stud hover, return-teleport-aware post-Finished flight, and a 1,000-stud nearby NPC scan; chip purchasing pauses during summon activation and active Raid; Auto Awaken runs after Raid Finished with a 30-attempt cap. Live server behavior remains unverified."
+          "raid-automation.md": "Active Raid work. Raid UI uses dropdown popups that overlay controls. Auto Buy Chip prioritizes maxed unselected fruit only when Trade Maxed Fruits is ON, then selected carried/stored fruit, then Beli; Auto Load is removed. Auto Store Fruit preference persists and yields storage operations during Raid preparation. Auto Activate, Tanky/Boss Instant Kill versus normal-mob FastAttack, island progression, return flight, and Auto Awaken remain in scope; live server behavior is unverified."
         }
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-return-flight-camera-smoothing-86; initializes Normal Raid chip preparation plus session-only live ClickDetector activation, descending Island 5-to-1 Raid marker selection, 60-stud hover, return-teleport-aware post-Raid flight, smoother shared movement handoff, chip-purchase pause, and bounded fruit awakening.",
+  "main": "Modular loader build 20261214-raid-chip-ui-fruit-priority-autostore-88; initializes compact Raid chip UI, maxed-fruit/selected-fruit/Beli purchase priority, persistent Auto Store Fruit, session-only live ClickDetector activation, Tanky/Boss versus normal-mob Raid combat, island progression, return-teleport-aware flight, and bounded fruit awakening.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
@@ -105,6 +105,6 @@
       }
     }
   },
-  "Config": "Migrates and persists settings through version 8, including Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; on reload, pauses workers without clearing saved Raid preferences.",
-  "Raid.lua": "Builds Normal Raid chip-preparation controls with persisted raid/fruit preferences and Auto Buy resume state; buys only when no chip is held and no summon activation, active Raid, or post-Finished return teleport is pending; prefers selected carried/stored fruits before Beli and persists a two-hour Beli cooldown."
+  "Config": "Migrates and persists settings through version 9, including Auto Store Fruit and Raid selection/Trade Maxed Fruits/Auto Buy Chip preferences plus Beli cooldown; on reload, stops workers and clears temporary storage coordination state.",
+  "Raid.lua": "Builds compact overlapping Raid/Fruit dropdowns, persisted Trade Maxed Fruits and Auto Buy Chip controls; purchases maxed unselected fruit only when enabled, then selected carried/stored fruit, then Beli with two-hour cooldown; pauses for held chips and Raid lifecycle states."
 }
