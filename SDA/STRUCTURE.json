@@ -24,11 +24,11 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-raid-init-guard-76; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
+  "main.lua": "Modular loader build 20261214-playergui-fix-77; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7; on reload, calls State.StopRaid when present to stop active Raid preparation or a legacy Raid worker, then stops Misc, Movement, and Noclip.",
-    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
+    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs under LocalPlayer.PlayerGui to avoid gethui capability loss after game ModuleScript calls; cleans stale GUI copies from legacy parents.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, hover lifecycle, and Dijkstra shortest-distance route planning across Touch, MeleePortal, Remote, inbound Submarine, and 15 outbound SubmarineTransport edges; excludes paid Submarine edges unless the saved opt-in is enabled.",
