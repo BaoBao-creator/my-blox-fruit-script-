@@ -60,7 +60,9 @@ return function(Context)
     end
 
     local SelectedRaid = NormalRaids[1] or "Flame"
-    local SelectedFruit = nil
+    local SelectedFruits = {}
+    local SelectedFruitOrder = {}
+    local FruitSelectionInitialized = false
     local FruitCatalogue = {}
     local FruitByName = {}
     local FruitCatalogueReady = false
@@ -143,32 +145,65 @@ return function(Context)
         end
     end
 
+    local function GetSelectedFruitCount()
+        return #SelectedFruitOrder
+    end
+
+    local function IsFruitSelected(Name)
+        return SelectedFruits[Name] == true
+    end
+
+    local function GetSelectedFruitNames()
+        local Result = {}
+        for _, Name in ipairs(SelectedFruitOrder) do
+            if IsFruitSelected(Name) and FruitByName[Name] then
+                Result[#Result + 1] = Name
+            end
+        end
+        return Result
+    end
+
     local function UpdateFruitButton()
         if not FruitButton or not FruitButton.Parent then
             return
         end
         if not FruitCatalogueReady then
             FruitButton.Text = "Loading fruit list..."
-        elseif SelectedFruit then
-            local Data = FruitByName[SelectedFruit]
-            FruitButton.Text = SelectedFruit .. (Data and (" • " .. FormatPrice(Data.Price)) or "") .. "  v"
+            return
+        end
+
+        local Count = GetSelectedFruitCount()
+        if Count == 0 then
+            FruitButton.Text = "No trade fruits selected  v"
+        elseif Count == 1 then
+            local Name = SelectedFruitOrder[1]
+            local Data = FruitByName[Name]
+            FruitButton.Text = Name .. (Data and (" • " .. FormatPrice(Data.Price)) or "") .. "  v"
         else
-            FruitButton.Text = "No eligible trade fruit  v"
+            FruitButton.Text = tostring(Count) .. " trade fruits selected  v"
         end
     end
 
     local function RefreshFruitSelection()
-        local Options = GetFruitOptions()
-        local StillValid = false
-        for _, Entry in ipairs(Options) do
-            if Entry.Name == SelectedFruit then
-                StillValid = true
-                break
+        local Valid = {}
+        local ValidOrder = {}
+        for _, Name in ipairs(SelectedFruitOrder) do
+            if SelectedFruits[Name] and FruitByName[Name] and not Valid[Name] then
+                Valid[Name] = true
+                ValidOrder[#ValidOrder + 1] = Name
             end
         end
 
-        if not StillValid then
-            SelectedFruit = Options[1] and Options[1].Name or nil
+        SelectedFruits = Valid
+        SelectedFruitOrder = ValidOrder
+
+        if not FruitSelectionInitialized then
+            local Options = GetFruitOptions()
+            if #Options > 0 then
+                SelectedFruits[Options[1].Name] = true
+                SelectedFruitOrder[1] = Options[1].Name
+            end
+            FruitSelectionInitialized = true
         end
 
         UpdateFruitButton()
@@ -224,7 +259,7 @@ return function(Context)
         return Popup
     end
 
-    local function PopulatePopup(Popup, Options, SelectedValue, OnSelect, EmptyText)
+    local function PopulatePopup(Popup, Options, SelectedValue, OnSelect, EmptyText, KeepOpen)
         ClearPopup(Popup)
 
         if #Options == 0 then
@@ -243,14 +278,22 @@ return function(Context)
         end
 
         for Index, Option in ipairs(Options) do
-            local IsSelected = Option.Name == SelectedValue
+            local IsSelected
+            local Label = Option.Label or Option.Name
+            if type(SelectedValue) == "table" then
+                IsSelected = SelectedValue[Option.Name] == true
+                Label = (IsSelected and "[x] " or "[ ] ") .. Label
+            else
+                IsSelected = Option.Name == SelectedValue
+            end
+
             local Button = UI.Create("TextButton", {
                 Name = "Option_" .. tostring(Index),
                 LayoutOrder = Index,
                 Size = UDim2.new(1, -4, 0, 27),
                 BackgroundColor3 = IsSelected and UI.Colors.PanelHover or UI.Colors.Panel,
                 BorderSizePixel = 0,
-                Text = Option.Label or Option.Name,
+                Text = Label,
                 TextColor3 = UI.Colors.Text,
                 TextSize = 10,
                 Font = Enum.Font.GothamMedium,
@@ -262,7 +305,9 @@ return function(Context)
 
             KeepConnection(Button.MouseButton1Click:Connect(function()
                 OnSelect(Option)
-                ClosePopups()
+                if not KeepOpen then
+                    ClosePopups()
+                end
             end))
         end
     end
@@ -387,7 +432,7 @@ return function(Context)
         end
 
         for _, Entry in ipairs(Carried) do
-            if Entry.Name ~= SelectedFruit then
+            if not IsFruitSelected(Entry.Name) then
                 SetStatus("Storing unselected fruit " .. tostring(Entry.Name) .. "...")
                 local CallOk, Ok, StateName, Detail, StorageKey =
                     pcall(FruitStorage.StoreFruitTool, Entry.Tool)
@@ -409,7 +454,7 @@ return function(Context)
                     if AllowMaxedTrade then
                         if Price and Price > 0 then
                             SetStatus("Storage is full. Override is trading " .. tostring(Entry.Name)
-                                .. " instead of the preferred trade fruit.")
+                                .. " instead of the selected trade fruit.")
                             return Entry.Name
                         end
 
@@ -437,6 +482,19 @@ return function(Context)
                 .. tostring(FruitStorage.StorageError or "Item modules could not be loaded.")
         end
 
+        local SelectedNames = GetSelectedFruitNames()
+        local Carried, ReadError = GetCarriedFruits()
+        if not Carried then
+            return nil, "Cannot read carried fruits: " .. tostring(ReadError)
+        end
+
+        -- A selected fruit already in Backpack / Character is always preferred.
+        for _, Name in ipairs(SelectedNames) do
+            if FindCarriedFruit(Name, Carried) then
+                return Name
+            end
+        end
+
         local OverrideName, StoreError = StoreUnselectedCarriedFruits()
         if OverrideName == nil and StoreError then
             return nil, StoreError
@@ -448,17 +506,17 @@ return function(Context)
             return OverrideName
         end
 
-        local Carried, ReadError = GetCarriedFruits()
+        Carried, ReadError = GetCarriedFruits()
         if not Carried then
             return nil, "Cannot re-read carried fruits: " .. tostring(ReadError)
         end
-
-        if SelectedFruit and IsFruitEligibleForRaid(SelectedFruit)
-            and FindCarriedFruit(SelectedFruit, Carried) then
-            return SelectedFruit
+        for _, Name in ipairs(SelectedNames) do
+            if FindCarriedFruit(Name, Carried) then
+                return Name
+            end
         end
 
-        if not AutoLoadFruit or not SelectedFruit then
+        if not AutoLoadFruit or #SelectedNames == 0 then
             return nil
         end
 
@@ -467,30 +525,28 @@ return function(Context)
             return nil, "Cannot read stored fruit counts: " .. tostring(CountError)
         end
 
-        if (Counts[SelectedFruit] or 0) <= 0 then
-            return nil
-        end
+        -- Try selected stored fruits in the user's selection order, loading only one.
+        for _, Name in ipairs(SelectedNames) do
+            if (Counts[Name] or 0) > 0 then
+                SetStatus("Loading " .. Name .. " from Fruit Storage...")
+                local CallOk, LoadOk, LoadResult =
+                    pcall(FruitStorage.LoadStoredFruit, Name)
+                if not CallOk then
+                    return nil, "LoadFruit call failed for " .. Name .. ": " .. tostring(LoadOk)
+                end
 
-        SetStatus("Loading " .. SelectedFruit .. " from Fruit Storage...")
-        local CallOk, LoadOk, LoadResult =
-            pcall(FruitStorage.LoadStoredFruit, SelectedFruit)
-        if not CallOk then
-            return nil, "LoadFruit call failed: " .. tostring(LoadOk)
-        end
-        if not LoadOk then
-            -- The item replication can arrive slightly after the remote response.
-            local Appeared = WaitForFruit(SelectedFruit, true, 2)
-            if not Appeared then
-                return nil, "LoadFruit failed for " .. SelectedFruit .. ": " .. tostring(LoadResult)
-            end
-        else
-            local Appeared = WaitForFruit(SelectedFruit, true, 4)
-            if not Appeared then
-                return nil, "LoadFruit was accepted but " .. SelectedFruit .. " did not appear in Backpack."
+                local WaitTime = LoadOk and 4 or 2
+                local Appeared = WaitForFruit(Name, true, WaitTime)
+                if Appeared then
+                    return Name
+                end
+
+                SetStatus("Could not load " .. Name .. "; trying the next selected fruit.", true)
+                task.wait(0.2)
             end
         end
 
-        return SelectedFruit
+        return nil
     end
 
     local function PurchaseSelectedChip()
@@ -879,15 +935,81 @@ return function(Context)
             }
         end
 
-        PopulatePopup(FruitPopup, Options, SelectedFruit, function(Option)
+        PopulatePopup(FruitPopup, Options, SelectedFruits, function(Option)
             if AutoBuyEnabled then
-                SetAutoBuy(false, "Auto Buy stopped because the trade fruit changed.")
+                SetAutoBuy(false, "Auto Buy stopped because the trade-fruit selection changed.")
             end
-            SelectedFruit = Option.Name
+
+            local Name = Option.Name
+            if SelectedFruits[Name] then
+                SelectedFruits[Name] = nil
+                for Index, SelectedName in ipairs(SelectedFruitOrder) do
+                    if SelectedName == Name then
+                        table.remove(SelectedFruitOrder, Index)
+                        break
+                    end
+                end
+            else
+                SelectedFruits[Name] = true
+                SelectedFruitOrder[#SelectedFruitOrder + 1] = Name
+            end
+
             UpdateFruitButton()
-            SetStatus("Preferred trade fruit: " .. SelectedFruit .. ".")
-        end, FruitCatalogueError or "Fruit catalogue is empty."
-        )
+            SetStatus(tostring(GetSelectedFruitCount()) .. " trade fruit(s) selected.")
+            RefreshFruitPopup()
+        end, FruitCatalogueError or "Fruit catalogue is empty.", true)
+
+        if #Options == 0 then
+            return
+        end
+
+        local function AddAction(Name, Text, Order, Callback)
+            local Button = UI.Create("TextButton", {
+                Name = Name,
+                LayoutOrder = Order,
+                Size = UDim2.new(1, -4, 0, 25),
+                BackgroundColor3 = UI.Colors.PanelHover,
+                BorderSizePixel = 0,
+                Text = Text,
+                TextColor3 = UI.Colors.Text,
+                TextSize = 9,
+                Font = Enum.Font.GothamSemibold,
+                AutoButtonColor = true,
+                ZIndex = 31,
+            }, FruitPopup)
+            UI.AddCorner(Button, 4)
+            KeepConnection(Button.MouseButton1Click:Connect(Callback))
+        end
+
+        AddAction("FruitSelectAll", "Select all", -3, function()
+            if AutoBuyEnabled then
+                SetAutoBuy(false, "Auto Buy stopped because the trade-fruit selection changed.")
+            end
+            SelectedFruits = {}
+            SelectedFruitOrder = {}
+            for _, Option in ipairs(Options) do
+                SelectedFruits[Option.Name] = true
+                SelectedFruitOrder[#SelectedFruitOrder + 1] = Option.Name
+            end
+            UpdateFruitButton()
+            SetStatus("All " .. tostring(#SelectedFruitOrder) .. " listed fruits selected.")
+            RefreshFruitPopup()
+        end)
+
+        AddAction("FruitClearAll", "Clear selection", -2, function()
+            if AutoBuyEnabled then
+                SetAutoBuy(false, "Auto Buy stopped because the trade-fruit selection changed.")
+            end
+            SelectedFruits = {}
+            SelectedFruitOrder = {}
+            UpdateFruitButton()
+            SetStatus("Trade fruit selection cleared. Auto Buy will use currency unless a maxed-trade override applies.")
+            RefreshFruitPopup()
+        end)
+
+        AddAction("FruitDone", "Done", -1, function()
+            FruitPopup.Visible = false
+        end)
     end
 
     KeepConnection(RaidButton.MouseButton1Click:Connect(function()
@@ -1040,7 +1162,8 @@ return function(Context)
         SetAutoLoadFruit = SetAutoLoadFruit,
         SetAllowMaxedTrade = SetAllowMaxedTrade,
         GetSelectedRaid = function() return SelectedRaid end,
-        GetSelectedFruit = function() return SelectedFruit end,
+        GetSelectedFruit = function() return SelectedFruitOrder[1] end,
+        GetSelectedFruits = function() return GetSelectedFruitNames() end,
         Stop = StopRaidPreparation,
     }
 end
