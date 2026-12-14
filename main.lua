@@ -169,7 +169,7 @@ local function InitializeModule(Name, Factory)
     return Result
 end
 
-local function AddDiagnosticsCard(Page, CardName, Title, ModuleNames)
+local function AddDiagnosticsCard(Page, CardName, Title, ModuleNames, Y)
     if not Page or not Context.UI then
         return
     end
@@ -189,7 +189,7 @@ local function AddDiagnosticsCard(Page, CardName, Title, ModuleNames)
     local Success, ErrorMessage = pcall(function()
         local Card = UI.Create("Frame", {
             Name = CardName,
-            Position = UDim2.fromOffset(12, 12),
+            Position = UDim2.fromOffset(12, Y or 12),
             Size = UDim2.new(1, -24, 0, 86),
             BackgroundColor3 = Color3.fromRGB(74, 39, 42),
             BorderSizePixel = 0,
@@ -211,7 +211,7 @@ local function AddDiagnosticsCard(Page, CardName, Title, ModuleNames)
             Position = UDim2.fromOffset(10, 26),
             Size = UDim2.new(1, -20, 1, -32),
             BackgroundTransparency = 1,
-            Text = table.concat(Lines, "\\n"),
+            Text = table.concat(Lines, "\n"),
             TextColor3 = Color3.fromRGB(245, 225, 225),
             TextSize = 9,
             Font = Enum.Font.Gotham,
@@ -279,7 +279,20 @@ AddDiagnosticsCard(
     Context.UI and Context.UI.RaidPage,
     "RaidInitDiagnostics",
     "RAID INITIALIZATION ERROR",
-    {"UI", "Movement", "Fruit", "Raid"}
+    {"UI", "Movement", "Raid"}
+)
+AddDiagnosticsCard(
+    Context.UI and Context.UI.FruitPage,
+    "FruitInitDiagnostics",
+    "FRUIT MODULE INITIALIZATION ERROR",
+    {"Fruit"}
+)
+AddDiagnosticsCard(
+    Context.UI and Context.UI.RaidPage,
+    "RaidFruitStorageDiagnostics",
+    "FRUIT STORAGE UNAVAILABLE",
+    {"Fruit"},
+    484
 )
 
 Env.BloxFruitActiveBuild = MODULE_BUILD
