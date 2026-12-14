@@ -1,6 +1,6 @@
 # Blox Fruits — Modular Client Tools
 
-Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, island Teleport, Zioles Fruit Gacha, Auto Store Fruit, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level (including automatic Sea 2 unlock), Fast Attack, Raid chip preparation, island Teleport, Zioles Fruit Gacha, Auto Store Fruit, and the shared UI. Auto Stat, Auto Haki, Walk on Water, and Noclip are grouped in the Misc tab.
 
 ## Launch
 
@@ -94,11 +94,21 @@ The active project does not set enemy `Humanoid.Health` to zero locally. Fast At
 - Base storage is one copy of each fruit. The server's numeric `StoreFruit` response gives the per-fruit capacity when that type is full; Auto Store remembers that capacity and skips further copies of that type. Quantity-change events refresh the local count so loading a fruit frees the slot correctly. The repeatable `+1 Fruit Storage` product increases capacity by one for every fruit per purchase. Auto Store never purchases it.
 - Reusable helpers are exposed as `Context.FruitStorage` (`GetStoredFruits`, `GetStoredFruitCounts`, `GetCarriedFruits`, `StoreFruitTool`, and `LoadStoredFruit`); only the Auto Store toggle is shown in the UI.
 
-## 7. Raid (reserved)
+## 7. Raid
 
-The Raid tab remains visible in the shared UI but is intentionally empty. The previous Raid implementation has been removed from the active loader so the tab can be rebuilt function-by-function from a clean state.
+### Chip preparation (current stage)
+- **Raid type** dropdown uses the current `ReplicatedStorage.Raids` normal/advanced lists (fallback: Flame, Ice, Quake, Light, Dark, Spider, Magma, Buddha, Sand; Phoenix and Dough).
+- **Preferred trade fruit** dropdown is populated from `CommF_:InvokeServer("GetFruits")` and shows the server's fruit price. Basic raids accept any listed physical fruit; Advanced raids only show fruits priced at least 1,000,000.
+- **Auto Load** starts ON. When the preferred fruit is not already carried, it checks the stored fruit counts and calls the shared `LoadFruit` helper only when that fruit exists in storage. The Fruit module's item-quantity listener protects loaded-out fruits from the Auto Store worker.
+- Before buying, any other carried physical fruit is offered to the existing `StoreFruitTool` helper. If it stores successfully, preparation continues. If storage is full, preparation stops by default. **Maxed Trade** starts OFF; when enabled, the script may trade that other carried fruit instead, but only when its price qualifies for the selected raid type.
+- **Auto Buy** starts OFF. When enabled, it checks `RaidsNpc / Check`, checks Advanced unlocks, then calls `RaidsNpc / Select`. It stops when one Special Microchip appears in Backpack or Character. It does not start a Raid, click the summon detector, move the player, or run AutoRaid.
+- Basic chips use 100,000 Beli when no eligible physical fruit is carried. Advanced chips use 1,000 Fragments when no eligible physical fruit is carried; the server decides the actual payment. Trading a fruit avoids the currency cooldown.
+- The fruit-loading pattern is `LoadFruit` followed by `RaidsNpc / Select`; the module does not force-equip the fruit Tool. This matches the public script patterns reviewed and avoids triggering fruit consumption via a Tool equip action.
+- The chip-preparation controls are session-only. Auto Load defaults ON; Maxed Trade and Auto Buy default OFF.
 
-The complete previous controller and full-file snapshots of every shared module it was integrated with are preserved in the archive/raid-legacy/ folder. Files in that archive are reference material only and are not loaded at runtime.
+The retired all-in-one Raid controller and complete pre-extraction integration snapshots remain under `archive/raid-legacy/`; they are not loaded by the active script.
+
+**Not implemented in this stage:** summon activation, default Raid Instant Kill, AutoRaid movement across Islands 1–5, wave handling, and stopping after Fragment rewards. These remain separate later functions.
 
 ## Saved settings
 
@@ -130,6 +140,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Misc.lua` — Auto Haki, one invisible local anchored 100×1×100 Walk on Water platform with its top fixed at Y=0, horizontal edge recentering, and toggle/respawn/reload cleanup.
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, event-driven Auto Store Fruit with a periodic inventory fallback, and reusable storage inventory/store/load helpers.
+- `Raid.lua` — Raid type and trade-fruit dropdowns, safe carried-fruit storage, optional LoadFruit, maxed-storage trade override, and Auto Buy that stops after one Special Microchip.
 - `FastAttack.lua` — target-name-driven quest hits and manual standalone attack for up to 10 living in-range targets.
 - The previous Raid controller and its pre-extraction integration snapshots are preserved under archive/raid-legacy/; they are not loaded by main.lua.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
