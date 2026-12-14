@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261214-normal-raid-chip-only-78; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
+  "main.lua": "Modular loader build 20261214-getfruits-arg-fix-79; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 7; on reload, calls State.StopRaid when present to stop active Raid preparation or a legacy Raid worker, then stops Misc, Movement, and Noclip.",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261214-normal-raid-chip-only-78; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
+  "main": "Modular loader build 20261214-getfruits-arg-fix-79; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
