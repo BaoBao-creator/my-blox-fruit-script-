@@ -32,7 +32,7 @@ Feature modules initialize independently: a failure in Fruit, Raid, or another f
 
 ## Raid Instant Kill scope
 
-The Raid module uses the user's tested client-side `Humanoid.Health = 0` behavior only for NPCs under `Workspace.Enemies` whose nearest `_WorldOrigin.Locations` marker is one of `Island 1`–`Island 5` and is within 1,050 studs. It does not send Fast Attack remotes, enlarge NPC parts, or force `SimulationRadius`. This is deliberately isolated from ordinary Auto Farm and Fast Attack. A local health write is not, by itself, proof of server kill credit or Fragment reward; verify the Raid counter and reward in a live server.
+The Raid module uses the user's tested client-side `Humanoid.Health = 0` behavior only for nearby NPCs under `Workspace.Enemies` while Auto Raid is positioned above a currently active Raid island marker. It never sends Fast Attack remotes, enlarges NPC parts, or forces `SimulationRadius`. This is deliberately isolated from ordinary Auto Farm and Fast Attack. A local health write is not, by itself, proof of server kill credit or Fragment reward; verify the Raid counter and reward in a live server.
 
 ## 2. Fast Attack
 
