@@ -962,9 +962,6 @@ return function(Context)
     if type(Context.KeepUIConnection) == "function" then
         Context.KeepUIConnection(RollConnection)
         Context.KeepUIConnection(AutoConnection)
-        for _, Connection in ipairs(StorageConnections) do
-            Context.KeepUIConnection(Connection)
-        end
     end
     RefreshAutoButton()
 end
