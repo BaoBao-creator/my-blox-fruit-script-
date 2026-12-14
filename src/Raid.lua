@@ -648,7 +648,7 @@ return function(Context)
 
         local TradeFruit, PrepareError = PrepareTradeFruit()
         if PrepareError then
-            if string.find(PrepareError, "waiting for its Tool to replicate", 1, true) then
+            if string.find(PrepareError, "LoadFruit was accepted", 1, true) then
                 return "wait", PrepareError
             end
             return "retry", PrepareError
@@ -701,6 +701,8 @@ return function(Context)
                 or string.find(Lower, "every 2", 1, true)
                 or string.find(Lower, "once every two", 1, true)
                 or string.find(Lower, "120 minute", 1, true)
+                or string.find(Lower, "2h", 1, true)
+                or string.find(Lower, "2 h", 1, true)
                 or string.find(Lower, "cooldown", 1, true)
 
             if IsCooldown then
