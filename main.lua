@@ -17,7 +17,7 @@ local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
 local Env = (type(getgenv) == "function" and getgenv()) or _G
 local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
 local MAIN_URL = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua"
-local MODULE_BUILD = "20261214-raid-tab-reset-72"
+local MODULE_BUILD = "20261214-raid-chip-prep-74"
 
 local LoaderToken = (tonumber(Env.BloxFruitLoaderToken) or 0) + 1
 Env.BloxFruitLoaderToken = LoaderToken
@@ -106,6 +106,7 @@ local AutoFarmFactory = LoadModule("AutoFarm")
 local AutoHakiFactory = LoadModule("AutoHaki")
 local MiscFactory = LoadModule("Misc")
 local TeleportFactory = LoadModule("Teleport")
+local RaidFactory = LoadModule("Raid")
 
 -- Ignore an older loader invocation if another execution began while modules were downloading.
 if Env.BloxFruitLoaderToken ~= LoaderToken then
@@ -157,6 +158,7 @@ SettingsFactory(Context)
 ShopFactory(Context)
 TeleportFactory(Context)
 FruitFactory(Context)
+RaidFactory(Context)
 AutoFarmFactory(Context)
 
 AutoHakiFactory(Context)
