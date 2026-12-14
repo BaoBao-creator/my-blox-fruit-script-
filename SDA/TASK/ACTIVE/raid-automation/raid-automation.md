@@ -28,7 +28,7 @@ Advanced chip purchasing remains manual-only.
 ### Auto Activate
 
 - Session-only; defaults OFF after every reload.
-- Waits for a Special Microchip in Backpack / Character, equips it with the character Humanoid, approaches the summon button, and calls the executor's `fireclickdetector` on the discovered ClickDetector.
+- Resolves the actual BasePart owning `RaidSummon2.Button.Main.ClickDetector`, reads its live `Position`, and moves to that position plus 3 studs before clicking. The status line reports the exact target part path and coordinates while travelling.
 - Sea 2 path: `Workspace.Map.CircleIsland.RaidSummon2`.
 - Sea 3 path: `Workspace.Map["Boat Castle"].RaidSummon2`.
 - Retries no faster than every 14 seconds while no Raid is active. It does not invoke a Remote to activate the chip and does not buy chips.
