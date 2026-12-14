@@ -27,14 +27,14 @@
   "main.lua": "Modular loader build 20261214-raid-autobuy-persistence-82; initializes feature modules independently, records initialization errors, and displays per-tab diagnostics so one failed feature does not block Farm or Raid.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Migrates and persists settings through version 8, including Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; on reload, pauses workers without clearing saved Raid preferences.",
-    "UI.lua": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Normal Raid chip-preparation, Settings, and Teleport tabs under LocalPlayer.PlayerGui to avoid gethui capability loss after game ModuleScript calls; cleans stale GUI copies from legacy parents.",
+    "Config.lua": "Migrates and persists settings through version 8, including Normal Raid selection/fruit preferences, Auto Buy resume state, and Beli cooldown timestamp; reload increments Generation, stops all Raid workers, and clears the exported Auto Farm state setter.",
+    "UI.lua": "Builds the resizable control window with a Raid page for Normal chip preparation, separate session-only Auto Activate / Auto Raid / Auto Awaken toggles, and status; pages remain clipped and vertically scrollable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, hover lifecycle, and Dijkstra shortest-distance route planning across Touch, MeleePortal, Remote, inbound Submarine, and 15 outbound SubmarineTransport edges; excludes paid Submarine edges unless the saved opt-in is enabled.",
     "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; performs direct PivotTo, position verification, and Bring-only retry cooldowns without target-freeze state.",
-    "FastAttack.lua": "Runs automatically for AutoFarmTargetName, preserves manual attack, and submits up to 10 nearest living in-range targets; also supports a shared-throttled Raid region predicate and event-triggered early attack cycles without local NPC health writes.",
-    "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes controlled pause/resume for Raid, and delegates Level 700+ Sea 1 progression to SeaUnlock.",
+    "FastAttack.lua": "Runs automatically for AutoFarmTargetName, preserves manual attack, and submits up to 10 nearest living in-range targets using RegisterAttack/RegisterHit; contains no Raid-specific target filter or local NPC health writes.",
+    "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for controlled Raid pause/resume, and delegates Level 700+ progression to SeaUnlock.",
     "Settings.lua": "Provides farm weapon and Bring Distance controls plus a saved opt-in toggle for paid Submarine transportation routes.",
     "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; uses 240-stud/s Tween travel and queues Auto Farm resume after transfer when supported.",
     "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
@@ -44,16 +44,16 @@
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Provides Zioles Gacha, Auto Random Fruit and event-driven Auto Store; exposes Context.FruitStorage inventory/carried-fruit/StoreFruit/LoadFruit helpers plus StorageReady and StorageError for dependent modules.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo, an interruptible Teleport toggle, and an overlay dropdown in a compact panel.",
-    "Config": "Migrates and persists settings through version 7; on reload, stops the active Raid preparation worker or legacy Raid worker plus Misc, Movement, and Noclip.",
-    "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid chip-preparation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
-    "FastAttack": "Runs automatically for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; contains no Raid-specific filter or activation hook.",
-    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, and delegates Level 700+ Sea 1 progression to SeaUnlock; has no Raid pause/resume integration.",
-    "Raid.lua": "Builds Normal Raid chip-preparation controls with persisted raid/fruit preferences and Auto Buy resume state; buys only when no chip is held, pauses while a chip is held, prefers selected carried/stored fruits before Beli, and persists a two-hour Beli cooldown.",
+    "Config": "Migrates and persists settings through version 8; on reload, stops all Raid workers and clears State.SetAutoFarmEnabled before stopping Misc, Movement, and Noclip.",
+    "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
+    "FastAttack": "Runs for AutoFarmTargetName, preserves manual standalone attack, and submits up to 10 nearest living in-range targets; no Raid target filter or Instant Kill hook.",
+    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, and delegates Level 700+ progression to SeaUnlock.",
+    "Raid.lua": "Preserves Normal Raid chip preparation and persisted Auto Buy. Adds session-only Auto Activate (equip Special Microchip + Sea-aware RaidSummon2 ClickDetector), Auto Raid (Raid state, Island 1–5 marker sequencing, 100-stud hover, local Health=0 only for NPCs assigned to Raid islands), and Auto Awaken (Awakener Check + capped Awaken loop after Finished). Pauses/restores Auto Farm through its public setter; three new toggles default OFF and are not persisted.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
-    "Raid": "Normal Raid chip-only Auto Buy: Normal type selector, multi-select preferred trade fruits, safe store/load in selection order one at a time, maxed-storage trade override, and stop after one chip. Advanced chip purchase remains manual."
+    "Raid": "Normal chip preparation with persisted Auto Buy plus session-only Auto Activate, Auto Raid, and Auto Awaken. Auto Activate fires the Sea 2/3 summon ClickDetector; Auto Raid advances across Raid island markers and uses local health-zero only for validated Raid NPCs from a 100-stud hover; Auto Awaken uses a bounded Awakener loop after Raid Finished. Advanced chip purchase remains manual."
   },
   "SDA": {
-    "PROJECT.md": "Durable project architecture, constraints, settings, and verification facts; documents persisted Normal Raid chip preparation and two-hour Beli cooldown.",
+    "PROJECT.md": "Durable project architecture, constraints, settings, Raid activation/clear/awaken behavior, and verification facts; distinguishes client-side Instant Kill from server reward verification.",
     "STRUCTURE.json": "Selective repository map and importance metadata.",
     "TASK": {
       "ARCHIVE": {
@@ -84,12 +84,12 @@
       },
       "ACTIVE": {
         "raid-automation": {
-          "raid-automation.md": "Active Raid work. Normal chip Auto Buy remains ON while a chip is held, resumes when used, prefers selected carried/stored fruits before Beli, and persists Raid settings and the Beli cooldown timestamp. Advanced chips are manual; summon/raid execution is not active."
+          "raid-automation.md": "Active Raid work. Existing Normal chip Auto Buy retained; adds a session-only Sea-aware ClickDetector activation toggle, marker-scoped Instant Kill with Island 1–5 progression and 100-stud hover, and a bounded Auto Awaken worker after Raid Finished. Live server acceptance and rewards remain unverified."
         }
       }
     }
   },
-  "main": "Modular loader build 20261214-raid-autobuy-persistence-82; loads Normal Raid chip preparation after FruitStorage initialization, with other active modules and generation-token protection.",
+  "main": "Modular loader build 20261214-raid-activation-instantkill-awaken-83; initializes Normal Raid chip preparation plus session-only summon activation, Raid island Instant Kill, and bounded fruit awakening.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
