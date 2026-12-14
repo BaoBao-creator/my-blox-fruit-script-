@@ -21,12 +21,8 @@ return function(Context)
             and State.AutoFarmTargetName ~= ""
     end
 
-    local function HasRaidAttack()
-        return State.RaidAttackEnabled == true
-    end
-
     local function IsAttackActive()
-        return Config.Enabled == true or HasAutoFarmTarget() or HasRaidAttack()
+        return Config.Enabled == true or HasAutoFarmTarget()
     end
 
     State.AutoFarmAttackEnabled = false
@@ -71,10 +67,6 @@ return function(Context)
             ToggleButton.Text = "ON"
             ToggleButton.TextColor3 = Colors.Text
             ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
-        elseif HasRaidAttack() then
-            ToggleButton.Text = "RAID"
-            ToggleButton.TextColor3 = Colors.Text
-            ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
         elseif HasAutoFarmTarget() then
             ToggleButton.Text = "AUTO"
             ToggleButton.TextColor3 = Colors.Text
@@ -110,15 +102,6 @@ return function(Context)
             State.SetAutoFarmTargetName(MobName)
         end
         ApplyFastAttackState()
-    end
-
-    State.SetRaidAttackEnabled = function(Enabled, TargetFilter)
-        State.RaidAttackEnabled = Enabled == true
-        State.RaidTargetFilter = State.RaidAttackEnabled
-            and type(TargetFilter) == "function"
-            and TargetFilter
-            or nil
-        RefreshToggle()
     end
 
     ToggleButton.MouseButton1Click:Connect(function()
@@ -252,35 +235,14 @@ return function(Context)
             return {}
         end
 
-        -- Keep the Auto Farm quest mob filter active while Auto Farm is enabled,
-        -- even during travel / quest waits when the attack toggle is temporarily off.
-        local UseRaidFilter = HasRaidAttack()
-        local NameFilter = State.AutoFarmTargetName
-        if UseRaidFilter then
-            NameFilter = nil
-        end
-
+        -- Keep the Auto Farm quest mob filter active through travel and quest waits.
         -- Bring movement/reconciliation state never filters hit submission.
         local Targets = EnemyUtils.GetTargets(
             Root.Position,
             Config.AttackRange,
             nil,
-            NameFilter
+            State.AutoFarmTargetName
         )
-
-        if UseRaidFilter then
-            local RaidFilter = State.RaidTargetFilter
-            for Index = #Targets, 1, -1 do
-                local Allowed = false
-                if type(RaidFilter) == "function" then
-                    local FilterOk, FilterResult = pcall(RaidFilter, Targets[Index].Model)
-                    Allowed = FilterOk and FilterResult == true
-                end
-                if not Allowed then
-                    table.remove(Targets, Index)
-                end
-            end
-        end
 
         for Index = #Targets, MAX_TARGETS_PER_HIT + 1, -1 do
             table.remove(Targets, Index)
@@ -335,10 +297,6 @@ return function(Context)
             State.LastError = tostring(ErrorMessage)
         end
     end
-
-    -- Raid EnemyAdded events can request an early cycle; the normal attack interval
-    -- remains a shared throttle with the regular FastAttack worker.
-    State.RequestFastAttackCycle = RequestAttackCycle
 
     task.spawn(function()
         while State.Generation == Generation do
