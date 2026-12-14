@@ -357,6 +357,9 @@ return function(Context)
         return true
     end
 
+    -- Raid temporarily disables Auto Farm through the same public setter as the UI.
+    State.SetAutoFarmEnabled = SetAutoFarmEnabled
+
     FarmToggleButton.MouseButton1Click:Connect(function()
         SetAutoFarmEnabled(not Config.AutoFarmEnabled)
     end)
