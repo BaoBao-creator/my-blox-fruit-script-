@@ -115,7 +115,7 @@ The Raid module uses the user's tested client-side `Humanoid.Health = 0` behavio
 
 ### Auto Raid
 - **Auto Raid** starts OFF and is session-only. It waits for `ReplicatedStorage.Remotes.Raids` `StartTimer`, with `PlayerGui.Main.Timer.Visible` as a fallback state signal.
-- It reads `Workspace._WorldOrigin.Locations` markers named `Island 1`–`Island 5`. It selects the next island in index order that has living Raid NPCs, moves above the marker at **100 studs** elevation, and holds there before clearing that island's NPCs.
+- It reads `Workspace._WorldOrigin.Locations` markers named `Island 1`–`Island 5`, filters to markers within **4,500 studs** of the player, and chooses the highest numbered marker currently in range (the same descending marker strategy found in public Raid scripts). When a later island marker appears, the next 0.2-second scan retargets it; an in-flight move to the previous island is cancelled.
 - Only models in `Workspace.Enemies` whose nearest Raid marker is within **1,050 studs** are eligible. At the safe hover position it applies the tested local `Humanoid.Health = 0` method to living NPCs grouped under the current island marker. It rechecks for new waves every 0.2 seconds and advances when the current island has no living targets.
 - Raid state detection pauses Auto Farm through its normal state setter. After `Finished`, Auto Awaken runs first when enabled; Auto Farm is restored only after that sequence ends. If Auto Awaken is OFF, Auto Farm is restored immediately. Turning Auto Raid OFF stops its movement/clear loop; it does not force-stop the Raid itself.
 
