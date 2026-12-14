@@ -1,6 +1,5 @@
--- Blox Fruits | Raid Chip Preparation
--- Selects a Raid type and preferred trade fruit, manages carried/stored fruit,
--- then requests at most one Special Microchip through the archived RaidsNpc flow.
+-- Blox Fruits | Normal Raid Chip Preparation
+-- Automatically prepares Normal Raid chips only. Advanced Raid chips are manual-only.
 
 return function(Context)
     local LocalPlayer = Context.LocalPlayer
@@ -19,32 +18,45 @@ return function(Context)
     local CHIP_RETRY_INTERVAL = 30
     local CHIP_TOOL_WAIT = 8
     local CHIP_PENDING_TIMEOUT = 10
-    local ADVANCED_FRUIT_MIN_PRICE = 1000000
 
     local NormalFallback = {
         "Flame", "Ice", "Quake", "Light", "Dark",
         "Spider", "Magma", "Buddha", "Sand",
     }
-    local AdvancedFallback = { "Phoenix", "Dough" }
+    local UnsupportedRaidFallback = { "Phoenix", "Dough" }
 
-    local function ReadRaidConfig()
+    local function ReadNormalRaidConfig()
         local Module = ReplicatedStorage:FindFirstChild("Raids")
         if Module then
             local Ok, Result = pcall(require, Module)
             if Ok and type(Result) == "table" then
-                local Normal = type(Result.raids) == "table" and Result.raids or NormalFallback
-                local Advanced = type(Result.advancedRaids) == "table"
-                    and Result.advancedRaids or AdvancedFallback
-                return Normal, Advanced
+                local Unsupported = {}
+                local UnsupportedList = type(Result.advancedRaids) == "table"
+                    and Result.advancedRaids or UnsupportedRaidFallback
+                for _, Name in ipairs(UnsupportedList) do
+                    Unsupported[Name] = true
+                end
+
+                local Source = type(Result.raids) == "table"
+                    and Result.raids or NormalFallback
+                local Normal = {}
+                for _, Name in ipairs(Source) do
+                    if type(Name) == "string" and Name ~= "" and not Unsupported[Name] then
+                        Normal[#Normal + 1] = Name
+                    end
+                end
+                if #Normal > 0 then
+                    return Normal
+                end
             end
         end
-        return NormalFallback, AdvancedFallback
+        return NormalFallback
     end
 
-    local NormalRaids, AdvancedRaids = ReadRaidConfig()
-    local AdvancedSet = {}
-    for _, Name in ipairs(AdvancedRaids) do
-        AdvancedSet[Name] = true
+    local NormalRaids = ReadNormalRaidConfig()
+    local NormalRaidSet = {}
+    for _, Name in ipairs(NormalRaids) do
+        NormalRaidSet[Name] = true
     end
 
     local SelectedRaid = NormalRaids[1] or "Flame"
@@ -109,17 +121,10 @@ return function(Context)
         return Formatted
     end
 
-    local function IsAdvancedRaid(Name)
-        return AdvancedSet[Name] == true
-    end
-
     local function IsFruitEligibleForRaid(Name)
         local Data = FruitByName[Name]
         local Price = Data and tonumber(Data.Price)
-        if not Price then
-            return false
-        end
-        return not IsAdvancedRaid(SelectedRaid) or Price >= ADVANCED_FRUIT_MIN_PRICE
+        return Price ~= nil and Price > 0
     end
 
     local function GetFruitOptions()
@@ -363,7 +368,7 @@ return function(Context)
     end
 
     local function CheckRaidNpc()
-        local Ok, CanEnter, Unlocks = pcall(function()
+        local Ok, CanEnter = pcall(function()
             return CommF:InvokeServer("RaidsNpc", "Check")
         end)
         if not Ok then
@@ -371,18 +376,6 @@ return function(Context)
         end
         if CanEnter == 0 or CanEnter == false or CanEnter == nil then
             return false, "Raid access is unavailable. Hosting a Raid requires level 1100."
-        end
-        return true, type(Unlocks) == "table" and Unlocks or {}
-    end
-
-    local function CheckAdvancedUnlock(Unlocks)
-        if not IsAdvancedRaid(SelectedRaid) then
-            return true
-        end
-        local Unlocked = type(Unlocks) == "table"
-            and (Unlocks[SelectedRaid] == true or Unlocks[SelectedRaid] == 1)
-        if not Unlocked then
-            return false, SelectedRaid .. " Raid is not unlocked for this account."
         end
         return true
     end
@@ -412,19 +405,16 @@ return function(Context)
                 elseif StateName == "full" then
                     local PriceData = FruitByName[Entry.Name]
                     local Price = PriceData and tonumber(PriceData.Price) or nil
-                    local PriceIsValid = Price ~= nil
-                        and (not IsAdvancedRaid(SelectedRaid) or Price >= ADVANCED_FRUIT_MIN_PRICE)
 
                     if AllowMaxedTrade then
-                        if PriceIsValid then
+                        if Price and Price > 0 then
                             SetStatus("Storage is full. Override is trading " .. tostring(Entry.Name)
                                 .. " instead of the preferred trade fruit.")
                             return Entry.Name
                         end
 
-                        -- This carried fruit does not meet the Advanced Raid trade threshold.
-                        -- Leave it untouched and allow the server's currency option instead.
-                        SetStatus("Storage is full and the carried fruit is below the Advanced Raid trade value. Proceeding with currency.")
+                        -- Unknown/unpriced fruit is left untouched; let the server use currency.
+                        SetStatus("Storage is full and this fruit is not in the trade catalogue. Proceeding with currency.")
                         return "__USE_CURRENCY__"
                     end
 
@@ -512,21 +502,20 @@ return function(Context)
             return "wait", "A Raid is active. Waiting until it finishes before buying another chip."
         end
 
+        if not NormalRaidSet[SelectedRaid] then
+            return "stop", "Auto Buy supports Normal Raid chips only. Advanced chips must be purchased manually in-game."
+        end
+
         local SeaId = Context.Movement
             and type(Context.Movement.GetSeaId) == "function"
             and Context.Movement.GetSeaId()
         if SeaId ~= 2 and SeaId ~= 3 then
-            return "stop", "Raid chips can only be prepared in Sea 2 or Sea 3."
+            return "stop", "Normal Raid chips can only be prepared in Sea 2 or Sea 3."
         end
 
-        local CheckOk, UnlocksOrError = CheckRaidNpc()
+        local CheckOk, CheckError = CheckRaidNpc()
         if not CheckOk then
-            return "stop", UnlocksOrError
-        end
-
-        local UnlockOk, UnlockError = CheckAdvancedUnlock(UnlocksOrError)
-        if not UnlockOk then
-            return "stop", UnlockError
+            return "stop", CheckError
         end
 
         local TradeFruit, PrepareError = PrepareTradeFruit()
@@ -537,8 +526,7 @@ return function(Context)
         if TradeFruit then
             SetStatus("Preferred trade fruit ready: " .. TradeFruit .. ". Requesting " .. SelectedRaid .. " chip...")
         else
-            local Cost = IsAdvancedRaid(SelectedRaid) and "1,000 Fragments" or "100,000 Beli"
-            SetStatus("No eligible physical fruit available. Requesting chip using currency (" .. Cost .. ")...")
+            SetStatus("No eligible physical fruit available. Requesting Normal chip using 100,000 Beli...")
         end
 
         local Ok, Result = pcall(function()
@@ -596,7 +584,7 @@ return function(Context)
         if AutoLoadFruit then
             SetStatus("Auto Load enabled. Selected fruit will be loaded from storage when available.")
         else
-            SetStatus("Auto Load disabled. If selected fruit is not carried, chip purchase uses currency.")
+            SetStatus("Auto Load disabled. If selected fruit is not carried, Normal chip purchase uses currency.")
         end
     end
 
@@ -609,7 +597,7 @@ return function(Context)
             "Allow Maxed Trade: OFF"
         )
         SetStatus(AllowMaxedTrade
-            and "Allow Maxed Trade ON. If storage is full, a valid carried fruit may be traded; an ineligible fruit is left untouched and currency is used."
+            and "Allow Maxed Trade ON. If storage is full, another listed physical fruit may be traded instead."
             or "Allow Maxed Trade OFF. If an unselected carried fruit cannot be stored, Auto Buy stops.")
     end
 
@@ -728,7 +716,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 8),
         Size = UDim2.new(1, -24, 0, 20),
         BackgroundTransparency = 1,
-        Text = "RAID CHIP PREPARATION",
+        Text = "NORMAL RAID CHIP PREPARATION",
         TextColor3 = UI.Colors.Text,
         TextSize = 12,
         Font = Enum.Font.GothamSemibold,
@@ -739,7 +727,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 31),
         Size = UDim2.new(1, -24, 0, 15),
         BackgroundTransparency = 1,
-        Text = "Raid type",
+        Text = "Normal Raid type",
         TextColor3 = UI.Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -811,7 +799,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 328),
         Size = UDim2.new(1, -24, 0, 24),
         BackgroundTransparency = 1,
-        Text = "When storage is full, ON allows a valid carried fruit to be traded or uses currency if that fruit is not eligible.",
+        Text = "When storage is full, ON allows another listed physical fruit to be traded instead of the selected fruit.",
         TextColor3 = UI.Colors.Muted,
         TextSize = 8,
         Font = Enum.Font.Gotham,
@@ -854,7 +842,7 @@ return function(Context)
         Position = UDim2.fromOffset(12, 425),
         Size = UDim2.new(1, -24, 0, 32),
         BackgroundTransparency = 1,
-        Text = "Idle. Select Raid and trade fruit, then enable Auto Buy.",
+        Text = "Idle. Select a Normal Raid and trade fruit, then enable Auto Buy. Advanced chip purchases are manual-only.",
         TextColor3 = UI.Colors.Muted,
         TextSize = 9,
         Font = Enum.Font.Gotham,
@@ -871,13 +859,6 @@ return function(Context)
                 Label = Name .. " Raid",
             }
         end
-        for _, Name in ipairs(AdvancedRaids) do
-            Options[#Options + 1] = {
-                Name = Name,
-                Label = "Advanced • " .. Name,
-            }
-        end
-
         PopulatePopup(RaidPopup, Options, SelectedRaid, function(Option)
             if AutoBuyEnabled then
                 SetAutoBuy(false, "Auto Buy stopped because the Raid type changed.")
@@ -905,9 +886,7 @@ return function(Context)
             SelectedFruit = Option.Name
             UpdateFruitButton()
             SetStatus("Preferred trade fruit: " .. SelectedFruit .. ".")
-        end, FruitCatalogueError or (IsAdvancedRaid(SelectedRaid)
-            and "No fruit worth at least 1,000,000 is listed."
-            or "Fruit catalogue is empty.")
+        end, FruitCatalogueError or "Fruit catalogue is empty."
         )
     end
 
