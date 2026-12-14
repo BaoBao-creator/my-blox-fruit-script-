@@ -241,9 +241,14 @@ return function(Context)
         end
 
         local Name = string.lower(tostring(Model.Name or ""))
-        return Name:match("^tanky%s+") ~= nil
-            or Name:find("boss", 1, true) ~= nil
-            or Name:find(" master", 1, true) ~= nil
+        if Name:match("^tanky%s+") or Name:find("boss", 1, true)
+            or Name:find(" master", 1, true) then
+            return true
+        end
+
+        local Humanoid = Target.Humanoid
+        local MaxHealth = Humanoid and tonumber(Humanoid.MaxHealth)
+        return MaxHealth ~= nil and MaxHealth >= 15000
     end
 
     local function GetTargets()
