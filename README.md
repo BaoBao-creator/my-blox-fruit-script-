@@ -17,6 +17,8 @@ After the first launch, reload in the same server using either:
 
 Reload downloads the latest loader and all modules, invalidates the old generation, stops Auto Farm and other workers, cancels movement, restores Noclip and auxiliary parts, flushes saved settings, disconnects registered connections, and then creates one new UI/runtime. Auto Farm and Auto Stat remain OFF after reload because they are session controls; saved preferences such as manual Noclip remain intact.
 
+Feature modules initialize independently: a failure in Fruit, Raid, or another feature no longer prevents later tabs from initializing. Initialization failures are shown on the affected page and recorded in `getgenv().BloxFruitInitErrors`; module status is available in `getgenv().BloxFruitInitStatus`.
+
 ## 1. Auto Farm Level
 
 - Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded. Distinct quest-giver Instances are preserved even when they share the same NPC name, and the nearest giver is selected from the player's current position.
