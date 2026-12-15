@@ -72,7 +72,7 @@ return function(Context)
     local function IsRaidSpecialModel(Model)
         local Normalized = string.lower(tostring(Model and Model.Name or ""))
         if Normalized:match("^tanky%s+") or Normalized:find("boss", 1, true)
-            or Normalized:find(" master", 1, true) then
+            or Normalized:find("master", 1, true) then
             return true
         end
 
