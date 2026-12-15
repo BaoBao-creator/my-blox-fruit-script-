@@ -242,7 +242,7 @@ return function(Context)
 
         local Name = string.lower(tostring(Model.Name or ""))
         if Name:match("^tanky%s+") or Name:find("boss", 1, true)
-            or Name:find(" master", 1, true) then
+            or Name:find("master", 1, true) then
             return true
         end
 
