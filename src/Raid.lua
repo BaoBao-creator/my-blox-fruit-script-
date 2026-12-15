@@ -16,7 +16,6 @@ return function(Context)
     local Bring = Context.Bring
     local EnemyFolder = Context.Enemies or Workspace:FindFirstChild("Enemies")
 
-    local RAID_MARKER_MAX_DISTANCE = 4500
     local RAID_ENEMY_MAX_DISTANCE = 1000
     local RAID_FARM_HOVER_OFFSET = 22
     local RAID_FARM_MOVE_SPEED = 220
@@ -142,6 +141,10 @@ return function(Context)
     local AutoRaidMoveRetryAt = 0
     local AutoRaidMovingToIslandIndex = nil
     local AutoRaidCurrentIslandIndex = nil
+    local AutoRaidCurrentIslandHadTargets = false
+    local AutoRaidWaitingForSpawn = false
+    local AutoRaidIslandWaitPosition = nil
+    local AutoRaidHeldPosition = nil
     local AutoRaidCombatMoveBusy = false
     local AutoRaidCombatMoveEpoch = 0
     local AutoRaidCombatMovingTarget = nil
@@ -999,29 +1002,26 @@ return function(Context)
             return Markers
         end
 
-        -- Public Raid scripts identify currently spawned/nearby island markers
-        -- with a 4,500-stud player-distance window, not NPC counts at each marker.
+        -- Keep all streamed Raid markers, including the next island before its
+        -- NPC wave exists. The wave is proximity-spawned, so target discovery
+        -- must not decide whether the player should travel to that island.
         for _, Marker in ipairs(Locations:GetChildren()) do
             local Index = tonumber(Marker.Name:match("^Island ([1-5])$"))
             local Position = Index and GetWorldPosition(Marker)
             if Position then
-                local Distance = (Position - Root.Position).Magnitude
-                if Distance <= RAID_MARKER_MAX_DISTANCE then
-                    Markers[#Markers + 1] = {
-                        Instance = Marker,
-                        Index = Index,
-                        Name = Marker.Name,
-                        Position = Position,
-                        Distance = Distance,
-                    }
-                end
+                Markers[#Markers + 1] = {
+                    Instance = Marker,
+                    Index = Index,
+                    Name = Marker.Name,
+                    Position = Position,
+                    Distance = (Position - Root.Position).Magnitude,
+                }
             end
         end
 
-        -- Raid progression exposes later island markers as the run advances.
-        -- Prefer the highest numbered marker in range (Island 5 -> Island 1).
+        -- The Raid advances sequentially from Island 1 through Island 5.
         table.sort(Markers, function(A, B)
-            return A.Index > B.Index
+            return A.Index < B.Index
         end)
         return Markers
     end
@@ -1616,6 +1616,10 @@ return function(Context)
         AutoRaidMoveBusy = false
         AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
+        AutoRaidCurrentIslandHadTargets = false
+        AutoRaidWaitingForSpawn = false
+        AutoRaidIslandWaitPosition = nil
+        AutoRaidHeldPosition = nil
         AutoRaidMoveRetryAt = 0
         RaidFlightHoldCaptured = false
 
@@ -1637,13 +1641,105 @@ return function(Context)
         end
     end
 
-    local function HoldRaidCurrentPosition()
+    local function HoldRaidPosition(Position)
         local Root = Movement and Movement.GetRoot and Movement.GetRoot()
-        if Root and Movement and type(Movement.HoldPosition) == "function" then
-            Movement.HoldPosition(Root.Position)
-            return true
+        if not Root or not Movement or type(Movement.HoldPosition) ~= "function" then
+            return false
         end
-        return false
+
+        if typeof(Position) == "Vector3" then
+            if not AutoRaidHeldPosition
+                or (AutoRaidHeldPosition - Position).Magnitude > 0.05 then
+                AutoRaidHeldPosition = Position
+            end
+        elseif not AutoRaidHeldPosition then
+            -- Capture once. Re-reading Root.Position every worker tick makes the
+            -- AlignPosition target chase physics/network corrections and can pulse.
+            AutoRaidHeldPosition = Root.Position
+        end
+
+        return Movement.HoldPosition(AutoRaidHeldPosition)
+    end
+
+    local function HoldRaidCurrentPosition()
+        return HoldRaidPosition(nil)
+    end
+
+    local function StopAutoRaidIslandMovement()
+        local WasBusy = AutoRaidMoveBusy
+        AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
+        AutoRaidMoveBusy = false
+        AutoRaidMovingToIslandIndex = nil
+        AutoRaidMoveRetryAt = 0
+
+        if WasBusy and Movement and type(Movement.Stop) == "function" then
+            Movement.Stop()
+        end
+    end
+
+    local function MoveToRaidIslandMarker(Marker, Token)
+        if not Marker or not Movement or type(Movement.MoveTo) ~= "function" then
+            return false
+        end
+
+        if AutoRaidMoveBusy then
+            if AutoRaidMovingToIslandIndex == Marker.Index then
+                SetStatus("Auto Raid • moving to " .. Marker.Name .. " to trigger its wave.")
+                return true
+            end
+            StopAutoRaidIslandMovement()
+        end
+
+        if os.clock() < AutoRaidMoveRetryAt then
+            HoldRaidCurrentPosition()
+            SetStatus("Auto Raid • waiting to retry movement to " .. Marker.Name .. ".")
+            return false
+        end
+
+        local Destination = Marker.Position + Vector3.new(0, RAID_FARM_HOVER_OFFSET, 0)
+        AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
+        local MoveEpoch = AutoRaidMoveEpoch
+        AutoRaidMoveBusy = true
+        AutoRaidMovementOwned = true
+        AutoRaidMovingToIslandIndex = Marker.Index
+        AutoRaidHeldPosition = nil
+        AutoRaidIslandWaitPosition = nil
+        SetStatus("Auto Raid • moving to " .. Marker.Name .. " so its enemies can spawn.")
+
+        task.spawn(function()
+            local CallOk, Moved, MoveError = pcall(function()
+                return Movement.MoveTo(Destination, RAID_FARM_MOVE_SPEED, true)
+            end)
+
+            if AutoRaidToken ~= Token or AutoRaidMoveEpoch ~= MoveEpoch then
+                return
+            end
+
+            AutoRaidMoveBusy = false
+            AutoRaidMovingToIslandIndex = nil
+            if not AutoRaidEnabled or not IsCurrentGeneration() or not IsRaidActive() then
+                return
+            end
+
+            if CallOk and Moved then
+                AutoRaidCurrentIslandIndex = Marker.Index
+                AutoRaidCurrentIslandHadTargets = false
+                AutoRaidWaitingForSpawn = true
+                AutoRaidIslandWaitPosition = Destination
+                AutoRaidHeldPosition = Destination
+                AutoRaidMoveRetryAt = 0
+                Movement.HoldPosition(Destination)
+                SetStatus("Auto Raid • at " .. Marker.Name .. " • holding still while its wave spawns.")
+            else
+                AutoRaidMoveRetryAt = os.clock() + 1.5
+                AutoRaidHeldPosition = nil
+                HoldRaidCurrentPosition()
+                SetStatus("Auto Raid island movement failed: "
+                    .. tostring(CallOk and MoveError or Moved), true)
+            end
+        end)
+
+        return true
     end
 
     local function RunAutoRaidStep(Token)
@@ -1665,6 +1761,9 @@ return function(Context)
         if not EquipRaidFarmWeapon() then
             SetRaidNormalAttack(false)
             StopRaidCombatMovement()
+            if AutoRaidMoveBusy then
+                StopAutoRaidIslandMovement()
+            end
             HoldRaidCurrentPosition()
             SetStatus("Auto Raid • waiting for the selected Auto Farm weapon ("
                 .. tostring(Context.Config.FarmWeapon or "Melee") .. ").")
@@ -1673,39 +1772,97 @@ return function(Context)
         SetRaidNormalAttack(true)
 
         local Markers = GetRaidIslandMarkers()
-        local DesiredMarker = nil
+        local CurrentMarker = nil
         local Targets = {}
 
-        -- Raid markers may overlap in the player's 4,500-stud window. Checking
-        -- only Markers[1] can leave Auto Raid parked on a cleared island while
-        -- the next island already has living NPCs. Scan in Raid order (5 -> 1)
-        -- and select the first island that actually contains live targets.
-        for _, Marker in ipairs(Markers) do
-            local MarkerTargets = GetRaidEnemySnapshot(Marker.Position)
-            if #MarkerTargets > 0 then
-                DesiredMarker = Marker
-                Targets = MarkerTargets
-                break
+        if AutoRaidCurrentIslandIndex ~= nil then
+            for _, Marker in ipairs(Markers) do
+                if Marker.Index == AutoRaidCurrentIslandIndex then
+                    CurrentMarker = Marker
+                    break
+                end
             end
         end
 
-        if not DesiredMarker then
+        -- Only inspect the current stage. Do not skip an empty Island 2 just
+        -- because another marker happens to contain an NPC; the next stage must
+        -- first be entered so its proximity-triggered wave can spawn.
+        if CurrentMarker then
+            Targets = GetRaidEnemySnapshot(CurrentMarker.Position)
+        end
+
+        if not CurrentMarker or #Targets == 0 then
             StopRaidCombatMovement()
-            HoldRaidCurrentPosition()
-            SetStatus("Auto Raid • no living targets on active Island 1–5; holding the last position.")
+
+            if AutoRaidWaitingForSpawn then
+                HoldRaidPosition(AutoRaidIslandWaitPosition)
+                SetStatus("Auto Raid • Island " .. tostring(AutoRaidCurrentIslandIndex)
+                    .. " • waiting for its enemies to spawn.")
+                return
+            end
+
+            local NextMarker = nil
+            local NextIndex = 1
+            if AutoRaidCurrentIslandIndex == nil then
+                -- Start on Island 1 (or the first streamed Raid marker).
+                NextMarker = Markers[1]
+                NextIndex = NextMarker and NextMarker.Index or 1
+            elseif AutoRaidCurrentIslandHadTargets then
+                -- The wave on the current island has disappeared. Travel to the
+                -- next numbered marker even while its NPC folder is still empty.
+                NextIndex = AutoRaidCurrentIslandIndex + 1
+                for _, Marker in ipairs(Markers) do
+                    if Marker.Index == NextIndex then
+                        NextMarker = Marker
+                        break
+                    end
+                end
+            else
+                -- Defensive recovery when the current marker is known but staging
+                -- has not yet been completed (e.g. a streamed marker was replaced).
+                NextIndex = AutoRaidCurrentIslandIndex or 1
+                for _, Marker in ipairs(Markers) do
+                    if Marker.Index == NextIndex then
+                        NextMarker = Marker
+                        break
+                    end
+                end
+                if NextMarker then
+                    AutoRaidWaitingForSpawn = true
+                    AutoRaidIslandWaitPosition = NextMarker.Position
+                        + Vector3.new(0, RAID_FARM_HOVER_OFFSET, 0)
+                    HoldRaidPosition(AutoRaidIslandWaitPosition)
+                    SetStatus("Auto Raid • " .. NextMarker.Name .. " • waiting for its enemies to spawn.")
+                    return
+                end
+            end
+
+            if AutoRaidMoveBusy then
+                SetStatus("Auto Raid • moving to Island "
+                    .. tostring(AutoRaidMovingToIslandIndex or NextIndex)
+                    .. " so its wave can spawn.")
+                return
+            end
+
+            if NextMarker then
+                MoveToRaidIslandMarker(NextMarker, Token)
+            elseif NextIndex <= 5 then
+                HoldRaidCurrentPosition()
+                SetStatus("Auto Raid • waiting for the Island "
+                    .. tostring(NextIndex) .. " marker to stream in.")
+            else
+                HoldRaidCurrentPosition()
+                SetStatus("Auto Raid • all five islands cleared; holding for Raid completion.")
+            end
             return
         end
 
-        if AutoRaidCurrentIslandIndex ~= DesiredMarker.Index then
-            StopRaidCombatMovement()
-            AutoRaidCurrentIslandIndex = DesiredMarker.Index
-            AutoRaidMovingToIslandIndex = nil
-            SetStatus("Auto Raid • tracking " .. DesiredMarker.Name .. " with live targets.")
-        end
+        -- The current island has a live wave. Mark it as entered before combat so
+        -- that only its next numbered stage can be selected after it is cleared.
+        AutoRaidWaitingForSpawn = false
+        AutoRaidCurrentIslandHadTargets = true
+        AutoRaidIslandWaitPosition = nil
 
-        -- Only move toward real NPCs found around this island marker. When all
-        -- islands are between waves, retain the exact current position instead
-        -- of traveling to a fixed island-center hover waypoint.
         local RegularTargets = {}
         local DistantInstantTargets = {}
         local InstantKillAttempts = 0
@@ -1745,7 +1902,7 @@ return function(Context)
         if #MovementTargets == 0 then
             StopRaidCombatMovement()
             HoldRaidCurrentPosition()
-            SetStatus("Auto Raid • " .. DesiredMarker.Name
+            SetStatus("Auto Raid • " .. CurrentMarker.Name
                 .. " • no living targets; holding the last position. Instant Kill: "
                 .. tostring(InstantKillAttempts) .. ".")
             return
@@ -1779,6 +1936,8 @@ return function(Context)
             if os.clock() >= AutoRaidCombatMoveRetryAt then
                 AutoRaidCombatMoveBusy = true
                 AutoRaidCombatMovingTarget = Model
+                AutoRaidMovementOwned = true
+                AutoRaidHeldPosition = HoverPosition
                 local MoveEpoch = AutoRaidCombatMoveEpoch
 
                 task.spawn(function()
@@ -1798,11 +1957,14 @@ return function(Context)
                     if CallOk and Moved then
                         local ArrivalRoot = Movement.GetRoot()
                         if ArrivalRoot then
+                            AutoRaidHeldPosition = HoverPosition
                             Movement.HoldPosition(HoverPosition)
                         end
                         AutoRaidCombatMoveRetryAt = 0
                     else
                         AutoRaidCombatMoveRetryAt = os.clock() + 1.5
+                        AutoRaidHeldPosition = nil
+                        HoldRaidCurrentPosition()
                         SetStatus("Auto Raid combat movement failed: "
                             .. tostring(CallOk and MoveError or Moved), true)
                     end
@@ -1814,6 +1976,7 @@ return function(Context)
         end
 
         AutoRaidCombatMoveRetryAt = 0
+        AutoRaidHeldPosition = HoverPosition
         if Movement and type(Movement.HoldPosition) == "function" then
             Movement.HoldPosition(HoverPosition)
         end
@@ -1833,7 +1996,7 @@ return function(Context)
             )
         end
 
-        SetStatus("Auto Raid • " .. DesiredMarker.Name
+        SetStatus("Auto Raid • " .. CurrentMarker.Name
             .. " • normal mobs in FastAttack range: " .. tostring(#RegularTargets)
             .. " • Instant Kill attempted: " .. tostring(InstantKillAttempts) .. ".")
     end
@@ -1879,6 +2042,11 @@ return function(Context)
 
         AutoRaidMovingToIslandIndex = nil
         AutoRaidCurrentIslandIndex = nil
+        AutoRaidCurrentIslandHadTargets = false
+        AutoRaidWaitingForSpawn = false
+        AutoRaidIslandWaitPosition = nil
+        AutoRaidHeldPosition = nil
+        AutoRaidMoveBusy = false
         AutoRaidMoveRetryAt = 0
         RaidFlightHoldCaptured = false
         if IsRaidActive() then
@@ -2122,6 +2290,14 @@ return function(Context)
         AutoActivateToken = AutoActivateToken + 1
         AutoRaidEnabled = false
         AutoRaidToken = AutoRaidToken + 1
+        AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
+        AutoRaidMoveBusy = false
+        AutoRaidMovingToIslandIndex = nil
+        AutoRaidCurrentIslandIndex = nil
+        AutoRaidCurrentIslandHadTargets = false
+        AutoRaidWaitingForSpawn = false
+        AutoRaidIslandWaitPosition = nil
+        AutoRaidHeldPosition = nil
         State.RaidFruitPreparationBusy = false
         StopRaidCombatMovement()
         SetRaidNormalAttack(false)
@@ -2469,8 +2645,14 @@ return function(Context)
                 CacheRaidReturnPosition()
                 RaidSummonPendingUntil = 0
                 RaidFinishHandledAt = nil
+                AutoRaidMoveEpoch = AutoRaidMoveEpoch + 1
+                AutoRaidMoveBusy = false
                 AutoRaidMovingToIslandIndex = nil
                 AutoRaidCurrentIslandIndex = nil
+                AutoRaidCurrentIslandHadTargets = false
+                AutoRaidWaitingForSpawn = false
+                AutoRaidIslandWaitPosition = nil
+                AutoRaidHeldPosition = nil
 
                 PauseAutoFarmForRaid()
                 if AutoRaidEnabled then
