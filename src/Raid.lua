@@ -19,8 +19,9 @@ return function(Context)
     local RAID_ENEMY_MAX_DISTANCE = 1000
     local RAID_FARM_HOVER_OFFSET = 22
     local RAID_FARM_MOVE_SPEED = 220
-    local RAID_INSTANT_KILL_DISTANCE = 60
+    local RAID_INSTANT_KILL_DISTANCE = 1000
     local RAID_SPECIAL_MIN_MAX_HEALTH = 15000
+    local RAID_SPECIAL_TARGET_DWELL = 0.8
     local RAID_FARM_TOOL_RETRY_INTERVAL = 0.5
     local RAID_MOVE_SPEED = 180
     local RAID_WORK_INTERVAL = 0.2
@@ -149,6 +150,10 @@ return function(Context)
     local AutoRaidCombatMoveEpoch = 0
     local AutoRaidCombatMovingTarget = nil
     local AutoRaidCombatMoveRetryAt = 0
+    local AutoRaidSpecialTargetModel = nil
+    local AutoRaidSpecialTargetReachedAt = nil
+    local AutoRaidAttachToCurrentIsland = false
+    local RaidSpecialFreezeStates = setmetatable({}, { __mode = "k" })
     local RaidFarmTool = nil
     local RaidFarmToolCategory = nil
     local RaidFarmToolCharacter = nil
@@ -1046,7 +1051,10 @@ return function(Context)
                 local EnemyRoot = Model:FindFirstChild("HumanoidRootPart")
                     or Model.PrimaryPart
 
-                if Humanoid and Humanoid.Health > 0
+                local FreezeState = RaidSpecialFreezeStates[Model]
+                local IsTrackedSpecial = FreezeState ~= nil
+                    and FreezeState.Humanoid == Humanoid
+                if Humanoid and (Humanoid.Health > 0 or IsTrackedSpecial)
                     and EnemyRoot and EnemyRoot:IsA("BasePart")
                     and (EnemyRoot.Position - Origin).Magnitude <= RAID_ENEMY_MAX_DISTANCE then
                     local PlayerOffset = EnemyRoot.Position - Root.Position
@@ -1080,6 +1088,127 @@ return function(Context)
 
         local MaxHealth = tonumber(Humanoid.MaxHealth)
         return MaxHealth ~= nil and MaxHealth >= RAID_SPECIAL_MIN_MAX_HEALTH
+    end
+
+    -- Freeze attempts are local to this client. They immobilize the streamed
+    -- model for local presentation/target handling, but do not make the server
+    -- accept a kill or replicate Humanoid.Health.
+    local function FreezeRaidInstantKillTarget(Target)
+        local Model = Target and Target.Model
+        local Humanoid = Target and Target.Humanoid
+        local Root = Target and Target.Root
+        if not Model or not Humanoid or not Root
+            or not Humanoid.Parent or not Root.Parent then
+            return false
+        end
+
+        local FreezeState = RaidSpecialFreezeStates[Model]
+        if not FreezeState
+            or FreezeState.Humanoid ~= Humanoid
+            or FreezeState.Root ~= Root then
+            FreezeState = {
+                Humanoid = Humanoid,
+                Root = Root,
+                Health = Humanoid.Health,
+                WalkSpeed = Humanoid.WalkSpeed,
+                JumpPower = Humanoid.JumpPower,
+                JumpHeight = Humanoid.JumpHeight,
+                AutoRotate = Humanoid.AutoRotate,
+                PlatformStand = Humanoid.PlatformStand,
+                Anchored = Root.Anchored,
+            }
+            RaidSpecialFreezeStates[Model] = FreezeState
+        end
+
+        pcall(function()
+            Humanoid.WalkSpeed = 0
+            Humanoid.JumpPower = 0
+            Humanoid.JumpHeight = 0
+            Humanoid.AutoRotate = false
+            Humanoid.PlatformStand = true
+            Humanoid.Sit = false
+            Root.AssemblyLinearVelocity = Vector3.zero
+            Root.AssemblyAngularVelocity = Vector3.zero
+            Root.Anchored = true
+        end)
+        return true
+    end
+
+    local function RestoreRaidSpecialTargets()
+        for Model, FreezeState in pairs(RaidSpecialFreezeStates) do
+            if Model and Model.Parent == EnemyFolder then
+                local Humanoid = FreezeState.Humanoid
+                local Root = FreezeState.Root
+                if Humanoid and Humanoid.Parent then
+                    pcall(function()
+                        Humanoid.WalkSpeed = FreezeState.WalkSpeed
+                        Humanoid.JumpPower = FreezeState.JumpPower
+                        Humanoid.JumpHeight = FreezeState.JumpHeight
+                        Humanoid.AutoRotate = FreezeState.AutoRotate
+                        Humanoid.PlatformStand = FreezeState.PlatformStand
+                        if Humanoid.Health <= 0 then
+                            Humanoid.Health = math.max(1, tonumber(FreezeState.Health) or 1)
+                        end
+                    end)
+                end
+                if Root and Root.Parent then
+                    pcall(function()
+                        Root.Anchored = FreezeState.Anchored
+                    end)
+                end
+            end
+            RaidSpecialFreezeStates[Model] = nil
+        end
+        AutoRaidSpecialTargetModel = nil
+        AutoRaidSpecialTargetReachedAt = nil
+    end
+
+    local function SelectNextRaidSpecialTarget(Targets, Root)
+        if #Targets == 0 then
+            AutoRaidSpecialTargetModel = nil
+            AutoRaidSpecialTargetReachedAt = nil
+            return nil
+        end
+
+        table.sort(Targets, function(A, B)
+            return A.DistanceSquared < B.DistanceSquared
+        end)
+
+        local CurrentIndex = nil
+        for Index, Target in ipairs(Targets) do
+            if Target.Model == AutoRaidSpecialTargetModel then
+                CurrentIndex = Index
+                break
+            end
+        end
+
+        if not CurrentIndex then
+            AutoRaidSpecialTargetModel = Targets[1].Model
+            AutoRaidSpecialTargetReachedAt = nil
+            return Targets[1]
+        end
+
+        local CurrentTarget = Targets[CurrentIndex]
+        local HoverPosition = Vector3.new(
+            CurrentTarget.Root.Position.X,
+            CurrentTarget.Root.Position.Y + RAID_FARM_HOVER_OFFSET,
+            CurrentTarget.Root.Position.Z
+        )
+        if (Root.Position - HoverPosition).Magnitude <= 14 then
+            if not AutoRaidSpecialTargetReachedAt then
+                AutoRaidSpecialTargetReachedAt = os.clock()
+            elseif #Targets > 1
+                and os.clock() - AutoRaidSpecialTargetReachedAt >= RAID_SPECIAL_TARGET_DWELL then
+                local NextIndex = (CurrentIndex % #Targets) + 1
+                AutoRaidSpecialTargetModel = Targets[NextIndex].Model
+                AutoRaidSpecialTargetReachedAt = nil
+                return Targets[NextIndex]
+            end
+        else
+            AutoRaidSpecialTargetReachedAt = nil
+        end
+
+        return CurrentTarget
     end
 
     local function SetRaidNormalAttack(Enabled)
@@ -1241,6 +1370,19 @@ return function(Context)
             return false, "Auto Activate stopped before reaching the Raid area."
         end
 
+        -- The chip purchase itself is a remote request and needs no NPC travel.
+        -- If the summon ClickDetector is already streamed, skip the extra
+        -- staging tween and go directly to the actual button.
+        local ExistingDetector, ExistingButtonPosition, ExistingButtonPart = GetSummonClickDetector()
+        if ExistingDetector then
+            return true, {
+                Name = Approach.Name,
+                Detector = ExistingDetector,
+                ButtonPosition = ExistingButtonPosition,
+                ButtonPart = ExistingButtonPart,
+            }
+        end
+
         local Root = Movement.GetRoot()
         if not Root then
             return false, "Character root is unavailable."
@@ -1397,10 +1539,16 @@ return function(Context)
                     return false, ApproachOrError
                 end
 
-                local Detector, ButtonPosition, ButtonPart, DetectorError =
-                    WaitForSummonClickDetector(Token, ApproachOrError)
+                local Detector = ApproachOrError.Detector
+                local ButtonPosition = ApproachOrError.ButtonPosition
+                local ButtonPart = ApproachOrError.ButtonPart
                 if not Detector then
-                    return false, DetectorError
+                    local DetectorError
+                    Detector, ButtonPosition, ButtonPart, DetectorError =
+                        WaitForSummonClickDetector(Token, ApproachOrError)
+                    if not Detector then
+                        return false, DetectorError
+                    end
                 end
 
                 Root = Movement.GetRoot()
@@ -1621,6 +1769,8 @@ return function(Context)
         AutoRaidIslandWaitPosition = nil
         AutoRaidHeldPosition = nil
         AutoRaidMoveRetryAt = 0
+        AutoRaidAttachToCurrentIsland = false
+        RestoreRaidSpecialTargets()
         RaidFlightHoldCaptured = false
 
         if RaidExitPending then
@@ -1775,6 +1925,47 @@ return function(Context)
         local CurrentMarker = nil
         local Targets = {}
 
+        -- When Auto Raid is enabled after the Raid has already started, attach
+        -- to the marker nearest the player's current position instead of
+        -- unconditionally restarting at Island 1.
+        if AutoRaidAttachToCurrentIsland then
+            local NearestMarker = nil
+            for _, Marker in ipairs(Markers) do
+                if not NearestMarker or Marker.Distance < NearestMarker.Distance then
+                    NearestMarker = Marker
+                end
+            end
+
+            if not NearestMarker then
+                HoldRaidCurrentPosition()
+                SetStatus("Auto Raid • waiting for the current island markers to stream in.")
+                return
+            end
+
+            AutoRaidAttachToCurrentIsland = false
+            AutoRaidCurrentIslandIndex = NearestMarker.Index
+            local ExistingTargets = GetRaidEnemySnapshot(NearestMarker.Position)
+            AutoRaidCurrentIslandHadTargets = #ExistingTargets > 0
+            AutoRaidWaitingForSpawn = false
+            AutoRaidIslandWaitPosition = nil
+            AutoRaidHeldPosition = nil
+
+            if #ExistingTargets == 0 then
+                local StagePosition = NearestMarker.Position
+                    + Vector3.new(0, RAID_FARM_HOVER_OFFSET, 0)
+                if (Root.Position - StagePosition).Magnitude > 14 then
+                    MoveToRaidIslandMarker(NearestMarker, Token)
+                else
+                    AutoRaidWaitingForSpawn = true
+                    AutoRaidIslandWaitPosition = StagePosition
+                    HoldRaidPosition(StagePosition)
+                end
+                SetStatus("Auto Raid • resumed at nearest marker "
+                    .. NearestMarker.Name .. " • waiting for its wave.")
+                return
+            end
+        end
+
         if AutoRaidCurrentIslandIndex ~= nil then
             for _, Marker in ipairs(Markers) do
                 if Marker.Index == AutoRaidCurrentIslandIndex then
@@ -1872,14 +2063,20 @@ return function(Context)
             local Humanoid = Target.Humanoid
             local EnemyRoot = Target.Root
 
+            local FreezeState = RaidSpecialFreezeStates[Model]
+            local IsTrackedSpecial = FreezeState ~= nil
+                and FreezeState.Humanoid == Humanoid
             if Model.Parent == EnemyFolder
                 and Humanoid.Parent
-                and Humanoid.Health > 0
+                and (Humanoid.Health > 0 or IsTrackedSpecial)
                 and EnemyRoot and EnemyRoot.Parent then
                 local Offset = EnemyRoot.Position - Root.Position
                 Target.DistanceSquared = Offset:Dot(Offset)
 
                 if IsRaidInstantKillTarget(Target) then
+                    -- Freeze a special mob immediately when first observed, then
+                    -- retry the local Health write on every Raid worker pass.
+                    FreezeRaidInstantKillTarget(Target)
                     if Offset.Magnitude <= RAID_INSTANT_KILL_DISTANCE then
                         local Ok = pcall(function()
                             Humanoid.Health = 0
@@ -1887,9 +2084,10 @@ return function(Context)
                         if Ok then
                             InstantKillAttempts = InstantKillAttempts + 1
                         end
-                    else
-                        DistantInstantTargets[#DistantInstantTargets + 1] = Target
                     end
+                    -- Keep every special target in the movement rotation. This
+                    -- lets the player visit the next one when normal mobs are gone.
+                    DistantInstantTargets[#DistantInstantTargets + 1] = Target
                 else
                     RegularTargets[#RegularTargets + 1] = Target
                 end
@@ -1908,11 +2106,24 @@ return function(Context)
             return
         end
 
-        table.sort(MovementTargets, function(A, B)
-            return A.DistanceSquared < B.DistanceSquared
-        end)
-
-        local Target = MovementTargets[1]
+        local Target
+        if #RegularTargets > 0 then
+            table.sort(MovementTargets, function(A, B)
+                return A.DistanceSquared < B.DistanceSquared
+            end)
+            Target = MovementTargets[1]
+            AutoRaidSpecialTargetModel = nil
+            AutoRaidSpecialTargetReachedAt = nil
+        else
+            -- With no normal mobs left, orbit the special group in sequence.
+            -- Each target is revisited for repeated Instant Kill attempts before
+            -- moving on to the next one.
+            Target = SelectNextRaidSpecialTarget(MovementTargets, Root)
+        end
+        if not Target then
+            HoldRaidCurrentPosition()
+            return
+        end
         local Model = Target.Model
         local EnemyRoot = Target.Root
         if AutoRaidCombatMoveBusy and AutoRaidCombatMovingTarget ~= Model then
@@ -2030,6 +2241,7 @@ return function(Context)
         )
 
         if not AutoRaidEnabled then
+            AutoRaidAttachToCurrentIsland = false
             StopAutoRaidMovement()
             if not IsRaidActive() then
                 RestoreAutoFarmAfterRaid()
@@ -2048,6 +2260,9 @@ return function(Context)
         AutoRaidHeldPosition = nil
         AutoRaidMoveBusy = false
         AutoRaidMoveRetryAt = 0
+        AutoRaidSpecialTargetModel = nil
+        AutoRaidSpecialTargetReachedAt = nil
+        AutoRaidAttachToCurrentIsland = IsRaidActive()
         RaidFlightHoldCaptured = false
         if IsRaidActive() then
             PauseAutoFarmForRaid()
@@ -2298,6 +2513,8 @@ return function(Context)
         AutoRaidWaitingForSpawn = false
         AutoRaidIslandWaitPosition = nil
         AutoRaidHeldPosition = nil
+        AutoRaidAttachToCurrentIsland = false
+        RestoreRaidSpecialTargets()
         State.RaidFruitPreparationBusy = false
         StopRaidCombatMovement()
         SetRaidNormalAttack(false)
