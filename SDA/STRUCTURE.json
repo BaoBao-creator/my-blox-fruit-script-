@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261215-raid-special-targets-95; initializes feature modules independently and reports per-tab initialization failures.",
+  "main.lua": "Modular loader build 20261215-raid-special-targets-96; initializes feature modules independently and reports per-tab initialization failures.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 9, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, and Auto Store Fruit ON/OFF; reload increments Generation, stops Raid workers, and clears storage-operation coordination flags.",
@@ -32,7 +32,7 @@
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, Dijkstra route planning, anti-gravity and AlignPosition hover lifecycle; also damps linear/angular velocity after Raid Finished without pinning CFrame so server return teleport remains possible.",
-    "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; Raid nil-name mode gathers normal mobs across names and excludes Tanky/Boss/MaxHealth-special targets; direct PivotTo, position verification and Bring-only retry cooldown.",
+    "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; Raid nil-name mode gathers normal mobs across names and excludes Tanky/Boss/Master/MaxHealth-special targets; direct PivotTo, position verification and Bring-only retry cooldown.",
     "FastAttack.lua": "Preserves manual and AutoFarm target-name attack; independent RaidNormalAttackEnabled mode scans all living NPCs within AttackRange, filters Tanky/Boss/MaxHealth-special targets, and submits up to 10 normal mobs through RegisterAttack/RegisterHit.",
     "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover/rollback-aware movement, drives target-name FastAttack, pauses/resumes around Raid, and delegates Level 700+ progression to SeaUnlock. Flight is initialized and changed via its toggle setter; the polling worker never overrides temporary Raid/Auto Activate flight ownership.",
     "Settings.lua": "Provides farm weapon and Bring Distance controls plus a saved opt-in toggle for paid Submarine transportation routes.",
@@ -46,7 +46,7 @@
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo at 220 studs/s, with interruptible Teleport toggle and Dijkstra entrance route planning.",
     "Config": "Migrates and persists settings through version 9, including Auto Store Fruit; on reload, stops Raid workers and clears Raid/Auto Store coordination flags before stopping Misc, Movement, and Noclip.",
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
-    "FastAttack": "Runs for AutoFarmTargetName or the independent RaidNormalAttackEnabled flag; Raid mode continuously batches up to 10 normal NPCs of any name in AttackRange while excluding Tanky/Boss/MaxHealth-special targets.",
+    "FastAttack": "Runs for AutoFarmTargetName or the independent RaidNormalAttackEnabled flag; Raid mode continuously batches up to 10 normal NPCs of any name in AttackRange while excluding Tanky/Boss/Master/MaxHealth-special targets.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, delegates Level 700+ progression to SeaUnlock, and does not poll/rewrite flight state while paused so temporary Raid/Auto Activate anti-gravity is preserved.",
     "Raid.lua": "Raid tab: remote-only chip purchase; Auto Activate goes straight to an already-streamed summon ClickDetector and uses the Sea-specific waypoint only to stream it when absent. Auto Raid starts at Island 1 on a fresh Raid; when enabled mid-Raid, it prefers the marker with the largest live-target snapshot (ties by player distance), falling back to the nearest streamed marker if no live wave is visible. Group-2 Tanky/Boss/Master/MaxHealth-special targets are locally immobilized, requiring the freeze to persist across one 0.2-second worker interval before Health=0 is attempted and receive repeated local Health=0 attempts within 1,000 studs; after group 1 clears, movement rotates through group-2 targets. Local freeze/Health writes do not prove server kill credit. Auto Raid OFF restores local target state and releases movement/hover/flight.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261215-raid-special-targets-95; Auto Raid advances sequentially during normal startup and attaches to the live-wave marker (nearest-marker fallback) when enabled during an active Raid.",
+  "main": "Modular loader build 20261215-raid-special-targets-96; Auto Raid advances sequentially during normal startup and attaches to the live-wave marker (nearest-marker fallback) when enabled during an active Raid.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
