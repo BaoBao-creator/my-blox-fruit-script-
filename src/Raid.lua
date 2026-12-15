@@ -1940,60 +1940,43 @@ return function(Context)
         local CurrentMarker = nil
         local Targets = {}
 
-        -- When Auto Raid is enabled after the Raid has already started, attach
-        -- to the marker nearest the player's current position instead of
-        -- unconditionally restarting at Island 1.
+        -- Raid markers are streamed/created as each previous island is cleared.
+        -- Therefore the highest numbered marker currently available is the
+        -- active stage when Auto Raid is enabled mid-session.
         if AutoRaidAttachToCurrentIsland then
-            local NearestMarker = nil
-            local ActiveMarker = nil
-            local ActiveMarkerTargets = nil
+            local LatestMarker = nil
             for _, Marker in ipairs(Markers) do
-                if not NearestMarker or Marker.Distance < NearestMarker.Distance then
-                    NearestMarker = Marker
-                end
-
-                -- A live wave is stronger evidence of the current Raid stage
-                -- than proximity alone (the player may have respawned elsewhere).
-                local MarkerTargets = GetRaidEnemySnapshot(Marker.Position)
-                if #MarkerTargets > 0
-                    and (not ActiveMarkerTargets
-                        or #MarkerTargets > #ActiveMarkerTargets
-                        or (#MarkerTargets == #ActiveMarkerTargets
-                            and Marker.Distance < ActiveMarker.Distance)) then
-                    ActiveMarker = Marker
-                    ActiveMarkerTargets = MarkerTargets
+                if not LatestMarker or Marker.Index > LatestMarker.Index then
+                    LatestMarker = Marker
                 end
             end
-            NearestMarker = ActiveMarker or NearestMarker
 
-            if not NearestMarker then
+            if not LatestMarker then
                 HoldRaidCurrentPosition()
-                SetStatus("Auto Raid • waiting for the current island markers to stream in.")
+                SetStatus("Auto Raid • waiting for the current island marker to stream in.")
                 return
             end
 
             AutoRaidAttachToCurrentIsland = false
-            AutoRaidCurrentIslandIndex = NearestMarker.Index
-            local ExistingTargets = ActiveMarker == NearestMarker
-                and ActiveMarkerTargets
-                or GetRaidEnemySnapshot(NearestMarker.Position)
+            AutoRaidCurrentIslandIndex = LatestMarker.Index
+            local ExistingTargets = GetRaidEnemySnapshot(LatestMarker.Position)
             AutoRaidCurrentIslandHadTargets = #ExistingTargets > 0
             AutoRaidWaitingForSpawn = false
             AutoRaidIslandWaitPosition = nil
             AutoRaidHeldPosition = nil
 
             if #ExistingTargets == 0 then
-                local StagePosition = NearestMarker.Position
+                local StagePosition = LatestMarker.Position
                     + Vector3.new(0, RAID_FARM_HOVER_OFFSET, 0)
                 if (Root.Position - StagePosition).Magnitude > 14 then
-                    MoveToRaidIslandMarker(NearestMarker, Token)
+                    MoveToRaidIslandMarker(LatestMarker, Token)
                 else
                     AutoRaidWaitingForSpawn = true
                     AutoRaidIslandWaitPosition = StagePosition
                     HoldRaidPosition(StagePosition)
                 end
-                SetStatus("Auto Raid • resumed at nearest marker "
-                    .. NearestMarker.Name .. " • waiting for its wave.")
+                SetStatus("Auto Raid • resumed at latest available marker "
+                    .. LatestMarker.Name .. " • waiting for its wave.")
                 return
             end
         end
