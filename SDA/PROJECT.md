@@ -59,7 +59,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 
 ## Loader lifecycle and safe reload
-20261214-raid-combat-fastattack-batch-hold-89
+20261215-raid-special-targets-94
 - Feature initializers run independently under protected calls. Failures are retained in `getgenv().BloxFruitInitErrors` / `BloxFruitInitStatus` and displayed on the affected Farm, Raid, or Fruit page; a Fruit Storage failure no longer prevents Raid or Auto Farm UI initialization.
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
 - `Config.lua` flushes pending settings before reading the saved file, increments `State.Generation` to invalidate old worker loops, calls `State.StopRaid` to cancel Raid workers, clears the Raid/Auto Store storage-operation coordination flags and `State.SetAutoFarmEnabled`, then calls `State.StopMisc` / `State.StopMovement` / `State.StopNoclip` and disconnects tracked connections before the new UI/runtime is initialized.
