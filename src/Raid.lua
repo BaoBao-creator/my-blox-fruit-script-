@@ -1082,7 +1082,7 @@ return function(Context)
 
         local Name = string.lower(tostring(Model.Name or ""))
         if Name:match("^tanky%s+") or Name:find("boss", 1, true)
-            or Name:find(" master", 1, true) then
+            or Name:find("master", 1, true) then
             return true
         end
 
@@ -1532,8 +1532,8 @@ return function(Context)
 
                 PauseAutoFarmForRaid()
 
-                -- First fly to the actual Raid hub for this Sea. Only then look
-                -- for the streamed summon button; do not require it from far away.
+                -- Prefer an already-streamed ClickDetector and travel straight to
+                -- the button. The area waypoint is only a streaming fallback.
                 local ReachedArea, ApproachOrError = MoveToRaidSummonArea(Token)
                 if not ReachedArea then
                     return false, ApproachOrError
