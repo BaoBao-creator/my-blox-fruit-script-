@@ -1116,8 +1116,23 @@ return function(Context)
                 AutoRotate = Humanoid.AutoRotate,
                 PlatformStand = Humanoid.PlatformStand,
                 Anchored = Root.Anchored,
+                FreezeStartedAt = os.clock(),
+                FreezeConfirmed = false,
             }
             RaidSpecialFreezeStates[Model] = FreezeState
+        end
+
+        -- Confirm that the local lock survived at least one worker interval
+        -- before attempting the local Health write.
+        local FrozenBeforeRefresh = Root.Anchored == true
+            and Humanoid.WalkSpeed == 0
+            and Humanoid.JumpPower == 0
+            and Humanoid.JumpHeight == 0
+            and Humanoid.PlatformStand == true
+        if not FreezeState.FreezeConfirmed
+            and FrozenBeforeRefresh
+            and os.clock() - FreezeState.FreezeStartedAt >= RAID_WORK_INTERVAL then
+            FreezeState.FreezeConfirmed = true
         end
 
         pcall(function()
@@ -1131,7 +1146,7 @@ return function(Context)
             Root.AssemblyAngularVelocity = Vector3.zero
             Root.Anchored = true
         end)
-        return true
+        return FreezeState.FreezeConfirmed == true
     end
 
     local function RestoreRaidSpecialTargets()
@@ -2093,8 +2108,8 @@ return function(Context)
                 if IsRaidInstantKillTarget(Target) then
                     -- Freeze a special mob immediately when first observed, then
                     -- retry the local Health write on every Raid worker pass.
-                    FreezeRaidInstantKillTarget(Target)
-                    if Offset.Magnitude <= RAID_INSTANT_KILL_DISTANCE then
+                    local FreezeConfirmed = FreezeRaidInstantKillTarget(Target)
+                    if FreezeConfirmed and Offset.Magnitude <= RAID_INSTANT_KILL_DISTANCE then
                         local Ok = pcall(function()
                             Humanoid.Health = 0
                         end)
