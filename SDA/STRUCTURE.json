@@ -24,7 +24,7 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261215-raid-special-targets-94; initializes feature modules independently and reports per-tab initialization failures.",
+  "main.lua": "Modular loader build 20261215-raid-special-targets-95; initializes feature modules independently and reports per-tab initialization failures.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
     "Config.lua": "Migrates and persists settings through version 9, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, and Auto Store Fruit ON/OFF; reload increments Generation, stops Raid workers, and clears storage-operation coordination flags.",
@@ -48,7 +48,7 @@
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
     "FastAttack": "Runs for AutoFarmTargetName or the independent RaidNormalAttackEnabled flag; Raid mode continuously batches up to 10 normal NPCs of any name in AttackRange while excluding Tanky/Boss/MaxHealth-special targets.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, delegates Level 700+ progression to SeaUnlock, and does not poll/rewrite flight state while paused so temporary Raid/Auto Activate anti-gravity is preserved.",
-    "Raid.lua": "Raid tab: remote-only chip purchase; Auto Activate goes straight to an already-streamed summon ClickDetector and uses the Sea-specific waypoint only to stream it when absent. Auto Raid starts at Island 1 on a fresh Raid; when enabled mid-Raid, it prefers the marker with the largest live-target snapshot (ties by player distance), falling back to the nearest streamed marker if no live wave is visible. Group-2 Tanky/Boss/Master/MaxHealth-special targets are locally immobilized and receive repeated local Health=0 attempts within 1,000 studs; after group 1 clears, movement rotates through group-2 targets. Local freeze/Health writes do not prove server kill credit. Auto Raid OFF restores local target state and releases movement/hover/flight.",
+    "Raid.lua": "Raid tab: remote-only chip purchase; Auto Activate goes straight to an already-streamed summon ClickDetector and uses the Sea-specific waypoint only to stream it when absent. Auto Raid starts at Island 1 on a fresh Raid; when enabled mid-Raid, it prefers the marker with the largest live-target snapshot (ties by player distance), falling back to the nearest streamed marker if no live wave is visible. Group-2 Tanky/Boss/Master/MaxHealth-special targets are locally immobilized, requiring the freeze to persist across one 0.2-second worker interval before Health=0 is attempted and receive repeated local Health=0 attempts within 1,000 studs; after group 1 clears, movement rotates through group-2 targets. Local freeze/Health writes do not prove server kill credit. Auto Raid OFF restores local target state and releases movement/hover/flight.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
     "Raid": "Session-only Auto Activate, Auto Raid and Auto Awaken. Mid-Raid activation chooses the streamed island marker with the strongest live-wave evidence, then falls back to the nearest marker. Group 2 receives local freeze and repeated 1,000-stud Health=0 attempts; after group 1 clears, movement rotates through special targets. Chip activation uses the streamed ClickDetector directly when available, falling back to the Sea-specific streaming waypoint. Client-side health changes do not confirm server kills."
   },
@@ -89,7 +89,7 @@
       }
     }
   },
-  "main": "Modular loader build 20261215-raid-special-targets-94; Auto Raid advances sequentially during normal startup and attaches to the live-wave marker (nearest-marker fallback) when enabled during an active Raid.",
+  "main": "Modular loader build 20261215-raid-special-targets-95; Auto Raid advances sequentially during normal startup and attaches to the live-wave marker (nearest-marker fallback) when enabled during an active Raid.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
@@ -106,5 +106,5 @@
     }
   },
   "Config": "Migrates and persists settings through version 9, including Auto Store Fruit and Raid selection/Trade Maxed Fruits/Auto Buy Chip preferences plus Beli cooldown; on reload, stops workers and clears temporary storage coordination state.",
-  "Raid.lua": "Raid UI, remote chip purchase and Auto Store coordination; direct-to-streamed-button activation with fallback, active-wave-first mid-Raid attachment (nearest-marker fallback), locally frozen group-2 targets with repeated 1,000-stud Health=0 attempts, and rotating special-target movement after group 1 is clear. Local kill attempts are not server confirmation; stopping Auto Raid restores local target state."
+  "Raid.lua": "Raid UI, remote chip purchase and Auto Store coordination; direct-to-streamed-button activation with fallback, active-wave-first mid-Raid attachment (nearest-marker fallback), locally frozen/checked group-2 targets with repeated 1,000-stud Health=0 attempts, and rotating special-target movement after group 1 is clear. Local kill attempts are not server confirmation; stopping Auto Raid restores local target state."
 }
