@@ -1930,11 +1930,26 @@ return function(Context)
         -- unconditionally restarting at Island 1.
         if AutoRaidAttachToCurrentIsland then
             local NearestMarker = nil
+            local ActiveMarker = nil
+            local ActiveMarkerTargets = nil
             for _, Marker in ipairs(Markers) do
                 if not NearestMarker or Marker.Distance < NearestMarker.Distance then
                     NearestMarker = Marker
                 end
+
+                -- A live wave is stronger evidence of the current Raid stage
+                -- than proximity alone (the player may have respawned elsewhere).
+                local MarkerTargets = GetRaidEnemySnapshot(Marker.Position)
+                if #MarkerTargets > 0
+                    and (not ActiveMarkerTargets
+                        or #MarkerTargets > #ActiveMarkerTargets
+                        or (#MarkerTargets == #ActiveMarkerTargets
+                            and Marker.Distance < ActiveMarker.Distance)) then
+                    ActiveMarker = Marker
+                    ActiveMarkerTargets = MarkerTargets
+                end
             end
+            NearestMarker = ActiveMarker or NearestMarker
 
             if not NearestMarker then
                 HoldRaidCurrentPosition()
@@ -1944,7 +1959,9 @@ return function(Context)
 
             AutoRaidAttachToCurrentIsland = false
             AutoRaidCurrentIslandIndex = NearestMarker.Index
-            local ExistingTargets = GetRaidEnemySnapshot(NearestMarker.Position)
+            local ExistingTargets = ActiveMarker == NearestMarker
+                and ActiveMarkerTargets
+                or GetRaidEnemySnapshot(NearestMarker.Position)
             AutoRaidCurrentIslandHadTargets = #ExistingTargets > 0
             AutoRaidWaitingForSpawn = false
             AutoRaidIslandWaitPosition = nil
