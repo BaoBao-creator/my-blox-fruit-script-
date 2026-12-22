@@ -152,7 +152,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Movement.lua` — cancellable linear TweenService CFrame travel preserving requested Y, rollback-aware retries, immediate `AlignPosition` arrival hold for HoldAfter moves, and Dijkstra route planning across Touch, MeleePortal, Remote, and Submarine gates. It includes the measured Tiki-to-Submerged entry plus all 15 Submerged Worker exits; paid exits are opt-in through Settings.
 - `Teleport.lua` — Sea-aware island dropdown; every island, including Submerged Island, uses shared `Movement.MoveTo`. Submerged Island delegates its Tiki Outpost entrance shortcut to the shared Movement route planner.
 - `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
-`Bring.lua` — brings at most one secondary NPC beside the hover anchor when fewer than two eligible targets are already within AttackRange; checks position persistence after 0.4 seconds and applies a 2-second cooldown to a rejected NPC.
+- `Bring.lua` — brings at most one secondary NPC beside the hover anchor when fewer than two eligible targets are already within AttackRange; checks position persistence after 0.4 seconds and applies a 2-second cooldown to a rejected NPC.
 - `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, Sea 2 unlock takeover, and farm orchestration.
 - `SeaUnlock.lua` — Level 700+ Sea 1 progression via Military Detective, Key/UseKey, Ice Admiral, Detective report, and Experienced Captain; validates the server `UsedKey` / `KilledIceBoss` flags and queues Auto Farm resumption after the sea transfer when the executor supports it.
 - `Settings.lua` — farm weapon, Bring Distance, and the opt-in paid Submarine route toggle.
@@ -160,7 +160,7 @@ The executor must support `readfile` and `writefile` for persistence. Without th
 - `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
 - `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, cooldown-aware Auto Random Fruit, persistent event-driven Auto Store Fruit with a periodic inventory fallback, and reusable storage inventory/store/load helpers.
 - `Raid.lua` — compact overlapping Raid/Fruit dropdowns, remote chip purchase, direct-to-streamed-button Auto Activate with a streaming fallback, highest-available-island resume during an active Raid, group-2 local freeze/1,000-stud repeated Instant Kill attempts and rotating special-target movement, plus session-only Auto Raid / Auto Awaken.
-`FastAttack.lua` — target-name-driven quest hits and manual standalone attack for at most two living in-range targets.
+- `FastAttack.lua` — target-name-driven quest hits and manual standalone attack for at most two living in-range targets.
 - The previous Raid controller and its pre-extraction integration snapshots are preserved under archive/raid-legacy/; they are not loaded by main.lua.
 - `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
 - `AutoStat.lua` — stat allocation on the Misc page.
