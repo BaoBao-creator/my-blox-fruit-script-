@@ -2216,8 +2216,8 @@ return function(Context)
             Bring.Bring(
                 nil,
                 Model,
-                Context.Config.FarmBringDistance or 200,
-                9,
+                Context.Config.FarmBringDistance or 125,
+                1,
                 Context.Config.AttackRange or 60
             )
         end

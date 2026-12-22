@@ -8,9 +8,9 @@
       "src/AutoFarm.lua": "CORE",
       "src/SeaUnlock.lua": "CORE",
       "src/QuestData.lua": "CORE",
-      "src/FastAttack.lua": "Preserves manual and AutoFarm name-filtered attack; separate Raid mode scans all living NPCs in AttackRange, excludes Tanky/Boss/MaxHealth-special targets, and submits up to 10 normal mobs through RegisterAttack/RegisterHit.",
+      "src/FastAttack.lua": "CORE",
       "src/Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, Dijkstra routes, anti-gravity and AlignPosition hover; adds post-Raid zero-velocity/angular-velocity stabilization that does not pin CFrame during return teleport.",
-      "src/Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; Raid nil-name mode gathers all normal mobs across names and excludes Tanky/Boss/MaxHealth-special targets; direct PivotTo, position verification and Bring-only retry cooldown.",
+      "src/Bring.lua": "CORE",
       "src/EnemyUtils.lua": "CORE",
       "archive": "LOW_PRIORITY",
       "SDA/TASK/ARCHIVE": "LOW_PRIORITY",
@@ -24,16 +24,16 @@
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261215-raid-special-targets-97; initializes feature modules independently and reports per-tab initialization failures.",
+  "main.lua": "Modular loader build 20261222-bring-single-target-98; initializes the modular features with updated single-secondary-target Bring and two-target FastAttack.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
   "src": {
-    "Config.lua": "Migrates and persists settings through version 9, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, and Auto Store Fruit ON/OFF; reload increments Generation, stops Raid workers, and clears storage-operation coordination flags.",
+    "Config.lua": "Migrates and persists settings through version 10, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, Auto Store Fruit ON/OFF, and migration of the old 200-stud Bring default to 125.",
     "UI.lua": "Builds the resizable control window with a Raid page for Normal chip preparation, separate session-only Auto Activate / Auto Raid / Auto Awaken toggles, and status including summon target diagnostics; pages remain clipped and vertically scrollable.",
     "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
     "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
     "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, Dijkstra route planning, anti-gravity and AlignPosition hover lifecycle; also damps linear/angular velocity after Raid Finished without pinning CFrame so server return teleport remains possible.",
-    "Bring.lua": "Solves player-centered destinations inside each NPC's spawn-sphere/AttackRange intersection; Raid nil-name mode gathers normal mobs across names and excludes Tanky/Boss/Master/MaxHealth-special targets; direct PivotTo, position verification and Bring-only retry cooldown.",
-    "FastAttack.lua": "Preserves manual and AutoFarm target-name attack; independent RaidNormalAttackEnabled mode scans all living NPCs within AttackRange, filters Tanky/Boss/MaxHealth-special targets, and submits up to 10 normal mobs through RegisterAttack/RegisterHit.",
+    "Bring.lua": "Brings at most one secondary NPC beside the hover anchor when fewer than two eligible targets are in AttackRange; validates the spawn/attack-sphere intersection and ground, verifies PivotTo after 0.4 seconds, and cools down a rolled-back NPC for 2 seconds.",
+    "FastAttack.lua": "Preserves manual and AutoFarm name-filtered attack; Raid mode scans all names, excludes special targets, and submits at most two normal mobs through RegisterAttack/RegisterHit.",
     "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover/rollback-aware movement, drives target-name FastAttack, pauses/resumes around Raid, and delegates Level 700+ progression to SeaUnlock. Flight is initialized and changed via its toggle setter; the polling worker never overrides temporary Raid/Auto Activate flight ownership.",
     "Settings.lua": "Provides farm weapon and Bring Distance controls plus a saved opt-in toggle for paid Submarine transportation routes.",
     "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; uses 240-stud/s Tween travel and queues Auto Farm resume after transfer when supported.",
@@ -44,9 +44,9 @@
     "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
     "Fruit.lua": "Provides Zioles Gacha, Auto Random Fruit, and persistent event-driven Auto Store; storage work yields while Raid fruit preparation is active. Exposes Context.FruitStorage inventory/carried-fruit/StoreFruit/LoadFruit helpers plus StorageReady and StorageError.",
     "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo at 220 studs/s, with interruptible Teleport toggle and Dijkstra entrance route planning.",
-    "Config": "Migrates and persists settings through version 9, including Auto Store Fruit; on reload, stops Raid workers and clears Raid/Auto Store coordination flags before stopping Misc, Movement, and Noclip.",
+    "Config": "Migrates and persists settings through version 10, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, Auto Store Fruit ON/OFF, and migration of the old 200-stud Bring default to 125.",
     "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
-    "FastAttack": "Runs for AutoFarmTargetName or the independent RaidNormalAttackEnabled flag; Raid mode continuously batches up to 10 normal NPCs of any name in AttackRange while excluding Tanky/Boss/Master/MaxHealth-special targets.",
+    "FastAttack": "Runs for AutoFarmTargetName or independent RaidNormalAttackEnabled; both modes submit at most two living in-range targets, with Raid excluding special targets.",
     "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, delegates Level 700+ progression to SeaUnlock, and does not poll/rewrite flight state while paused so temporary Raid/Auto Activate anti-gravity is preserved.",
     "Raid.lua": "Raid tab: remote-only chip purchase; Auto Activate goes straight to an already-streamed summon ClickDetector and uses the Sea-specific waypoint only to stream it when absent. Auto Raid starts at Island 1 on a fresh Raid; when enabled mid-Raid, it selects the highest-numbered streamed island marker because later island markers appear only after previous islands are cleared. Group-2 Tanky/Boss/Master/MaxHealth-special targets are locally immobilized, requiring the freeze to persist across one 0.2-second worker interval before Health=0 is attempted, then attempts repeat within 1,000 studs. After group 1 clears, movement rotates through group-2 targets. Local freeze/Health writes do not prove server kill credit. Auto Raid OFF restores local target state and releases movement/hover/flight.",
     "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
@@ -105,6 +105,6 @@
       }
     }
   },
-  "Config": "Migrates and persists settings through version 9, including Auto Store Fruit and Raid selection/Trade Maxed Fruits/Auto Buy Chip preferences plus Beli cooldown; on reload, stops workers and clears temporary storage coordination state.",
+  "Config": "Migrates and persists settings through version 10, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, Auto Store Fruit ON/OFF, and migration of the old 200-stud Bring default to 125.",
   "Raid.lua": "Raid UI, remote chip purchase and Auto Store coordination; direct-to-streamed-button activation with fallback, highest-available-island mid-Raid attachment, locally frozen/checked group-2 targets with repeated 1,000-stud Health=0 attempts, and rotating special-target movement after group 1 is clear. Local kill attempts are not server confirmation; stopping Auto Raid restores local target state."
 }

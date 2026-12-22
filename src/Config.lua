@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 9
+    local SETTINGS_VERSION = 10
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -25,7 +25,7 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 through 8 remain readable; version 9 adds persistent Auto Store Fruit.
+        -- Versions 1 through 9 remain readable; version 10 updates the Bring default.
         if not DecodeSuccess or type(Data) ~= "table"
             or type(Data.Version) ~= "number"
             or Data.Version < 1 or Data.Version > SETTINGS_VERSION
@@ -69,9 +69,12 @@ return function(Env)
         end
         if SavedSettings.FarmBringDistance ~= nil then
             local SavedDistance = tonumber(SavedSettings.FarmBringDistance)
-            -- 300 was the old default. Move that default to 200, but preserve custom values.
+            -- Earlier files used 300, then 200 as defaults; migrate those defaults to 125.
             if SavedSettings.Version < 4 and SavedDistance == 300 then
                 SavedDistance = 200
+            end
+            if SavedSettings.Version < SETTINGS_VERSION and SavedDistance == 200 then
+                SavedDistance = 125
             end
             Config.FarmBringDistance = SavedDistance
         end
@@ -137,7 +140,7 @@ return function(Env)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
     Config.FarmWeapon = ValidFarmWeapons[Config.FarmWeapon] and Config.FarmWeapon or "Melee"
     Config.FarmBringDistance = math.clamp(
-        math.floor((tonumber(Config.FarmBringDistance) or 200) / 10 + 0.5) * 10,
+        math.floor((tonumber(Config.FarmBringDistance) or 125) / 10 + 0.5) * 10,
         30,
         1000
     )

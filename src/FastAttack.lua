@@ -15,7 +15,7 @@ return function(Context)
     local Colors = UI.Colors
     local Page = UI.FastAttackPage
 
-    local MAX_TARGETS_PER_HIT = 10
+    local MAX_TARGETS_PER_HIT = 2
     local function HasAutoFarmTarget()
         return State.RaidNormalAttackEnabled == true
             or (type(State.AutoFarmTargetName) == "string" and State.AutoFarmTargetName ~= "")

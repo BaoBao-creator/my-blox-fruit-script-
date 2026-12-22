@@ -1,4 +1,4 @@
--- Blox Fruits | Ground-aware Cluster Bring
+-- Blox Fruits | Single-secondary-target Bring
 
 return function(Context)
     local Enemies = Context.Enemies
@@ -6,16 +6,17 @@ return function(Context)
     local LocalPlayer = Context.LocalPlayer
     local EnemyUtils = Context.EnemyUtils
 
-    -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
+    -- The hovered anchor plus one brought NPC fills the two-target attack limit.
     local FIRST_SEEN_DELAY = 0.25
     local BRING_INTERVAL = 0.25
-    local VERIFY_DELAY = 0.65
-    local BRING_RETRY_COOLDOWN = 1.0
-    local MAX_MOVES_PER_PASS = 4
+    local VERIFY_DELAY = 0.4
+    local BRING_RETRY_COOLDOWN = 2.0
+    local MAX_MOVES_PER_PASS = 1
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local DESTINATION_TOLERANCE = 7
     local VERIFY_TOLERANCE = 7
-    local MAX_GROUP_TARGETS = 9
+    local MAX_GROUP_TARGETS = 1
+    local MAX_ACTIVE_ATTACK_TARGETS = 2
     local MAX_SLOT_GROUND_PROBES = 3
     local ATTACK_RANGE_MARGIN = 2
     local SPAWN_GROUND_RETRY_INTERVAL = 3
@@ -28,6 +29,7 @@ return function(Context)
     end)
 
     local LastBringAt = 0
+    local PendingBringModel = nil
 
     -- Weak model keys avoid retaining NPC instances after they are removed.
     local FirstSeenAt = setmetatable({}, { __mode = "k" })
@@ -449,9 +451,11 @@ return function(Context)
 
         local RemainingDistance = (Root.Position - Pending.Destination).Magnitude
         local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
+        local ReturnedToStart = Pending.StartPosition ~= nil
+            and (Root.Position - Pending.StartPosition).Magnitude <= VERIFY_TOLERANCE
 
         -- A failed server reconciliation blocks only another Bring attempt.
-        if not ReachedStep then
+        if not ReachedStep or ReturnedToStart then
             FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
             ReleaseSlot(Model)
             return false
@@ -499,31 +503,52 @@ return function(Context)
 
         LastBringAt = Now
 
-        local SpawnSphereRadius = math.clamp(tonumber(ConfiguredSphereRadius) or 200, 30, 1000)
+        local SpawnSphereRadius = math.clamp(tonumber(ConfiguredSphereRadius) or 125, 30, 1000)
         local AttackRange = math.clamp(tonumber(ConfiguredAttackRange) or 60, 55, 65)
-        local TargetLimit = math.clamp(
-            math.floor(tonumber(MaxTargets) or MAX_GROUP_TARGETS),
-            1,
-            MAX_GROUP_TARGETS
-        )
+        local TargetLimit = 1
 
         -- Match FastAttack:GetTargets exactly: its range is measured from the
         -- player's current HumanoidRootPart, not from the anchor's spawn point.
         local AttackOrigin = AttackRoot.Position
-        UpdateGroundFilter()
+        if (AnchorRoot.Position - AttackOrigin).Magnitude > AttackRange then
+            return 0
+        end
 
+        -- Finish the previous move before selecting another NPC. This prevents
+        -- overlapping moves while the server is reconciling the last PivotTo.
+        if PendingBringModel then
+            local PreviousModel = PendingBringModel
+            local PreviousRoot = GetRoot(PreviousModel)
+            if PreviousRoot and PreviousRoot.Parent then
+                if VerifyPreviousMove(PreviousModel, PreviousRoot, Now) then
+                    return 0
+                end
+            else
+                PendingMoves[PreviousModel] = nil
+                ReleaseSlot(PreviousModel)
+            end
+            PendingBringModel = nil
+        end
+
+        -- The hovered anchor already occupies one attack slot. Bring stops as
+        -- soon as a second eligible target is inside FastAttack's real range.
+        local InRangeCount = 0
+        for _, Target in ipairs(EnemyUtils.GetTargets(AttackOrigin, AttackRange, nil, Name)) do
+            if Name ~= nil or not IsRaidSpecialModel(Target.Model) then
+                InRangeCount = InRangeCount + 1
+                if InRangeCount >= MAX_ACTIVE_ATTACK_TARGETS then
+                    return 0
+                end
+            end
+        end
+
+        UpdateGroundFilter()
         local AttackGround = GetGroundAt(AttackOrigin, AttackOrigin.Y)
         if not AttackGround then
             return 0
         end
 
-        -- The anchor remains the first attack target. Other NPCs are spread
-        -- around the player inside the actual attack sphere.
-        -- until the same position verification completes; never filter its hits.
-        if PendingMoves[Anchor] then
-            VerifyPreviousMove(Anchor, AnchorRoot, Now)
-        else
-        end
+        -- The anchor is already attackable; it does not consume a Bring slot.
         ReleaseSlot(Anchor)
         CleanupSlots(Name)
 
@@ -645,11 +670,13 @@ return function(Context)
                                     local MovedAt = os.clock()
                                     PendingMoves[Model] = {
                                         At = MovedAt,
+                                        StartPosition = StartPosition,
                                         SpawnOrigin = SpawnOrigin,
                                         StartTargetDistance = MoveDistance,
                                         Destination = Destination,
                                         StepDistance = MoveDistance,
                                     }
+                                    PendingBringModel = Model
                                     LastMovedAt[Model] = MovedAt
                                     Moved = Moved + 1
                                 else

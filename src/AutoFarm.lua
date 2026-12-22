@@ -892,8 +892,8 @@ return function(Context)
             Bring.Bring(
                 Target.Mob,
                 Mob,
-                Config.FarmBringDistance or 200,
-                9,
+                Config.FarmBringDistance or 125,
+                1,
                 Config.AttackRange or 60
             )
         end
