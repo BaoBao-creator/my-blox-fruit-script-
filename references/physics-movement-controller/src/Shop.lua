@@ -1,5 +1,5 @@
 -- Blox Fruits | Shop
--- Shop actions invoke their configured server remotes directly.
+-- Add future shop categories by appending another group to ShopGroups.
 
 return function(Context)
     local CommF = Context.CommF
@@ -11,35 +11,6 @@ return function(Context)
     local Colors = UI.Colors
     local Page = UI.ShopPage
 
-    local function InvokeCommF(...)
-        local Args = table.pack(...)
-        local Success, Result = pcall(function()
-            return CommF:InvokeServer(table.unpack(Args, 1, Args.n))
-        end)
-        if not Success then
-            return nil, tostring(Result)
-        end
-        return Result, nil
-    end
-
-    local function MakeResult(Kind, Message, ServerValue)
-        return {
-            Kind = Kind,
-            Message = Message,
-            ServerValue = ServerValue,
-        }
-    end
-
-    local function ServerValueText(Value)
-        if Value == nil then
-            return "Server returned no result"
-        end
-        if type(Value) == "string" then
-            return Value
-        end
-        return "Server response: " .. tostring(Value)
-    end
-
     local ShopGroups = {
         {
             Name = "Haki",
@@ -48,30 +19,23 @@ return function(Context)
                 {
                     Name = "Geppo",
                     Request = function()
-                        local Value, ErrorMessage = InvokeCommF("BuyHaki", "Geppo")
-                        if ErrorMessage then return MakeResult("error", ErrorMessage) end
-                        return MakeResult("sent", "Geppo request sent.", Value)
+                        return CommF:InvokeServer("BuyHaki", "Geppo")
                     end,
                 },
                 {
                     Name = "Buso",
                     Request = function()
-                        local Value, ErrorMessage = InvokeCommF("BuyHaki", "Buso")
-                        if ErrorMessage then return MakeResult("error", ErrorMessage) end
-                        return MakeResult("sent", "Buso request sent.", Value)
+                        return CommF:InvokeServer("BuyHaki", "Buso")
                     end,
                 },
                 {
                     Name = "Soru",
                     Request = function()
-                        local Value, ErrorMessage = InvokeCommF("BuyHaki", "Soru")
-                        if ErrorMessage then return MakeResult("error", ErrorMessage) end
-                        return MakeResult("sent", "Soru request sent.", Value)
+                        return CommF:InvokeServer("BuyHaki", "Soru")
                     end,
                 },
             },
         },
-
     }
 
     local Scroll = Create("ScrollingFrame", {
@@ -99,8 +63,8 @@ return function(Context)
     }, Scroll)
 
     local HEADER_HEIGHT = 44
-    local ROW_HEIGHT = 46
-    local ROW_BUTTON_HEIGHT = 42
+    local ROW_HEIGHT = 34
+    local ROW_BUTTON_HEIGHT = 30
 
     local function CreateShopGroup(GroupData, GroupIndex)
         local Items = GroupData.Items or {}
@@ -193,8 +157,7 @@ return function(Context)
                 BorderSizePixel = 0,
                 Text = DefaultText,
                 TextColor3 = Colors.Text,
-                TextSize = 9,
-                TextWrapped = true,
+                TextSize = 10,
                 Font = Enum.Font.GothamSemibold,
                 AutoButtonColor = true,
             }, ItemsFrame)
@@ -212,29 +175,24 @@ return function(Context)
                 OptionButton.AutoButtonColor = false
 
                 task.spawn(function()
-                    local Success, Result = pcall(Item.Request, Item)
-                    local Message
-                    local Kind
-
-                    if not Success then
-                        Message = "Local error: " .. tostring(Result)
-                        Kind = "error"
-                        warn("[BF Control] Shop request failed for " .. Item.Name .. ": " .. tostring(Result))
-                    elseif type(Result) == "table" and Result.Message then
-                        Message = Result.Message
-                        Kind = Result.Kind
+                    local Success, RequestError = pcall(Item.Request)
+                    if Success then
+                        -- This confirms the remote call returned without a local error,
+                        -- not that the game server accepted or completed the purchase.
+                        OptionButton.Text = "Sent"
                     else
-                        Message = ServerValueText(Result)
-                        Kind = "unknown"
+                        OptionButton.Text = "Failed - retry"
+                        warn(
+                            "[BF Control] Shop request failed for "
+                                .. Item.Name
+                                .. ": "
+                                .. tostring(RequestError)
+                        )
                     end
 
-                    OptionButton.Text = Message
-                    OptionButton.TextColor3 = Kind == "success" and Colors.Text or Colors.Muted
-
-                    task.wait(4)
+                    task.wait(1.2)
                     if OptionButton.Parent then
                         OptionButton.Text = DefaultText
-                        OptionButton.TextColor3 = Colors.Text
                         OptionButton.AutoButtonColor = true
                     end
                     Requesting = false

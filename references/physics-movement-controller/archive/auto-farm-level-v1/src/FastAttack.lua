@@ -15,22 +15,6 @@ return function(Context)
     local Colors = UI.Colors
     local Page = UI.FastAttackPage
 
-    local MAX_TARGETS_PER_HIT = 2
-    local function HasAutoFarmTarget()
-        return State.RaidNormalAttackEnabled == true
-            or (type(State.AutoFarmTargetName) == "string" and State.AutoFarmTargetName ~= "")
-    end
-
-    local function IsAttackActive()
-        return Config.Enabled == true or HasAutoFarmTarget()
-    end
-
-    State.AutoFarmAttackEnabled = false
-    State.AutoFarmTargetName = nil
-    State.RaidNormalAttackEnabled = false
-    State.ManualFastAttackEnabled = false
-    Config.Enabled = false
-
     local ToggleCard = Create("Frame", {
         Position = UDim2.fromOffset(12, 12),
         Size = UDim2.new(1, -24, 0, 58),
@@ -64,12 +48,8 @@ return function(Context)
     AddCorner(ToggleButton, 5)
 
     local function RefreshToggle()
-        if State.ManualFastAttackEnabled then
+        if Config.Enabled then
             ToggleButton.Text = "ON"
-            ToggleButton.TextColor3 = Colors.Text
-            ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
-        elseif HasAutoFarmTarget() then
-            ToggleButton.Text = "AUTO"
             ToggleButton.TextColor3 = Colors.Text
             ToggleButton.BackgroundColor3 = Color3.fromRGB(70, 73, 80)
         else
@@ -79,39 +59,15 @@ return function(Context)
         end
     end
 
-    State.SetAutoFarmTargetName = function(MobName)
-        State.AutoFarmTargetName = type(MobName) == "string" and MobName ~= "" and MobName or nil
+    local function SetFastAttackEnabled(Enabled)
+        Config.Enabled = Enabled == true
         RefreshToggle()
     end
 
-    local function ApplyFastAttackState()
-        -- Manual toggle controls only manual, unfiltered attack.
-        -- Auto Farm attacks independently whenever it supplies a target name.
-        Config.Enabled = State.ManualFastAttackEnabled == true
-
-        RefreshToggle()
-    end
-
-    State.SetFastAttackEnabled = function(Enabled)
-        State.ManualFastAttackEnabled = Enabled == true
-        ApplyFastAttackState()
-    end
-
-    State.SetAutoFarmAttack = function(Enabled, MobName)
-        State.AutoFarmAttackEnabled = Enabled == true
-        if type(MobName) == "string" and MobName ~= "" then
-            State.SetAutoFarmTargetName(MobName)
-        end
-        ApplyFastAttackState()
-    end
-
-    State.SetRaidNormalAttackEnabled = function(Enabled)
-        State.RaidNormalAttackEnabled = Enabled == true
-        RefreshToggle()
-    end
+    State.SetFastAttackEnabled = SetFastAttackEnabled
 
     ToggleButton.MouseButton1Click:Connect(function()
-        State.SetFastAttackEnabled(not State.ManualFastAttackEnabled)
+        SetFastAttackEnabled(not Config.Enabled)
     end)
 
     local function MakeSlider(Y, Title, ConfigKey, Minimum, Maximum, Step, Formatter)
@@ -224,32 +180,15 @@ return function(Context)
         Refresh()
     end
 
-    MakeSlider(82, "Attack interval", "AttackSpeed", 0.12, 0.14, 0.01, function(Value)
+    MakeSlider(82, "Attack interval", "AttackSpeed", 0.08, 0.50, 0.01, function(Value)
         return string.format("%.2f s", Value)
     end)
 
-    MakeSlider(158, "Attack range", "AttackRange", 55, 60, 1, function(Value)
+    MakeSlider(158, "Attack range", "AttackRange", 10, 150, 5, function(Value)
         return string.format("%d studs", Value)
     end)
 
     RefreshToggle()
-
-    local function IsRaidInstantKillTarget(Target)
-        local Model = Target and Target.Model
-        if not Model then
-            return false
-        end
-
-        local Name = string.lower(tostring(Model.Name or ""))
-        if Name:match("^tanky%s+") or Name:find("boss", 1, true)
-            or Name:find("master", 1, true) then
-            return true
-        end
-
-        local Humanoid = Target.Humanoid
-        local MaxHealth = Humanoid and tonumber(Humanoid.MaxHealth)
-        return MaxHealth ~= nil and MaxHealth >= 15000
-    end
 
     local function GetTargets()
         local Character = LocalPlayer.Character
@@ -258,88 +197,56 @@ return function(Context)
             return {}
         end
 
-        local RaidNormalOnly = State.RaidNormalAttackEnabled == true
-        -- Raid mode intentionally has no single-name filter: each cycle scans
-        -- all living NPCs inside AttackRange, then drops the Tanky/Boss group.
-        local Targets = EnemyUtils.GetTargets(
-            Root.Position,
-            Config.AttackRange,
-            nil,
-            RaidNormalOnly and nil or State.AutoFarmTargetName
-        )
-
-        if RaidNormalOnly then
-            for Index = #Targets, 1, -1 do
-                if IsRaidInstantKillTarget(Targets[Index]) then
-                    table.remove(Targets, Index)
-                end
+        if Config.AutoFarmEnabled then
+            if not State.AutoFarmAttackEnabled or not State.AutoFarmTargetName then
+                return {}
             end
+            return EnemyUtils.GetTargetParts(
+                Root.Position,
+                Config.AttackRange,
+                State.AutoFarmTargetName
+            )
         end
-
-        for Index = #Targets, MAX_TARGETS_PER_HIT + 1, -1 do
-            table.remove(Targets, Index)
-        end
-
-        return Targets
+        return EnemyUtils.GetTargetParts(Root.Position, Config.AttackRange, nil)
     end
 
-    local function RunAttackCycle()
-        if not IsAttackActive() then
-            State.TargetCount = 0
-            return
-        end
-
+    local function RunFastAttack()
         local Targets = GetTargets()
-        local HitTargets = {}
-        for _, Target in ipairs(Targets) do
-            if Target.Model.Parent
-                and Target.Humanoid.Parent
-                and Target.Humanoid.Health > 0
-                and Target.HitPart.Parent then
-                HitTargets[#HitTargets + 1] = { Target.Model, Target.HitPart }
-            end
-        end
+        State.TargetCount = #Targets
 
-        State.TargetCount = #HitTargets
-        if #HitTargets == 0 then
+        if #Targets == 0 then
             return
         end
 
         RegisterAttack:FireServer(0.1)
-        RegisterHit:FireServer(HitTargets[1][2], HitTargets)
-    end
 
-    local LastAttackAt = -math.huge
-    local function RequestAttackCycle()
-        if State.Generation ~= Generation or not IsAttackActive() then
-            return
-        end
-
-        local MinimumDelay = math.max(tonumber(Config.AttackSpeed) or 0.12, 0.08)
-        local Now = os.clock()
-        if Now - LastAttackAt < MinimumDelay then
-            return
-        end
-
-        LastAttackAt = Now
-        local Success, ErrorMessage = pcall(RunAttackCycle)
-        if Success then
-            State.LastError = nil
-        else
-            State.LastError = tostring(ErrorMessage)
+        for _, TargetPart in ipairs(Targets) do
+            if TargetPart.Parent then
+                RegisterHit:FireServer(TargetPart, {})
+            end
         end
     end
 
     task.spawn(function()
         while State.Generation == Generation do
-            if not IsAttackActive() then
+            if not Config.Enabled then
                 State.TargetCount = 0
-                task.wait(0.05)
+                task.wait(0.15)
                 continue
             end
 
-            RequestAttackCycle()
-            task.wait(math.max(tonumber(Config.AttackSpeed) or 0.12, 0.08))
+            task.wait(math.max(Config.AttackSpeed, 0.08))
+
+            if State.Generation ~= Generation or not Config.Enabled then
+                continue
+            end
+
+            local Success, ErrorMessage = pcall(RunFastAttack)
+            if Success then
+                State.LastError = nil
+            else
+                State.LastError = tostring(ErrorMessage)
+            end
         end
     end)
 end

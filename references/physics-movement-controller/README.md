@@ -1,0 +1,170 @@
+# Blox Fruits — Modular Client Tools
+
+Lightweight Roblox executor scripts with separate loadstrings. The main entry point starts Auto Farm Level, Fast Attack, Shop purchases, Zioles Fruit Gacha automation, and the shared UI. Auto Stat, Auto Haki, and Walk on Water are grouped in the Misc tab.
+
+## Launch
+
+The build query parameter forces a fresh loader and versioned module URLs, avoiding stale executor HTTP caches after updates.
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?build=20261210-bring-network-owner-20"))()
+```
+
+## 1. Auto Farm Level
+
+- Starts **OFF**. Selects the highest eligible regular level quest using live `ReplicatedStorage.Quests` data and `GuideModule.Data.NPCList`; quest-giver coordinates are not hardcoded. Distinct quest-giver Instances are preserved even when they share the same NPC name, and the nearest giver is selected from the player's current position.
+- Boss quests are skipped. Explicit boss flags are checked first; the inspected quest data's single-objective/count-one pattern is the fallback classifier.
+- Accepts the selected quest and listens to `QuestUpdate`. It selects a dense same-name NPC cluster, moves to the group, and maintains a stable hover altitude across target deaths, quest-completion events, and spawn waits.
+- Fast Attack is filtered to the exact mob name in the active quest. It does not hit unrelated nearby NPCs while farm-controlled. `EnemyUtils.lua` maintains a per-name NPC index from `Enemies.ChildAdded` / `ChildRemoved`; Fast Attack and Bring reuse that index instead of independently enumerating every enemy for name-filtered work.
+- **Bring matching mobs** starts ON by default; its ON/OFF preference is saved and restored on the next load. It forms a pack of up to 10 NPCs total: one anchor plus up to nine same-name mobs. `EnemyUtils` captures each model's first stable root position as an immutable spawn origin and preserves it across loader reloads. The anchor remains an attack target. Other NPCs use up to nine angular slots inside the geometric intersection of the candidate's own spawn sphere and the player's Attack Range sphere. For each direction, Bring solves the nearest feasible radial distance instead of testing 24 fixed outer/inner coordinates; a 50% minimum radius of the smaller projected sphere cross-section keeps targets from stacking on the player. The solver plans with a 2-stud Attack Range margin, then validates the final ground-snapped destination against both full 3D spheres. NPCs already in attack range are left where they are, and the broad-phase intersection bound still uses the sum of both sphere radii.
+- Bring Distance defaults to **200 studs** and is the full radius of each candidate NPC's own 3D spawn sphere. Auto Farm uses a separate fixed 200-stud radius when scoring the initial same-name mob cluster. Bring caches each model's spawn-origin floor in a weak-key cache (failed lookups retry after 3 seconds), raycasts the player's floor once per pass, and tries at most three destination-floor candidates per NPC. It rejects water/missing ground and floors more than 12 studs above or below the player's attack-area floor, processes at most four candidates and moves at most four NPCs per 0.4-second pass, and caps each step at 55 studs horizontally / 8 vertically. Before `PivotTo`, it requires the unanchored assembly's `ReceiveAge` to stay at or below 0.01 seconds in two samples 0.08 seconds apart; this is a conservative local-simulation ownership heuristic, not an official ownership guarantee. Server-owned, anchored, or unreadable assemblies are left where they are. Fast Attack/LOCK ignores a moved NPC for a 0.65-second reconciliation window and only re-enables it if the requested step remains within 7 studs; rejected moves are held out for 2.5 seconds, or 8 seconds after a spawn snapback.
+- Auto Farm temporarily enables its own Fast Attack and LOCK state only while farming a target. It does not change the manual Fast Attack toggle or the saved LOCK preference.
+- Auto Farm travel is capped at **160 studs/s** (reduced from 240 after the live smoothness test exposed server snapback at the higher speed). Travel uses a softer `LinearVelocity` ramp and braking profile; it does not tween `HumanoidRootPart.CFrame`. During one complete `MoveTo` operation, character-part `CanCollide` stays disabled across all internal travel legs and portal waits. The Humanoid state machine is also disabled (with `Physics` as a compatibility fallback), preventing its Running/Swimming forces from fighting `LinearVelocity`; both the original collision values and Humanoid settings are restored on completion, cancellation, error, or respawn. `CanTouch` is left unchanged so physical portals can still trigger. Vector3 destinations preserve facing, while explicit CFrame targets use a soft `AlignOrientation`. A `PostSimulation` monitor still stops the controller after repeated clear backwards corrections. Hover uses a non-rigid, mass-scaled `AlignPosition` refreshed in `PreSimulation`. Route selection and measured Sky portal behavior are unchanged; mob/spawn travel switches to hover immediately on arrival.
+
+## Kill Aura compatibility note
+
+The active project does not set enemy `Humanoid.Health` to zero locally. Fast Attack sends `RE/RegisterAttack` and `RE/RegisterHit`. Public Blox Fruits scripts were found that implement a separate Kill Aura by writing `Humanoid.Health = 0` on the client; Roblox documents `Humanoid.Health` as **Not Replicated**, so this can make an enemy appear dead locally without proving a server-credited kill. Do not run an unrelated Kill Aura alongside this script while diagnosing missing NPCs/rewards.
+
+## 2. Fast Attack
+
+- Starts OFF. Each cycle sends one attack registration and one grouped hit request for up to 10 nearest living NPCs inside the configured range.
+- Adjust **Attack interval** from 0.12–0.14 s (default 0.12 s) and **Attack range** from 55–60 studs (default 60 studs). The narrower bounds prevent extreme rates/ranges that may be rejected by the game.
+- Manual Fast Attack can be toggled independently while Auto Farm is running.
+- **LOCK** is independent of Fast Attack. It locally freezes eligible targets and restores saved movement values when disabled, when targets leave the active set, or when the script reloads.
+- The Auto Farm LOCK override is temporary and does not overwrite the saved LOCK preference.
+
+## 3. Misc
+
+### Auto Stat
+
+- Runs in the Misc tab. Set the batch size (1–1000) and choose up to three unique stats in priority order: Melee, Defense, Sword, Gun, or Blox Fruit.
+- Choose **None** to skip a priority slot.
+- It fills the first selected stat while the game accepts points, then tries the next priority when that stat no longer accepts points. Auto Stat starts OFF.
+
+### Auto Haki
+
+- **Auto Armament Haki** checks the character's `HasBuso` marker and calls `CommF_:InvokeServer("Buso")` only when the marker is absent. It is ON by default and can be toggled in Misc.
+- Disabling Auto Haki stops future automatic activation; it does not turn off Haki that is already active.
+
+### Walk on Water
+
+- Creates a local invisible anchored platform when the character enters the Swimming state, then follows the player horizontally while water remains below.
+- The platform is removed when the toggle is turned OFF, the player reaches a definite dry surface, the character respawns, or Auto Farm is enabled. It is intentionally disabled during Auto Farm so it cannot hold the player above underwater Sea 3 locations.
+- This is a client-side movement aid, not server-side damage immunity. Its behavior depends on the executor and the game's terrain/raycast behavior.
+
+## 4. Settings
+
+- **Farm weapon** selects the tool category Auto Farm equips: Melee, Sword, Gun, or Blox Fruit. The default is Melee.
+- **Bring distance** controls the radius of each candidate NPC's spawn-centered 3D sphere. Its assigned destination must be inside that sphere; default radius is 200 studs.
+- Farm weapon and Bring Distance are saved here. Auto Haki and Walk on Water preferences are controlled and saved in Misc.
+
+## 5. Shop
+
+- The **Haki** dropdown is collapsed by default. Expand it to show the Geppo, Buso, and Soru purchase buttons.
+- Each button sends the observed `CommF_:InvokeServer("BuyHaki", itemName)` request for its item.
+- Shop groups use one reusable dropdown builder. Add future categories by appending a group and its item request callbacks in `src/Shop.lua`.
+- A **Sent** label means the remote call returned without a local error; it is not proof that the game server accepted or completed the purchase.
+
+
+## 6. Fruit
+
+- **Random once** checks Zioles Gacha, then sends the observed `RF/GachaNetworkRF` Purchase request for `ZiolesGacha`. The Check payload includes `SpokeNPC = "Blox Fruit Gacha"`; the Purchase payload uses `Context = "Purchase"`.
+- **Auto Random Fruit** sends one attempt when enabled, then waits two hours before the next automatic attempt. It does not spam the RemoteFunction while the standard gacha cooldown is active. The normal gacha requires level 50+ and spends Beli; the server remains authoritative for eligibility, price, cooldown, and the actual result.
+- The status line reports the RemoteFunction return value, not proof that the server accepted or granted a fruit. The toggle is session-only.
+
+## Saved settings
+
+The main script stores these values in the executor file `MyBloxFruitScript_Settings.json`:
+
+- Attack interval and range.
+- LOCK preference.
+- Auto Stat batch size and stat priorities.
+- Farm weapon category, Bring Distance, Auto Haki preference, and Bring enabled preference.
+
+Settings version 4 reads version 1, 2, and 3 files. An old default Bring Distance of 300 is migrated to 200; other custom distances and saved preferences are preserved.
+
+The executor must support `readfile` and `writefile` for persistence. Without them, the script still runs with in-memory/default settings. Fast Attack, Auto Stat, Auto Farm, and Auto Random Fruit are session-only and start OFF. Bring defaults ON and its preference is saved. Auto Haki is a saved preference and defaults ON; Walk on Water is saved and defaults OFF.
+
+## Runtime modules
+
+`main.lua` loads the active modules from `src/`:
+
+- `Config.lua` — configuration, settings migration, and persistence.
+- `UI.lua` — shared window and Farm, Attack, Misc, Shop, Fruit, and Settings tabs.
+- `EnemyUtils.lua` — event-maintained per-name enemy index, immutable per-model spawn-origin registry preserved across reloads, living target lookup, and an `EnemySpawns` index updated by `DescendantAdded` / `DescendantRemoving`.
+- `QuestData.lua` — quest tiers, boss filtering, quest givers, and quest destinations.
+- `Movement.lua` — cancellable `LinearVelocity` travel with acceleration/braking, backwards-correction detection, source-aware entrance routing, and soft `AlignPosition` hover.
+- `WeaponUtils.lua` — shared tool detection, equipment, and normal Tool activation used by Auto Farm and Sky portal cloud clearing.
+- `Bring.lua` — distributes targets around the player's attack origin and validates each destination against both the NPC's spawn sphere and the player's attack sphere.
+- `FastAttack.lua` — grouped combat, independent manual toggle, reversible LOCK, and narrow attack interval/range sliders.
+- `AutoFarm.lua` — quest selection, quest state, weapon equip, movement, and farm orchestration.
+- `Settings.lua` — farm weapon and Bring Distance controls.
+- `Misc.lua` — Auto Haki and Walk on Water controls and the local water platform.
+- `Shop.lua` — reusable collapsed-by-default shop groups and server purchase requests.
+- `Fruit.lua` — Zioles Gacha Check/Purchase calls, manual one-shot rolls, and a cooldown-aware Auto Random Fruit toggle.
+- `AutoHaki.lua` — checks the active `HasBuso` character marker and rate-limits `Buso` activation requests.
+- `AutoStat.lua` — stat allocation on the Misc page.
+
+Keep the folder structure intact. The executor must support `game:HttpGet` and `loadstring` for module loading.
+
+## Runtime verification
+
+Static source review cannot verify the current game's server-side quest acceptance, NPC network ownership, Bring replication, movement reliability, or attack acceptance. Test the new Auto Farm in a live executor session before treating those behaviors as confirmed. Bring may leave an NPC unmoved when no spread slot lies inside both its own spawn sphere and the player's attack sphere, or when safe ground is unavailable.
+
+## 6. Remote Inspector / Logger
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/logger.lua"))()
+```
+
+- Captures client-side `RemoteEvent:FireServer`, `UnreliableRemoteEvent:FireServer`, and `RemoteFunction:InvokeServer` calls.
+- Records `InvokeServer` return values.
+- Groups repeated calls by remote path, method, and caller; different argument patterns remain visible within each group.
+- Includes search, pause/resume, clear, copy-all, a live filter toggle, and a **SEND ON/OFF** toggle.
+- **SEND ON** records each eligible call first, then forwards that same original call to the server exactly once.
+- **SEND OFF** still records eligible calls but suppresses them instead of forwarding them. RemoteFunction calls return `nil` locally while sending is OFF.
+- Rerunning the logger replaces the UI and reuses its current hook.
+
+Source: [logger.lua](logger.lua)
+
+## Logger filters
+
+Filtering is ON by default. The filter rules ignore known UI, clock, settings, analytics, and telemetry remotes observed in the user's sample log:
+
+- `GetProfileBackgroundList`
+- `GetIsComingSoon`
+- `Clock.DelayedRequestFunction`
+- `OnAnalyticsActivity`
+- `OnAnalyticsUpdate`
+- `InputTelemetry`
+- `GetUpdates`
+- `GetSetting`
+
+When FILTER is ON, matching calls are passed through to the game but are completely ignored by the logger: no call count, path, reason, caller, arguments, or group is retained. When FILTER is OFF, all future matching calls are logged normally. Changing the toggle affects future calls only; previously captured entries remain until cleared. To change the default profile, edit `FILTER_RULES` near the top of `logger.lua`.
+
+Unknown remotes are kept by default. `ReplicatedStorage.Remotes.xisd` is deliberately not filtered because the sample shows calls from both effect setup and a `Gun_M1` request path. `CommE` is also retained because its observed `Dodge` and `DoubleJump` calls are gameplay movement events.
+
+## Sending captured calls
+
+SEND is ON by default. For each supported Remote call, the logger records the call (when not paused or filtered), then invokes the original namecall once. This is a pass-through of the intercepted request, not a second replay, so it does not intentionally duplicate the server request.
+
+Turn SEND OFF to capture eligible calls without forwarding them. This suppresses RemoteEvent calls; RemoteFunction calls return `nil` to the local caller because the server was not contacted. Turn SEND ON to resume forwarding. FILTER controls which calls are recorded, while PAUSE stops recording; neither changes forwarding. To inspect all calls while allowing them through, use FILTER OFF, PAUSE OFF, and SEND ON.
+
+## What the sample log showed
+
+The attached 367-call sample contained 332 calls matching the default filter profile and 35 calls retained:
+- 164 profile-background requests, 17 coming-soon checks, 82 clock requests, 17 effect-analytics registrations, 11 performance updates, 17 input-telemetry batches, 2 update-panel requests, and 22 mobile-setting reads were classified as low-value noise for combat investigation.
+- 8 `xisd` calls and 27 `CommE` calls were retained for inspection.
+
+The sample did **not** contain `RE/RegisterAttack` or `RE/RegisterHit` groups. The `gun_m1/request_m1` string appeared inside the effect-analytics registration list; that is not itself evidence of an actual melee M1 remote call.
+
+## Logger scope
+
+This is a Roblox client-side Remote API inspector, **not** a raw network packet sniffer. It does not expose Roblox's internal transport packets, server-side processing, property/physics replication, HTTP traffic, or unsolicited server-to-client RemoteEvent payloads. A RemoteFunction return is visible because `InvokeServer` returns a value to the client; a RemoteEvent has no corresponding return value.
+
+## Requirements and notes
+
+- The Remote Inspector / Logger requires executor support for `hookmetamethod`, `getnamecallmethod`, and `newcclosure`; caller labels use `checkcaller` / `getcallingscript` when available. Fast Attack does not use these capture hooks.
+- The logger observes calls made by client scripts and the executor that pass through Roblox's remote API methods. It cannot prove that the server accepted or acted on a request.
+- Server-side validation and actual game behavior remain controlled by Blox Fruits.
+- Use at your own risk and follow Roblox and game rules.

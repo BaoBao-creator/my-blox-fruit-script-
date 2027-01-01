@@ -1,7 +1,7 @@
 return function(Env)
     local HttpService = game:GetService("HttpService")
     local SETTINGS_FILE = "MyBloxFruitScript_Settings.json"
-    local SETTINGS_VERSION = 10
+    local SETTINGS_VERSION = 4
     local HasFileStorage = type(readfile) == "function" and type(writefile) == "function"
 
     local ValidFarmWeapons = {
@@ -25,11 +25,9 @@ return function(Env)
             return HttpService:JSONDecode(Raw)
         end)
 
-        -- Versions 1 through 9 remain readable; version 10 updates the Bring default.
+        -- Versions 1 through 3 are migrated in memory; the next save writes version 4.
         if not DecodeSuccess or type(Data) ~= "table"
-            or type(Data.Version) ~= "number"
-            or Data.Version < 1 or Data.Version > SETTINGS_VERSION
-            or Data.Version % 1 ~= 0 then
+            or (Data.Version ~= 1 and Data.Version ~= 2 and Data.Version ~= 3 and Data.Version ~= SETTINGS_VERSION) then
             warn("[BF Control] Saved settings file is invalid or uses an unsupported version.")
             return nil
         end
@@ -43,12 +41,6 @@ return function(Env)
         Env.BloxFruitAutoAttack = Config
     end
 
-    -- Flush debounced changes from the currently running generation before loading disk values.
-    local PreviousState = Env.BloxFruitCoreState
-    if type(PreviousState) == "table" and type(PreviousState.FlushSettings) == "function" then
-        pcall(PreviousState.FlushSettings)
-    end
-
     local SavedSettings = ReadSavedSettings()
     if SavedSettings then
         if SavedSettings.AttackSpeed ~= nil then
@@ -56,6 +48,9 @@ return function(Env)
         end
         if SavedSettings.AttackRange ~= nil then
             Config.AttackRange = SavedSettings.AttackRange
+        end
+        if type(SavedSettings.FreezeTargets) == "boolean" then
+            Config.FreezeTargets = SavedSettings.FreezeTargets
         end
         if SavedSettings.AutoStatAmount ~= nil then
             Config.AutoStatAmount = SavedSettings.AutoStatAmount
@@ -69,12 +64,9 @@ return function(Env)
         end
         if SavedSettings.FarmBringDistance ~= nil then
             local SavedDistance = tonumber(SavedSettings.FarmBringDistance)
-            -- Earlier files used 300, then 200 as defaults; migrate those defaults to 125.
-            if SavedSettings.Version < 4 and SavedDistance == 300 then
+            -- 300 was the old default. Move that default to 200, but preserve custom values.
+            if SavedSettings.Version < SETTINGS_VERSION and SavedDistance == 300 then
                 SavedDistance = 200
-            end
-            if SavedSettings.Version < SETTINGS_VERSION and SavedDistance == 200 then
-                SavedDistance = 125
             end
             Config.FarmBringDistance = SavedDistance
         end
@@ -84,22 +76,6 @@ return function(Env)
         if type(SavedSettings.WalkOnWaterEnabled) == "boolean" then
             Config.WalkOnWaterEnabled = SavedSettings.WalkOnWaterEnabled
         end
-        if type(SavedSettings.NoclipEnabled) == "boolean" then
-            Config.NoclipEnabled = SavedSettings.NoclipEnabled
-        end
-        if type(SavedSettings.AllowPaidSubmarineTravel) == "boolean" then
-            Config.AllowPaidSubmarineTravel = SavedSettings.AllowPaidSubmarineTravel
-        end
-        if type(SavedSettings.RaidSettings) == "table" then
-            Config.RaidSettings = SavedSettings.RaidSettings
-        end
-        if type(SavedSettings.AutoStoreFruitEnabled) == "boolean" then
-            Config.AutoStoreFruitEnabled = SavedSettings.AutoStoreFruitEnabled
-        end
-    end
-
-    if type(Config.RaidSettings) ~= "table" then
-        Config.RaidSettings = {}
     end
 
     local StatOptions = {
@@ -122,7 +98,7 @@ return function(Env)
 
     -- Auto Farm/attack/stat toggles are session-only; Bring and Haki preferences persist.
     Config.Enabled = false
-    Config.FreezeTargets = nil
+    Config.FreezeTargets = Config.FreezeTargets == true
     Config.AutoStatEnabled = false
     Config.AutoFarmEnabled = false
     if SavedSettings and type(SavedSettings.AutoFarmBringEnabled) == "boolean" then
@@ -132,15 +108,12 @@ return function(Env)
     end
     Config.AutoHakiEnabled = Config.AutoHakiEnabled ~= false
     Config.WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true
-    Config.NoclipEnabled = Config.NoclipEnabled == true
-    Config.AllowPaidSubmarineTravel = Config.AllowPaidSubmarineTravel == true
-    Config.AutoStoreFruitEnabled = Config.AutoStoreFruitEnabled == true
     Config.AttackSpeed = math.clamp(tonumber(Config.AttackSpeed) or 0.12, 0.12, 0.14)
     Config.AttackRange = math.clamp(tonumber(Config.AttackRange) or 60, 55, 60)
     Config.AutoStatAmount = math.clamp(math.floor(tonumber(Config.AutoStatAmount) or 1), 1, 1000)
     Config.FarmWeapon = ValidFarmWeapons[Config.FarmWeapon] and Config.FarmWeapon or "Melee"
     Config.FarmBringDistance = math.clamp(
-        math.floor((tonumber(Config.FarmBringDistance) or 125) / 10 + 0.5) * 10,
+        math.floor((tonumber(Config.FarmBringDistance) or 200) / 10 + 0.5) * 10,
         30,
         1000
     )
@@ -180,69 +153,7 @@ return function(Env)
         Env.BloxFruitCoreState = State
     end
 
-    -- Invalidate old workers before cleanup so no new cycles start during reload.
-    State.Generation = (State.Generation or 0) + 1
-
-    -- Stop active Raid workers before shared modules disconnect and the UI is rebuilt.
-    -- Then stop active movement/misc systems before disconnecting their shared events.
-    if type(State.StopRaid) == "function" then
-        pcall(State.StopRaid)
-    end
-    if type(State.StopMisc) == "function" then
-        pcall(State.StopMisc)
-    end
-    if type(State.StopMovement) == "function" then
-        pcall(State.StopMovement)
-    end
-    if type(State.StopNoclip) == "function" then
-        pcall(State.StopNoclip)
-    end
-    if type(State.StopPvp) == "function" then
-        pcall(State.StopPvp)
-    end
-
-    State.StopRaid = nil
-    State.RaidFruitPreparationBusy = false
-    State.AutoStoreFruitBusy = false
-    State.SetAutoFarmEnabled = nil
-    State.RaidAutomationEnabled = false
-    State.RaidAttackEnabled = false
-    State.RaidTargetFilter = nil
-    State.StopMisc = nil
-    State.StopMovement = nil
-    State.StopNoclip = nil
-    State.StopPvp = nil
-    State.FlushSettings = nil
-
-    -- One-time compatibility cleanup: restore properties saved by older freeze
-    -- versions, then discard their obsolete NPC state.
-    local LegacyFrozenNPCs = State.FrozenNPCs
-    if type(LegacyFrozenNPCs) == "table" then
-        for _, Saved in pairs(LegacyFrozenNPCs) do
-            if type(Saved) == "table" then
-                local Humanoid = Saved.Humanoid
-                if Humanoid and Humanoid.Parent then
-                    pcall(function()
-                        if Saved.WalkSpeed ~= nil then Humanoid.WalkSpeed = Saved.WalkSpeed end
-                        if Saved.JumpPower ~= nil then Humanoid.JumpPower = Saved.JumpPower end
-                        if Saved.JumpHeight ~= nil then Humanoid.JumpHeight = Saved.JumpHeight end
-                        if Saved.AutoRotate ~= nil then Humanoid.AutoRotate = Saved.AutoRotate end
-                    end)
-                end
-                local RootPart = Saved.RootPart
-                if RootPart and RootPart.Parent then
-                    local LegacyForce = RootPart:FindFirstChild("BF_FastAttackFreeze")
-                    if LegacyForce then
-                        pcall(function() LegacyForce:Destroy() end)
-                    end
-                end
-            end
-        end
-    end
-    State.FrozenNPCs = nil
-    State.BringPendingTargets = nil
-    State.BringRejectedTargets = nil
-    State.AutoFarmLockEnabled = nil
+    State.FrozenNPCs = type(State.FrozenNPCs) == "table" and State.FrozenNPCs or {}
     State.RegisterHit = nil
     State.HitId = nil
     State.HookInstalled = nil
@@ -251,6 +162,7 @@ return function(Env)
     State.ManualFastAttackEnabled = false
     State.AutoFarmAttackEnabled = false
     State.AutoFarmTargetName = nil
+    State.AutoFarmLockEnabled = false
 
     if type(State.UIConnections) == "table" then
         for _, Connection in ipairs(State.UIConnections) do
@@ -261,6 +173,7 @@ return function(Env)
     end
     State.UIConnections = {}
 
+    State.Generation = (State.Generation or 0) + 1
     State.Config = Config
     State.TargetCount = 0
 
@@ -272,56 +185,6 @@ return function(Env)
     end
 
     local SaveQueued = false
-
-    local function WriteSettingsNow()
-        if not HasFileStorage or State.Generation ~= Generation then
-            return false
-        end
-
-        local Data = {
-            Version = SETTINGS_VERSION,
-            AttackSpeed = Config.AttackSpeed,
-            AttackRange = Config.AttackRange,
-            AutoStatAmount = Config.AutoStatAmount,
-            AutoStatPriority = {
-                Config.AutoStatPriority[1],
-                Config.AutoStatPriority[2],
-                Config.AutoStatPriority[3],
-            },
-            FarmWeapon = Config.FarmWeapon,
-            FarmBringDistance = Config.FarmBringDistance,
-            AutoHakiEnabled = Config.AutoHakiEnabled == true,
-            WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true,
-            NoclipEnabled = Config.NoclipEnabled == true,
-            AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
-            AllowPaidSubmarineTravel = Config.AllowPaidSubmarineTravel == true,
-            AutoStoreFruitEnabled = Config.AutoStoreFruitEnabled == true,
-            RaidSettings = Config.RaidSettings,
-        }
-
-        local EncodeSuccess, Encoded = pcall(function()
-            return HttpService:JSONEncode(Data)
-        end)
-        if not EncodeSuccess then
-            warn("[BF Control] Could not encode settings: " .. tostring(Encoded))
-            return false
-        end
-
-        local WriteSuccess, WriteError = pcall(writefile, SETTINGS_FILE, Encoded)
-        if not WriteSuccess then
-            warn("[BF Control] Could not save settings: " .. tostring(WriteError))
-            return false
-        end
-
-        return true
-    end
-
-    local function FlushSettings()
-        SaveQueued = false
-        return WriteSettingsNow()
-    end
-
-    State.FlushSettings = FlushSettings
 
     local function SaveSettings()
         if not HasFileStorage then
@@ -335,7 +198,40 @@ return function(Env)
         SaveQueued = true
         task.delay(0.7, function()
             SaveQueued = false
-            WriteSettingsNow()
+            if State.Generation ~= Generation then
+                return
+            end
+
+            local Data = {
+                Version = SETTINGS_VERSION,
+                AttackSpeed = Config.AttackSpeed,
+                AttackRange = Config.AttackRange,
+                FreezeTargets = Config.FreezeTargets == true,
+                AutoStatAmount = Config.AutoStatAmount,
+                AutoStatPriority = {
+                    Config.AutoStatPriority[1],
+                    Config.AutoStatPriority[2],
+                    Config.AutoStatPriority[3],
+                },
+                FarmWeapon = Config.FarmWeapon,
+                FarmBringDistance = Config.FarmBringDistance,
+                AutoHakiEnabled = Config.AutoHakiEnabled == true,
+                WalkOnWaterEnabled = Config.WalkOnWaterEnabled == true,
+                AutoFarmBringEnabled = Config.AutoFarmBringEnabled == true,
+            }
+
+            local EncodeSuccess, Encoded = pcall(function()
+                return HttpService:JSONEncode(Data)
+            end)
+            if not EncodeSuccess then
+                warn("[BF Control] Could not encode settings: " .. tostring(Encoded))
+                return
+            end
+
+            local WriteSuccess, WriteError = pcall(writefile, SETTINGS_FILE, Encoded)
+            if not WriteSuccess then
+                warn("[BF Control] Could not save settings: " .. tostring(WriteError))
+            end
         end)
 
         return true

@@ -153,8 +153,8 @@ return function(Context)
         Size = UDim2.fromOffset(64, 30),
         BackgroundColor3 = Colors.Background,
         BorderSizePixel = 0,
-        Text = tostring(Config.FarmBringDistance or 125),
-        PlaceholderText = "125",
+        Text = tostring(Config.FarmBringDistance or 200),
+        PlaceholderText = "200",
         ClearTextOnFocus = false,
         TextColor3 = Colors.Text,
         PlaceholderColor3 = Colors.Muted,
@@ -167,70 +167,13 @@ return function(Context)
     DistanceInput.FocusLost:Connect(function()
         local Value = tonumber(DistanceInput.Text)
         if not Value then
-            DistanceInput.Text = tostring(Config.FarmBringDistance or 125)
+            DistanceInput.Text = tostring(Config.FarmBringDistance or 200)
             return
         end
 
         Value = math.clamp(math.floor(Value / 10 + 0.5) * 10, 30, 1000)
         Config.FarmBringDistance = Value
         DistanceInput.Text = tostring(Value)
-
-        if type(SaveSettings) == "function" then
-            SaveSettings()
-        end
-    end)
-
-    -- Paid submarine routes are opt-in; OFF excludes every Beli-cost edge.
-    local PaidSubmarineCard = Create("Frame", {
-        Position = UDim2.fromOffset(12, 156),
-        Size = UDim2.new(1, -24, 0, 62),
-        BackgroundColor3 = Colors.Panel,
-        BorderSizePixel = 0,
-    }, Page)
-    AddCorner(PaidSubmarineCard, 6)
-
-    Create("TextLabel", {
-        Position = UDim2.fromOffset(12, 7),
-        Size = UDim2.new(1, -112, 0, 20),
-        BackgroundTransparency = 1,
-        Text = "Paid Submarine routes",
-        TextColor3 = Colors.Text,
-        TextSize = 12,
-        Font = Enum.Font.GothamSemibold,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, PaidSubmarineCard)
-
-    Create("TextLabel", {
-        Position = UDim2.fromOffset(12, 31),
-        Size = UDim2.new(1, -112, 0, 17),
-        BackgroundTransparency = 1,
-        Text = "Allow shortcuts that spend 10k–20k Beli",
-        TextColor3 = Colors.Muted,
-        TextSize = 9,
-        Font = Enum.Font.Gotham,
-        TextXAlignment = Enum.TextXAlignment.Left,
-    }, PaidSubmarineCard)
-
-    local PaidSubmarineButton = Create("TextButton", {
-        Position = UDim2.new(1, -86, 0.5, -15),
-        Size = UDim2.fromOffset(72, 30),
-        BackgroundColor3 = Config.AllowPaidSubmarineTravel and Colors.PanelHover or Colors.Background,
-        BorderSizePixel = 0,
-        Text = Config.AllowPaidSubmarineTravel and "ON" or "OFF",
-        TextColor3 = Colors.Text,
-        TextSize = 10,
-        Font = Enum.Font.GothamSemibold,
-        AutoButtonColor = true,
-    }, PaidSubmarineCard)
-    AddCorner(PaidSubmarineButton, 5)
-    AddStroke(PaidSubmarineButton, Colors.Border, 0.2)
-
-    PaidSubmarineButton.MouseButton1Click:Connect(function()
-        Config.AllowPaidSubmarineTravel = not (Config.AllowPaidSubmarineTravel == true)
-        PaidSubmarineButton.Text = Config.AllowPaidSubmarineTravel and "ON" or "OFF"
-        PaidSubmarineButton.BackgroundColor3 = Config.AllowPaidSubmarineTravel
-            and Colors.PanelHover
-            or Colors.Background
 
         if type(SaveSettings) == "function" then
             SaveSettings()

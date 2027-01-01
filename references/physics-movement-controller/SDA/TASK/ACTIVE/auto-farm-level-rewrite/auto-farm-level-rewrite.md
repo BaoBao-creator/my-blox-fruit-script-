@@ -1,0 +1,248 @@
+# Auto Farm Level — rewrite from scratch
+
+Status: ACTIVE
+
+## Goal
+Implement and stabilize the quest-driven Auto Farm Level feature as a modular runtime system integrated with current Fast Attack, LOCK, UI, and settings architecture.
+
+## Decisions
+- Use live `ReplicatedStorage.Quests` and `GuideModule.Data.NPCList`; do not hardcode quest/NPC coordinates.
+- Capture both arguments from `QuestUpdate.OnClientEvent`; use visible quest UI as a fallback for active quest/progress.
+- Skip boss quests. Explicit tier flags take precedence; count-one single-objective quests are the fallback classifier. Exclude Bartilo/Citizen special chains.
+- Bring Distance defaults to **200 studs**. It is only the radius of each candidate NPC's own spawn-centered 3D sphere; the assigned destination must be inside that sphere. Auto Farm uses a separate fixed 200-stud radius for initial same-name cluster scoring.
+- Farm-controlled hits must filter to the exact active quest mob.
+- Auto Farm uses temporary attack/LOCK overrides and must not alter the manual Fast Attack toggle or persisted LOCK preference.
+- Settings dropdown selects Melee, Sword, Gun, or Blox Fruit and persists the choice.
+- Farm weapon defaults to Melee; Bring defaults ON and persists its ON/OFF preference; Auto Farm starts OFF.
+
+## Implemented
+- Added `QuestData.lua`, `Movement.lua`, `Bring.lua`, `AutoFarm.lua`, and `Settings.lua`.
+- Extended `EnemyUtils.lua` with exact-name target filtering, living mob lookup, and dynamic spawn-marker enumeration.
+- Added config version 3 migration for version 1 and 2 settings, including migration of the old 300-stud default to 200.
+- Added `AutoHaki.lua`: check `Character:FindFirstChild("HasBuso")` before calling `CommF_:InvokeServer("Buso")`, with retry throttling.
+- Added persistent Auto Haki and Bring ON/OFF preferences; both default ON when no saved preference exists.
+- Added Farm/Attack/Stats/Settings tabs and persistent weapon/Bring Distance controls.
+- Added Fast Attack APIs for independent manual and Auto Farm state, including farm-only target filtering and temporary LOCK.
+- Added Auto Farm quest selection, boss skipping, StartQuest flow, QuestUpdate tracking, selected category equip, hover movement, and optional Bring.
+- Reworked Bring into cluster-aware grouping with a 10-target total pack (one anchor plus nine others), stable slots, cached cluster selection, and paced client-side movement.
+- Removed the forced hidden `SimulationRadius` increase; it did not establish that the client owned or could authoritatively move each NPC.
+- Updated `main.lua`, README, PROJECT.md, and STRUCTURE.json.
+
+## Bring stability investigation — initial patch (SUPERSEDED)
+The previous Bring implementation could instantly move up to 12 same-name NPC models per call, including models detected just after spawning. It counted a successful `pcall(PivotTo)` as a successful move without checking whether the position persisted. This made client-side/server-side position disagreement a plausible cause of NPCs snapping back or disappearing locally; the exact Blox Fruits server behavior is not confirmed.
+
+The initial conservative patch treated 300 studs as an acquisition radius and moved NPCs in steps no larger than 70 studs, with a 0.60-second first-seen delay, 0.45-second progress check, and four-second retry cooldown. These provisional values were replaced by the Bring and hover optimization below.
+
+## Bring and hover optimization — 2026-12-07
+- Changed cluster selection to cache each living NPC's root position once, then score candidate anchors by `groupSize² / (playerDistance + 100)`, capped at the 10-target Fast Attack batch. This favors dense same-name clusters while accounting for travel distance.
+- Bring now manages one anchor plus up to nine non-anchor NPCs. Stable slots persist for living NPCs until they die, disappear, or leave the configured acquisition radius; the selected anchor's old slot is released when it becomes the new anchor.
+- Bring prioritizes nearby unassigned NPCs, moves at most four NPCs per 0.4-second pass, caps each movement step at 55 studs, applies a 0.4-second first-seen grace period, and verifies progress after 0.4 seconds. Targets that appear to be corrected back receive a 2.5-second retry cooldown.
+- Movement now reapplies hover immediately when a mob/spawn travel tween completes, eliminating the 0.2-second gravity gap before the next Auto Farm loop. Auto Farm travel speed is reduced from 225 to 180 studs/s (20%).
+- When selecting a replacement anchor, Auto Farm recalibrates the hover target to that NPC's root Y + 22 studs. While the same anchor remains selected, the target height only rises if that NPC moves higher.
+- Vertical fall velocity is damped while holding.
+- Auto Farm no longer resets its hover height when the anchor dies or no matching NPC is visible. It holds the current altitude while waiting at spawn markers or without a spawn marker, and the `QuestUpdate` completion callback also preserves hover only while Auto Farm remains enabled. The baseline resets when the selected quest changes. Full 3D tweens are used for horizontal repositioning; vertical errors are left to AlignPosition instead of repeatedly restarting the tween.
+- The bring pack size is limited to nine moved NPCs plus the anchor, matching Fast Attack's ten-target batch.
+- Bring Distance is now 200 by default. Config v3 migrates legacy saved value 300 to 200 but preserves other custom distances.
+- Bring ON/OFF is saved in `AutoFarmBringEnabled`; the default is ON when no saved preference exists. The toggle now calls `SaveSettings()`.
+- Bring Distance and Auto Haki were already being read from and written to the settings file; their existing persistence paths are retained and verified.
+
+## NPC disappearance / KillAura audit — 2026-12-07
+- Root-cause hypothesis: the previous Bring slots used the anchor's fixed Y for every NPC and then applied a 3D PivotTo delta. On slopes, cliffs, stacked terrain, island edges, or water, that could place an NPC at an unsupported or unsafe position. This is plausible from the source code, but has not yet been reproduced in a live game.
+- Added ground-aware placement: raycast both the NPC's current floor and each candidate slot; reject water, missing ground, roots below the detected surface, and source/destination floors more than 12 studs above/below the anchor floor. Compute root clearance from the model bounding box where possible. Limit each movement step to 55 studs horizontally and 8 studs vertically; unsafe slots are skipped rather than forced.
+- Audited public KillAura implementations. One public script variant uses a tag-triggered handler that locally writes `Humanoid.Health = 0`, enlarges the root hitbox, disables collision, and forces SimulationRadius. Roblox documents `Humanoid.Health` as Not Replicated, so this can create a local visual death without proving a server-credited kill. A separate legacy variant simply teleports the player to each enemy and performs M1 clicks. These are different mechanisms; neither proves that this project's Bring caused the current disappearance.
+- Checked the active project code: `FastAttack.lua` sends `RE/RegisterAttack` and `RE/RegisterHit`; active `Bring.lua`, `AutoFarm.lua`, and `EnemyUtils.lua` do not assign enemy `Humanoid.Health = 0`. The active Farm/Bring/FastAttack files also do not use a hidden SimulationRadius override.
+- Diagnostic implication: temporarily disable any unrelated hub/KillAura while testing this loader. Otherwise a client-side fake-death routine could be confused with a Bring failure.
+
+## Verification
+- Loader/module path audit: PASS (all 11 loaded modules existed before this Bring-only change; loader was not modified).
+- SDA STRUCTURE.json parse and mapped path/type audit: PASS before this change; STRUCTURE description updated with this change.
+- Static delimiter/block-balance review: PASS (Bring.lua, Movement.lua, AutoFarm.lua, and FastAttack.lua; lexical balance only, not a Luau compile).
+- Static behavior invariants: PASS (source/destination ground raycasts, water/no-ground/below-surface/cross-floor rejection, 12-stud floor tolerance, 55-stud horizontal and 8-stud vertical caps, 10-target pack, post-move verification, and no local health-zero or SimulationRadius logic in active Farm/Bring/FastAttack).
+- Static lexical delimiter/block checks: PASS for Bring.lua, AutoFarm.lua, FastAttack.lua, EnemyUtils.lua, and Config.lua; this is not a Luau compile.
+- SDA STRUCTURE.json parse: PASS.
+- Settings persistence contract: PASS by static inspection (Bring Distance and Auto Haki are read/written; Bring ON/OFF is now read/written; v1/v2 migration to v3 accepts old files and converts legacy 300 default to 200).
+- Luau compiler: NOT RUN; no compiler result is available.
+- Live Roblox executor/game test: NOT RUN. It remains unverified whether ground-aware positioning prevents the reported NPC disappearance or whether the server accepts each client-side Bring move.
+
+## Current state
+- The quest-driven Auto Farm implementation remains active on `main`.
+- Bring's default scan radius is 200 studs; individual movement remains paced and capped. Bring defaults ON and its preference persists.
+- Resumed on 2026-12-07 to diagnose and fix the reported player hover failure: Auto Farm reaches a mob but gravity pulls the character down before/during farming.
+
+## Next step
+Test with unrelated hubs/KillAura disabled. Start with regular mobs on a broad, flat island area, then test near a slope/shore. Check whether NPCs remain in workspace and whether XP/Beli is credited. Unsafe water/no-ground/cross-floor slots should be skipped; do not interpret a skipped NPC as a kill. If the issue persists, capture whether the model leaves workspace, its Humanoid health, and whether reward/progress changes.
+
+
+## Player hover regression investigation — 2026-12-07
+- Current source evidence: `Movement.MoveTo` releases the hover constraint for the full travel tween, then creates a soft `AlignPosition` only after tween completion. The constraint uses `RigidityEnabled = false`, `MaxVelocity = 110`, and `Responsiveness = 55`; vertical velocity is damped only when `HoldPosition` is called by the Auto Farm loop (nominally every 0.2 seconds). This leaves hover stability dependent on a relatively soft constraint and intermittent velocity correction.
+- `FastAttack.lua` LOCK affects enemy Humanoids/root parts only; it does not intentionally anchor or modify the player's character. `Bring.lua` also only moves enemy models. No code in these modules explains a direct player fall.
+- Working root-cause hypothesis: the hover controller is not continuously enforcing the target strongly enough after the travel tween. This is source-supported but still requires live-game reproduction to confirm.
+- Implemented in `src/Movement.lua`: persistent `HoverTarget`, rigid/high-response AlignPosition, and a Heartbeat controller that continuously reasserts the target and damps vertical fall velocity. Travel clears the target while the tween owns the root; a successful mob/spawn tween restores the hold before returning to Auto Farm.
+- Static source review: PASS for persistent hover state, rigid alignment settings, Heartbeat enforcement, travel/Stop cleanup, and character respawn cleanup. Luau compiler: NOT RUN. Live Roblox executor/game test: NOT RUN; user confirmation is still required to establish whether this resolves the fall.
+
+- The Shop feature was implemented in a separate task while this Auto Farm task was paused; this task is now the sole active SDA task.
+
+## Vector3 position error and fall regression — 2026-12-07
+- User runtime log reported repeated `Position is not a valid member of Vector3` errors from Auto Farm.
+- Confirmed failure chain in source: an exception from `RunFarmStep` entered the error handler, which called `StopFarmMotion()`; that called `Movement.Stop()`, clearing `HoverTarget` and destroying the hover constraint. This directly explains why a farm-step error can make the player fall.
+- Updated `AutoFarm.lua` to normalize spatial values at quest-giver and spawn-marker boundaries, accepting `Vector3`, `CFrame`, `BasePart`, `Attachment`, and `Model` values before accessing coordinates. Hover target calculations now stay in `Vector3` form.
+- Changed farm-step error recovery to disable attack and reassert the current hover instead of releasing it. Error reporting now includes a traceback when the runtime exposes `debug.traceback`, to identify any remaining invalid access.
+- Verification: source-level checks only; live executor reproduction and Luau compiler remain NOT RUN.
+
+
+## Bring traceback root cause — 2026-12-07
+- New runtime traceback pinpointed `Bring()`: `Position is not a valid member of Vector3`.
+- Confirmed exact type mismatch: `GetGroundAt()` returns `RaycastResult.Position`, which is already a `Vector3`; the caller incorrectly read `AnchorGround.Position.Y`. Replaced it with `AnchorGround.Y`.
+- This error occurred during optional Bring processing after the player had reached the mob. The previous Auto Farm error recovery now preserves hover, so this exception should no longer release the player's hover while Bring fails.
+- Static source verification: PASS for the corrected access and no remaining `AnchorGround.Position` usage. Live executor reproduction and Luau compilation: NOT RUN.
+
+
+## Stale module cache investigation — 2026-12-07
+- User repeated the same `Bring()` traceback after the line-327 fix.
+- Re-fetched the current GitHub default-branch source: `src/Bring.lua` line 327 is `AnchorGround.Y`; there is no remaining `AnchorGround.Position` expression. The remaining `.Position` accesses in Bring apply to RaycastResult/CFrame/BasePart or Vector3 values in appropriate ways.
+- Strong diagnosis: the executor is likely executing a cached copy of the old module. Before this change, `main.lua` requested every module from a stable raw.githubusercontent.com URL without a build query parameter; README's launcher URL was also stable.
+- Added a versioned query parameter to module fetches and to the documented main.lua launch URL. Startup log now prints build ID `20261207-bring-vector3-fix-2` so runtime version can be confirmed.
+- Verification: re-fetched source and checked version/build strings and launch command. Runtime cache-bypass behavior still requires the user's executor test; Luau compiler NOT RUN.
+
+
+## Handoff — 2026-12-07
+- Paused while switching to the independent UI resize/layout redesign.
+- All Auto Farm implementation changes remain on \`main\`; do not roll back the Bring, hover, or module cache fixes when resuming.
+- Resume with live executor testing of the current build, especially the reported Bring/hover behavior and cache-bypass confirmation.
+
+
+## Duplicate same-name quest giver — 2026-12-08
+- User-provided runtime inspector output confirms `GuideModule.Data.NPCList` contains two distinct Mole quest-giver Instances for the same `SkyExp1Quest`: Sky 1 at (-4309.401, 1085.800, -556.286) and Upper Skylands at (-5949.067, 5467.940, 2086.515).
+- Root cause confirmed in `QuestData.AddQuestGiver`: records were de-duplicated by `NPCName`, so one distinct Mole Instance was discarded.
+- Corrected de-duplication to use Instance identity when present. Name-based de-duplication now applies only to fallback records where both Instances are nil.
+- `AutoFarm.RunFarmStep` already passes `PlayerRoot.Position` to `QuestData.GetBestQuest`; `SelectGiver` already compares the distance to every retained giver. Keeping both records allows a player in Upper Skylands to select the Upper Skylands Mole.
+- Static source checks: PASS — duplicate-name de-duplication now requires identical non-nil Instance references; both distinct Mole Instances are retained. AutoFarm still passes the current PlayerRoot.Position into GetBestQuest, and SelectGiver compares each retained giver's distance to that origin.
+- Live executor verification: pending. Verify in Upper Skylands and Sky 1 that the nearest same-quest giver is selected and StartQuest succeeds. Verify from Upper Skylands and Sky 1 that the nearest same-quest giver is chosen and quest acceptance still succeeds.
+
+## Previous next step — duplicate Sky quest giver verification
+Verify the nearest-giver selection in a live session. If any same-named NPC pair is still selected incorrectly, capture the chosen giver's path and distance rather than adding name-specific coordinate exceptions.
+
+## Pirate vs Marine starter quest selection — 2026-12-08
+- Confirmed the two level-0 starter quests are different quest entries: Pirate uses `BanditQuest1` / Bandit Quest Giver and targets Bandits; Marine uses `MarineQuest` / Marine Leader and targets Trainees.
+- Root cause: `GetBestQuest` previously returned the first eligible entry in reverse-sorted order. Since both quests have the same minimum level, the choice depended on quest-name ordering rather than the player's spawn position. The existing nearest-giver resolver only compared duplicate giver Instances within the already-selected quest, so it could still choose the opposite faction's island.
+- Updated `SelectGiver` to return the closest giver's distance as well as its Instance. Updated `GetBestQuest` to retain the highest eligible level tier, then compare giver distances across all different quests tied at that level. This also preserves the existing same-quest duplicate-Instance behavior for locations such as the two Mole givers.
+- No NPC display-name or island coordinate is hardcoded; selection uses live quest/giver data and the player's current root position.
+- Bumped the module cache key and made the startup log report the same build ID.
+- Static verification: PASS — source confirms highest-level priority, nearest-giver distance comparison across equal-level quest names, current player-root position passed by AutoFarm, updated module cache key, and valid STRUCTURE.json. Luau compiler: NOT RUN. Live Pirate/Marine spawn test: NOT RUN.
+
+## Previous next step — starter quest selection
+Test Pirate and Marine starter quest selection and the duplicate Mole giver behavior in Sky 1 and Upper Skylands.
+
+
+## Runtime lookup and polling audit — 2026-12-08
+
+- Found repeated full enemy-folder scans in the 0.08–0.12s Fast Attack cycle, the 0.4s Bring pass, and spawn-marker lookup. Auto Farm's no-mob wait calls spawn lookup from its 0.2s controller, which previously rescanned all EnemySpawns descendants each time.
+- `FindBestAnchor` performs an O(n²) cluster score, but it runs only when the active anchor is absent, dead, or invalid; it is not executed on every 0.2s controller tick.
+- Replaced repeated enemy-folder enumeration with a weak-key registry initialized once and maintained by `Enemies.ChildAdded` / `ChildRemoved`. Exact-name lookups iterate only the indexed mob bucket; unfiltered manual Fast Attack still evaluates all indexed NPCs. Health, root, and position are read live.
+- Bring now obtains same-name candidates through `EnemyUtils.GetAlive(Name)`, sharing the NPC registry rather than performing an independent full-folder scan.
+- Replaced repeated `EnemySpawns:GetDescendants()` scans with a per-name spawn index. It is built once per folder binding and maintained through `DescendantAdded` / `DescendantRemoving`; positions/CFrames are read live during lookup and deduplicated by position.
+- Added loader build ID `20261208-event-driven-enemy-index-7` and updated the README launch URL to include the matching cache-busting query.
+- Static review: PASS — initial enemy enumeration occurs once at module initialization; subsequent membership changes use ChildAdded/ChildRemoved; spawn descendants are enumerated only when the EnemySpawns folder is first bound or replaced; FastAttack uses the indexed GetTargets path; Bring uses GetAlive(Name).
+- Luau compiler and automated tests: NOT RUN. Live executor/game performance and spawn-streaming behavior: NOT RUN.
+- Constraint: the NPC index keys models by their name at registration. This matches the observed stable NPC model naming; if a future game build renames live NPC models in place, the index will need a Name-change reindex listener.
+- Remaining audit items: consider caching quest UI progress text updates if QuestUpdate snapshots frequently omit Progress; consider event-driven Auto Haki wakeups; measure the actual runtime cost of LOCK property writes and the standalone Remote Inspector before changing their cadence.
+
+
+## Fixed spawn-origin Bring — 2026-12-08 (superseded formation center)
+
+- User reported that NPCs no longer disappear but can remain visually/staticly stuck when Bring repeatedly repositions them against a server spawn/leash correction. The requested change was to use a stable spawn center and radius rather than treating each NPC's current position as the center.
+- `EnemyUtils.lua` now captures each model's first available HumanoidRootPart/PrimaryPart position as `SpawnOrigin`. The map is weak-keyed and stored in shared `State.EnemySpawnOrigins`, so a loader reload does not replace the original point with a later roaming/corrected position. A model ChildAdded listener handles streamed models whose root arrives after the model is parented.
+- `Bring.lua` uses the anchor's `SpawnOrigin` as the fixed formation center. A candidate is eligible only when its proposed destination lies within the 3D sphere centered on that candidate's own `SpawnOrigin`; current NPC position is used only for the movement delta and result verification.
+- Historical intermediate rule: 40-stud leash / 32-stud destination budget, later raised to 200 / 180 based on user observation. Both margin-based rules are superseded by the per-NPC sphere semantics recorded below. Server correction near the captured origin still triggers an 8-second cooldown rather than repeated push attempts.
+- Kept existing ground/water/cross-floor checks, 10-target group cap, four-move pass cap, and 0.4-second verification interval.
+- Bumped build ID to `20261208-attack-zone-bring-tune-14`; README launch URL uses the matching query.
+- Static verification: source and loader references re-fetched after edits; the shared spawn-origin registry is exported and consumed by Bring; Bring no longer uses the anchor's current position as its formation center; target slot validation is measured from each NPC's immutable origin. Luau compiler and live Roblox tests: NOT RUN.
+- First live test should begin in a fresh server/with new NPC model instances so initial origins are captured before any old Bring movement. The current rule is destination distance <= the full configured per-NPC sphere radius (200 by default), with no margin. Confirm whether destinations near the sphere boundary persist or are corrected by the server.
+
+## Per-NPC spawn-sphere semantics — 2026-12-08
+
+- User clarified the intended rule: each NPC has its own 3D sphere centered on its immutable `SpawnOrigin`; a proposed Bring destination is allowed exactly when the destination point lies inside that NPC's sphere.
+- The configured `FarmBringDistance` is the sphere radius (200 studs by default). No 20-stud margin is subtracted.
+- At this intermediate stage, the anchor's immutable spawn origin was still used as the formation center. The later player attack-zone layout below supersedes that center while retaining each NPC's own spawn sphere as its leash test.
+- `GetSlot` tests available player-centered formation samples; `GetSafeDestination` performs the authoritative full 3D check against both spheres. The step guard preserves the NPC's own spawn-sphere boundary.
+- Auto Farm's initial same-name cluster search uses a separate fixed 200-stud radius; changing Bring Distance affects only each candidate's spawn sphere.
+- Build ID updated to `20261208-attack-zone-bring-tune-14`.
+- Static checks must verify no 180-stud margin remains, no candidate-to-anchor spawn-distance rejection remains, and the destination check uses the configured radius. Live boundary behavior remains unverified.
+
+
+## Player attack-zone Bring and Fast Attack tuning — 2026-12-08
+
+- User clarified that NPCs do not need to stack near one anchor point; each only needs a destination inside the active player's attack range.
+- `Bring.lua` now uses the player's current `HumanoidRootPart.Position` as the attack center, matching `FastAttack.GetTargets`. The optional NPC targets choose among sixteen outer samples (90% of Attack Range) and eight inner samples (50%), allowing more spawn-sphere intersections without stacking targets.
+- A candidate destination is valid only when its actual 3D position is inside both the candidate's own configured spawn sphere and the player's configured Attack Range sphere. NPCs already inside attack range are left where they are. A broad-phase check rejects only when the two spheres cannot intersect: spawn-origin-to-player distance greater than Bring Distance + Attack Range.
+- AutoFarm passes the current `Config.AttackRange` into Bring. The anchor remains an attack target; the other targets spread around the player instead of stacking around its spawn.
+- Fast Attack slider limits are now Attack interval 0.12–0.14 s (default 0.12 s) and Attack range 55–60 studs (default 60). `Config.lua` applies the same clamps, including to previously saved values outside these bounds.
+- Kept up to nine additional targets, four moves per 0.4-second pass, each NPC's full spawn-sphere radius, ground/water checks, and server-correction verification.
+- Build ID updated to `20261208-attack-zone-bring-tune-14`.
+- Static source verification: PASS — the Bring destination uses the player's live HRP as attack origin, checks both 3D spheres, skips already-in-range NPCs, samples 24 distributed slots, and uses the configured AttackRange passed by AutoFarm. Fast Attack slider and Config bounds match; neither exceeds the known-good defaults. Luau compiler and live Roblox test: NOT RUN.
+
+## Dynamic Bring intersection and ground cache — 2026-12-08
+
+- Replaced the 16 outer + 8 inner fixed destination samples with nine angular sectors. For each sector, `GetIntersectionSlot` projects both 3D spheres onto the expected grounded root-height plane, solves the ray/sphere entry distance, and chooses the nearest point that preserves a minimum separation radius. This continuously adjusts radial distance to the actual spawn/player sphere intersection instead of relying on 24 fixed coordinates.
+- The geometric planner uses a 2-stud margin inside Attack Range. After the destination raycast snaps the proposed X/Z to real ground, `GetSafeDestination` authoritatively checks the exact 3D point against the full configured spawn radius and full Attack Range. Existing water, missing-ground, and 12-stud cross-floor rejection remains.
+- Added a weak-key per-model spawn-ground cache, tied to the immutable `SpawnOrigin`. Successful floor results are reused; failed lookups are retried after 3 seconds so a not-yet-streamed spawn area can recover.
+- Removed the unconditional 24 destination-floor raycasts per pass. Bring raycasts the player's floor once per pass, processes at most four candidates per pass, and probes no more than three candidate destination floors total per NPC (including a previously assigned slot); a target with no safe slot enters the existing 1.5-second unsafe-slot cooldown. The four-move-per-0.4-second cap, 55-stud horizontal / 8-stud vertical step caps, and server-correction verification remain.
+- Updated loader build ID to `20261208-smart-bring-intersection-15` and synchronized the README launcher.
+- Static GitHub verification: PASS — Bring source re-fetched with matching blob SHA; fixed 24-slot builder is absent; dynamic two-sphere solver, per-NPC spawn-ground cache, max-three total destination-probe cap, max-four candidate-processing cap, and final full 3D sphere checks are present; README, PROJECT, STRUCTURE, and loader build ID are synchronized.
+- Additional structural check: PASS — lexical Lua block counts balance (21 `function` + 55 `if` + 5 `do` = 81 `end`), and `STRUCTURE.json` parses as valid JSON. This is not a Luau compiler check.
+- Luau compiler, automated Luau tests, and live Roblox executor/game validation: NOT RUN. Client-side `PivotTo` success still does not prove server acceptance, hit registration, or XP credit.
+- Trade-off to monitor: limiting destination-floor probing to the three geometrically closest slots reduces raycasts, but an otherwise valid floor outside those three candidates may be missed; the NPC will retry after its short cooldown.
+
+## Current next step — dynamic Bring runtime verification
+
+- Launch build `20261208-smart-bring-intersection-15` in a fresh server so NPCs capture their true immutable spawn origins.
+- Verify same-name NPCs are distributed around the player, including when the spawn sphere only partially intersects Attack Range. Check several distances near the overlap boundary and confirm each actual destination stays inside both full 3D spheres.
+- Confirm no NPC is placed on water or a floor more than 12 studs above/below the player's attack-area floor; check that terrain at a spawn is raycast only once after cache warm-up.
+- Verify up to nine additional NPCs can be assigned, no more than four move per 0.4-second pass, failed terrain candidates retry after cooldown, and the server does not pull targets back to spawn.
+- Luau compiler and live game validation remain outstanding; observe actual Fast Attack hits, XP, and server corrections rather than treating local `PivotTo` as proof.
+
+
+
+## Physics movement controller — 2026-12-10
+
+- Replaced the HRP CFrame Tween backend in `Movement.lua` with a `LinearVelocity` controller updated during `PreSimulation`. Target velocity is acceleration-limited, uses remaining-distance braking, and scales maximum force to character assembly mass plus gravity.
+- Travel never writes HRP CFrame. Vector3 destinations preserve the current facing direction; explicit CFrame destinations use a non-rigid `AlignOrientation`, preserving measured portal-facing targets without CFrame tweening. `PostSimulation` checks actual displacement and stops travel after repeated clear backwards corrections instead of indefinitely pushing against them.
+- Hover remains `AlignPosition`, but is now non-rigid with mass-scaled force and bounded velocity/responsiveness. Removed the per-frame Y-velocity overwrite that could fight the physics solver.
+- Entrance route selection, source/arrival validation, portal M1 action, remote arguments, and the public Movement API remain unchanged. Portal source CFrames retain their measured orientation through soft `AlignOrientation`; ordinary Vector3 Auto Farm targets leave facing unchanged.
+- Updated loader cache key and README/project/structure descriptions.
+- Static source checks: PASS — lexical block balance, no legacy TweenService/HRP CFrame movement path, LinearVelocity/AlignPosition/AlignOrientation lifecycle, PreSimulation/PostSimulation hooks, public Movement API, preserved entrance route names, loader cache-key consistency, and STRUCTURE JSON parsing. Auto Farm travel speed cap is 240 studs/s (raised from 180). Luau compiler: NOT RUN (no Luau compiler is available in the current environment). Live executor/game test: NOT RUN. Camera smoothness, achieved speed, server corrections, portal orientation, and hover stability still require a live Blox Fruits session.
+
+## Handoff — slower physics travel and scoped noclip (2026-12-10)
+
+- User's first live test confirmed the controller is smoother, but the 240-stud/s Auto Farm speed can still trigger backwards server correction. Reduced the farm cap to 160 studs/s, capped the movement primitive at 180, and softened acceleration/braking to 900 studs/s². The arrival radius is 2 studs and the stop threshold is 10 studs/s.
+- Added travel-scoped noclip: capture each character BasePart's original CanCollide value, keep it disabled while Travel is active, and restore all values on completion, correction, cancellation, or character teardown. CanTouch is unchanged to preserve physical portal triggers.
+- Static source checks must cover collision-state capture/restore, cleanup on every ReleaseTravel path, descendant additions, speed constants, and portal CanTouch preservation. Luau compilation and live retest remain NOT RUN at handoff.
+- Resume this paused task only if the slower speed, noclip, portal behavior, or Auto Farm travel needs further correction. First live test: short travel through a wall, then a longer route with a physical portal, cancellation, and respawn.
+
+## Noclip interruption diagnosis — 2026-12-10
+
+- User confirmed the first noclip build lets the character pass through walls for one segment, then collision returns temporarily before noclip works again. The same runtime also logged `Travel timed out (remaining 267.4 studs)`.
+- Root cause verified in code: the previous noclip session was stored on each `PhysicsMoveTo` Travel object and restored by `ReleaseTravel`. `TryEntranceShortcut` can finish a source approach and then wait for a physical portal (up to 8 seconds), clear the Sky cloud gate (up to 25 seconds), or wait for a remote landing. During these internal phases, `MoveTo` had not finished but noclip had already been restored. This matches the observed intermittent collision window.
+- Fix: manage one collision session at the public `MoveTo` scope. Keep `CanCollide=false` across internal travel legs and portal waits; enforce it in `PreSimulation` and for newly added character parts. Restore original `CanCollide` values once `MoveTo` returns, errors, is cancelled, or the character respawns. `CanTouch` remains unchanged.
+- User confirmed the Fruit tab's Random Fruit feature works; that feature task was marked complete and archived. The Fruit implementation itself is unchanged in this follow-up.
+- Static verification: pending. Luau compiler and live retest remain NOT RUN until the user tests the new build.
+- Next live test: repeat the same wall/long travel path that showed intermittent noclip, confirm there is no collision gap between route legs or portal waits, then test cancellation/respawn restoration and check whether the 267.4-stud timeout still reproduces.
+
+## Ground/water locomotion fighting physics travel — 2026-12-10
+
+- User confirmed noclip continuity is fixed, but Travel loses speed or stops flying when the character's feet touch ground or Terrain water; the default Humanoid appears to resume Running/Swimming locomotion.
+- Roblox Creator Hub documents `Humanoid.EvaluateStateMachine = false` as disabling the Humanoid's internal physics/state machine, including forces, floor/water sensors, collision changes, and automatic state transitions. `HumanoidStateType.Physics` also relinquishes Humanoid force control and does not automatically transition.
+- Updated the MoveTo-scoped travel session to capture the Humanoid's original `EvaluateStateMachine` value, disable it during movement, and set the Humanoid to `Physics`. The session reasserts these settings before every simulation step. If the property is unavailable, it falls back to manually setting `Physics`.
+- On completion/cancellation/error/respawn, restore the original `EvaluateStateMachine` value and transition to `Freefall` so the enabled state machine can resolve the current environment (ground or water), then restore the captured collision values. If the property was already disabled before movement, preserve that state.
+- Static source checks: pending. Luau compiler and live retest: NOT RUN. Test travel starting on land, entering Terrain water, leaving water, and returning to normal movement at the endpoint; confirm Auto Farm hover still works.
+
+
+## Client-owned NPC Bring and visual-only targets — 2026-12-10
+
+- User reported occasional NPCs appearing at the brought position but taking no damage. The likely failure mode is a client/server position mismatch: a local `Model:PivotTo()` can move the displayed NPC even when the client does not own the assembly's physics simulation; the game server may keep the original position and reject grouped hits against the local pose.
+- Roblox documents that client physics authority applies only to assemblies assigned to that client, and that client-side changes generally do not replicate unless an applicable networking/ownership condition is met. `BasePart.ReceiveAge` is a local read-only signal for time since the last physics update; it is used here only as a conservative ownership heuristic, not as a documented ownership API.
+- `src/Bring.lua` now attempts movement only for unanchored assemblies whose `AssemblyRootPart.ReceiveAge` remains at or below 0.01 seconds across two samples 0.08 seconds apart. Anchored, unreadable, or likely server-owned assemblies are skipped and retried after 1.5 seconds rather than locally repositioned.
+- A weak-key target gate is shared with `src/FastAttack.lua`: the moved NPC is excluded from both LOCK and hit submission for 0.65 seconds. It is released only when the requested step remains within 7 studs; otherwise the model is excluded for 2.5 seconds, or 8 seconds when it has returned close to its spawn origin.
+- Loader build ID: `20261210-bring-network-owner-20`. README launch URL synchronized.
+- Static review: pending final readback and lexical balance. Luau compiler: NOT RUN. Live Roblox test: NOT RUN.
+- Live verification still needed: compare ordinary attacks on skipped server-owned NPCs, confirm brought NPCs remain server-visible after the verification window, and check actual damage/XP instead of local appearance alone.

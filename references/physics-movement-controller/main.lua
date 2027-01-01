@@ -1,0 +1,92 @@
+-- Blox Fruits | Modular Client Loader
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local Enemies = workspace:WaitForChild("Enemies")
+local Net = ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Net")
+
+local RegisterAttack = Net:WaitForChild("RE/RegisterAttack")
+local RegisterHit = Net:WaitForChild("RE/RegisterHit")
+local CommF = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CommF_")
+
+local Env = (type(getgenv) == "function" and getgenv()) or _G
+local MODULE_BASE = "https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/src/"
+local MODULE_BUILD = "20261210-bring-network-owner-20"
+
+local function LoadModule(Name)
+    local Success, Result = pcall(function()
+        local Source = game:HttpGet(MODULE_BASE .. Name .. ".lua?build=" .. MODULE_BUILD)
+        local Chunk, CompileError = loadstring(Source)
+        assert(Chunk, CompileError or "compile failed")
+
+        local Factory = Chunk()
+        assert(type(Factory) == "function", "module must return an initializer")
+        return Factory
+    end)
+
+    if not Success then
+        error("[BF Control] Failed to load " .. Name .. ": " .. tostring(Result), 0)
+    end
+
+    return Result
+end
+
+local ConfigFactory = LoadModule("Config")
+local UIFactory = LoadModule("UI")
+local FastAttackFactory = LoadModule("FastAttack")
+local AutoStatFactory = LoadModule("AutoStat")
+local EnemyUtilsFactory = LoadModule("EnemyUtils")
+local QuestDataFactory = LoadModule("QuestData")
+local MovementFactory = LoadModule("Movement")
+local WeaponUtilsFactory = LoadModule("WeaponUtils")
+local BringFactory = LoadModule("Bring")
+local SettingsFactory = LoadModule("Settings")
+local ShopFactory = LoadModule("Shop")
+local FruitFactory = LoadModule("Fruit")
+local AutoFarmFactory = LoadModule("AutoFarm")
+local AutoHakiFactory = LoadModule("AutoHaki")
+local MiscFactory = LoadModule("Misc")
+
+local Shared = ConfigFactory(Env)
+
+local Context = {
+    Config = Shared.Config,
+    State = Shared.State,
+    Generation = Shared.Generation,
+    StatOptions = Shared.StatOptions,
+    StatLabels = Shared.StatLabels,
+    KeepUIConnection = Shared.KeepUIConnection,
+    SaveSettings = Shared.SaveSettings,
+
+    LocalPlayer = LocalPlayer,
+    CoreGui = CoreGui,
+    UserInputService = UserInputService,
+    ReplicatedStorage = ReplicatedStorage,
+    Workspace = workspace,
+    Enemies = Enemies,
+    RegisterAttack = RegisterAttack,
+    RegisterHit = RegisterHit,
+    CommF = CommF,
+}
+
+Context.EnemyUtils = EnemyUtilsFactory(Context)
+Context.UI = UIFactory(Context)
+Context.WeaponUtils = WeaponUtilsFactory(Context)
+Context.Movement = MovementFactory(Context)
+Context.QuestData = QuestDataFactory(Context)
+Context.Bring = BringFactory(Context)
+
+FastAttackFactory(Context)
+AutoStatFactory(Context)
+MiscFactory(Context)
+SettingsFactory(Context)
+ShopFactory(Context)
+FruitFactory(Context)
+AutoFarmFactory(Context)
+AutoHakiFactory(Context)
+
+warn("[BF Control] Loaded build " .. MODULE_BUILD .. ". Auto Farm, Fast Attack, Misc, Shop, Fruit, and Settings are ready.")

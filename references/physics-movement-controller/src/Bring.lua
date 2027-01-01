@@ -1,22 +1,30 @@
--- Blox Fruits | Single-secondary-target Bring
+-- Blox Fruits | Ground-aware Cluster Bring
 
 return function(Context)
     local Enemies = Context.Enemies
     local Workspace = Context.Workspace or workspace
     local LocalPlayer = Context.LocalPlayer
+    local State = Context.State
     local EnemyUtils = Context.EnemyUtils
 
-    -- The hovered anchor plus one brought NPC fills the two-target attack limit.
-    local FIRST_SEEN_DELAY = 0.25
-    local BRING_INTERVAL = 0.25
-    local VERIFY_DELAY = 0.4
-    local BRING_RETRY_COOLDOWN = 2.0
-    local MAX_MOVES_PER_PASS = 1
+    -- One anchor plus nine gathered NPCs matches the 10-target attack batch.
+    local FIRST_SEEN_DELAY = 0.40
+    local BRING_INTERVAL = 0.40
+    local VERIFY_DELAY = 0.65
+    local NETWORK_OWNERSHIP_SAMPLE_DELAY = 0.08
+    local NETWORK_OWNERSHIP_MAX_RECEIVE_AGE = 0.01
+    local NETWORK_OWNERSHIP_RETRY_COOLDOWN = 1.5
+    local RETRY_COOLDOWN = 2.5
+    local UNSAFE_SLOT_COOLDOWN = 1.5
+    local MAX_STEP_DISTANCE = 55
+    local MAX_VERTICAL_STEP = 8
+    local MAX_MOVES_PER_PASS = 4
     local MAX_GROUND_HEIGHT_DIFFERENCE = 12
     local DESTINATION_TOLERANCE = 7
     local VERIFY_TOLERANCE = 7
-    local MAX_GROUP_TARGETS = 1
-    local MAX_ACTIVE_ATTACK_TARGETS = 2
+    local SPAWN_ORIGIN_TOLERANCE = 8
+    local REJECTED_MOVE_COOLDOWN = 8
+    local MAX_GROUP_TARGETS = 9
     local MAX_SLOT_GROUND_PROBES = 3
     local ATTACK_RANGE_MARGIN = 2
     local SPAWN_GROUND_RETRY_INTERVAL = 3
@@ -29,7 +37,6 @@ return function(Context)
     end)
 
     local LastBringAt = 0
-    local PendingBringModel = nil
 
     -- Weak model keys avoid retaining NPC instances after they are removed.
     local FirstSeenAt = setmetatable({}, { __mode = "k" })
@@ -39,6 +46,13 @@ return function(Context)
     local SlotsByModel = setmetatable({}, { __mode = "k" })
     local SlotOwners = {}
     local SpawnGroundCache = setmetatable({}, { __mode = "k" })
+    local PendingBringTargets = setmetatable({}, { __mode = "k" })
+    local RejectedBringUntil = setmetatable({}, { __mode = "k" })
+
+    -- FastAttack shares these gates so a client-side position is not attacked
+    -- before the move has survived the server reconciliation window.
+    State.BringPendingTargets = PendingBringTargets
+    State.BringRejectedUntil = RejectedBringUntil
 
     local function GetHumanoid(Model)
         return Model and Model:FindFirstChildOfClass("Humanoid") or nil
@@ -53,11 +67,10 @@ return function(Context)
         return Root and Root:IsA("BasePart") and Root or nil
     end
 
-    -- ReceiveAge is not a reliable client-side ownership gate. A hard pre-check
-    -- can reject server-simulated NPCs before PivotTo is even attempted.
-    -- Only anchored assemblies are rejected here; bounded position verification
-    -- below decides whether the move survives server reconciliation.
-    local function IsAssemblyMovable(Root)
+    -- GetNetworkOwner is not exposed as a reliable client-side ownership query.
+    -- ReceiveAge is used as a conservative signal: an unanchored assembly should
+    -- keep a near-zero age across separate samples when this client simulates it.
+    local function HasStableLocalNetworkOwnership(Root)
         if not Root or not Root.Parent then
             return false
         end
@@ -65,32 +78,39 @@ return function(Context)
         local Success, AssemblyRoot = pcall(function()
             return Root.AssemblyRootPart or Root
         end)
-
-        return Success
-            and AssemblyRoot ~= nil
-            and AssemblyRoot.Parent ~= nil
-            and not AssemblyRoot.Anchored
-    end
-    local function IsRaidSpecialModel(Model)
-        local Normalized = string.lower(tostring(Model and Model.Name or ""))
-        if Normalized:match("^tanky%s+") or Normalized:find("boss", 1, true)
-            or Normalized:find("master", 1, true) then
-            return true
+        if not Success or not AssemblyRoot or not AssemblyRoot.Parent or AssemblyRoot.Anchored then
+            return false
         end
 
-        local Humanoid = GetHumanoid(Model)
-        local MaxHealth = Humanoid and tonumber(Humanoid.MaxHealth)
-        return MaxHealth ~= nil and MaxHealth >= 15000
+        local function HasFreshPhysicsSample()
+            local ReadSuccess, ReceiveAge = pcall(function()
+                return AssemblyRoot.ReceiveAge
+            end)
+            return ReadSuccess
+                and type(ReceiveAge) == "number"
+                and ReceiveAge <= NETWORK_OWNERSHIP_MAX_RECEIVE_AGE
+        end
+
+        if not HasFreshPhysicsSample() then
+            return false
+        end
+
+        task.wait(NETWORK_OWNERSHIP_SAMPLE_DELAY)
+
+        if not Root.Parent or not AssemblyRoot.Parent then
+            return false
+        end
+
+        local RootReadSuccess, CurrentAssemblyRoot = pcall(function()
+            return Root.AssemblyRootPart or Root
+        end)
+        return RootReadSuccess
+            and CurrentAssemblyRoot == AssemblyRoot
+            and HasFreshPhysicsSample()
     end
 
     local function IsAlive(Model, Name)
-        if not Model or not Model:IsA("Model") then
-            return false
-        end
-        if Name ~= nil and Model.Name ~= Name then
-            return false
-        end
-        if Name == nil and IsRaidSpecialModel(Model) then
+        if not Model or not Model:IsA("Model") or Model.Name ~= Name then
             return false
         end
 
@@ -448,19 +468,27 @@ return function(Context)
         end
 
         PendingMoves[Model] = nil
+        PendingBringTargets[Model] = nil
 
         local RemainingDistance = (Root.Position - Pending.Destination).Magnitude
         local ReachedStep = RemainingDistance <= VERIFY_TOLERANCE
-        local ReturnedToStart = Pending.StartPosition ~= nil
-            and (Root.Position - Pending.StartPosition).Magnitude <= VERIFY_TOLERANCE
+        local ReturnedToSpawn = (Root.Position - Pending.SpawnOrigin).Magnitude
+            <= SPAWN_ORIGIN_TOLERANCE
 
-        -- A failed server reconciliation blocks only another Bring attempt.
-        if not ReachedStep or ReturnedToStart then
-            FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
+        -- Only release the attack gate after the requested step is actually held.
+        -- Partial movement is not enough: it can still be a local-only prediction.
+        if not ReachedStep then
+            local Cooldown = ReturnedToSpawn
+                and REJECTED_MOVE_COOLDOWN
+                or RETRY_COOLDOWN
+
+            FailedUntil[Model] = Now + Cooldown
+            RejectedBringUntil[Model] = Now + Cooldown
             ReleaseSlot(Model)
             return false
         end
 
+        RejectedBringUntil[Model] = nil
         return false
     end
 
@@ -471,13 +499,14 @@ return function(Context)
             local SpawnOrigin = EnemyUtils.GetSpawnOrigin(Model)
 
             if Model.Parent ~= Enemies
-                or (Name ~= nil and Model.Name ~= Name)
-                or (Name == nil and IsRaidSpecialModel(Model))
+                or Model.Name ~= Name
                 or not Humanoid
                 or Humanoid.Health <= 0
                 or not Root
                 or not SpawnOrigin then
                 PendingMoves[Model] = nil
+                PendingBringTargets[Model] = nil
+                RejectedBringUntil[Model] = nil
                 ReleaseSlot(Model)
             end
         end
@@ -489,7 +518,7 @@ return function(Context)
             return 0
         end
 
-        if Name ~= nil and (type(Name) ~= "string" or Name == "") then
+        if type(Name) ~= "string" or Name == "" then
             return 0
         end
 
@@ -503,59 +532,34 @@ return function(Context)
 
         LastBringAt = Now
 
-        local SpawnSphereRadius = math.clamp(tonumber(ConfiguredSphereRadius) or 125, 30, 1000)
+        local SpawnSphereRadius = math.clamp(tonumber(ConfiguredSphereRadius) or 200, 30, 1000)
         local AttackRange = math.clamp(tonumber(ConfiguredAttackRange) or 60, 55, 65)
-        local TargetLimit = 1
+        local TargetLimit = math.clamp(
+            math.floor(tonumber(MaxTargets) or MAX_GROUP_TARGETS),
+            1,
+            MAX_GROUP_TARGETS
+        )
 
         -- Match FastAttack:GetTargets exactly: its range is measured from the
         -- player's current HumanoidRootPart, not from the anchor's spawn point.
         local AttackOrigin = AttackRoot.Position
-        if (AnchorRoot.Position - AttackOrigin).Magnitude > AttackRange then
-            return 0
-        end
-
-        -- Finish the previous move before selecting another NPC. This prevents
-        -- overlapping moves while the server is reconciling the last PivotTo.
-        if PendingBringModel then
-            local PreviousModel = PendingBringModel
-            local PreviousRoot = GetRoot(PreviousModel)
-            if PreviousRoot and PreviousRoot.Parent then
-                if VerifyPreviousMove(PreviousModel, PreviousRoot, Now) then
-                    return 0
-                end
-            else
-                PendingMoves[PreviousModel] = nil
-                ReleaseSlot(PreviousModel)
-            end
-            PendingBringModel = nil
-        end
-
-        -- The hovered anchor already occupies one attack slot. Bring stops as
-        -- soon as a second eligible target is inside FastAttack's real range.
-        local InRangeCount = 0
-        for _, Target in ipairs(EnemyUtils.GetTargets(AttackOrigin, AttackRange, nil, Name)) do
-            if Name ~= nil or not IsRaidSpecialModel(Target.Model) then
-                InRangeCount = InRangeCount + 1
-                if InRangeCount >= MAX_ACTIVE_ATTACK_TARGETS then
-                    return 0
-                end
-            end
-        end
-
         UpdateGroundFilter()
+
         local AttackGround = GetGroundAt(AttackOrigin, AttackOrigin.Y)
         if not AttackGround then
             return 0
         end
 
-        -- The anchor is already attackable; it does not consume a Bring slot.
+        -- The anchor remains the first attack target. Other NPCs are spread
+        -- around the player inside the actual attack sphere.
+        PendingMoves[Anchor] = nil
         ReleaseSlot(Anchor)
         CleanupSlots(Name)
 
         local Candidates = {}
 
         for _, Model in ipairs(EnemyUtils.GetAlive(Name)) do
-            if Model ~= Anchor and (Name ~= nil or not IsRaidSpecialModel(Model)) then
+            if Model ~= Anchor then
                 local Humanoid = GetHumanoid(Model)
                 local Root = GetRoot(Model)
                 local SpawnOrigin = EnemyUtils.GetSpawnOrigin(Model)
@@ -631,7 +635,7 @@ return function(Context)
                 if not SourceGround
                     or SpawnOrigin.Y < SourceGround.Y + 0.5
                     or math.abs(SourceGround.Y - AttackGround.Y) > MAX_GROUND_HEIGHT_DIFFERENCE then
-                    FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
+                    FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
                     ReleaseSlot(Model)
                 else
                     local Slot, Destination = GetSlot(
@@ -647,14 +651,40 @@ return function(Context)
                     )
 
                     if Slot and Destination then
-                        -- Move directly to the final validated slot in one PivotTo.
-                        -- No intermediate 55-stud / 8-stud steps.
-                        local MoveDelta = Destination - Root.Position
-                        local MoveDistance = MoveDelta.Magnitude
-                        if MoveDistance > DESTINATION_TOLERANCE then
+                        local Delta = Destination - Root.Position
+                        local HorizontalDelta = Vector3.new(Delta.X, 0, Delta.Z)
+                        local HorizontalDistance = HorizontalDelta.Magnitude
+                        local HorizontalMove = Vector3.zero
+
+                        if HorizontalDistance > 0.01 then
+                            local HorizontalStep = math.min(HorizontalDistance, MAX_STEP_DISTANCE)
+                            HorizontalMove = HorizontalDelta.Unit * HorizontalStep
+                        end
+
+                        -- Handle height separately so a bring step cannot pull a mob sharply through terrain.
+                        local VerticalMove = math.clamp(
+                            Delta.Y,
+                            -MAX_VERTICAL_STEP,
+                            MAX_VERTICAL_STEP
+                        )
+                        local MoveDelta = HorizontalMove + Vector3.new(0, VerticalMove, 0)
+                        local StepDestination = Root.Position + MoveDelta
+
+                        -- Keep the intermediate step inside the NPC's own spawn sphere.
+                        -- If the capped step exits it, use the already-validated final destination instead.
+                        if (StepDestination - SpawnOrigin).Magnitude > SpawnSphereRadius then
+                            MoveDelta = Delta
+                            StepDestination = Destination
+                        end
+
+                        local StepDistance = MoveDelta.Magnitude
+                        if Delta.Magnitude > DESTINATION_TOLERANCE and StepDistance > 0.01 then
                             local StartPosition = Root.Position
 
-                            if IsAssemblyMovable(Root) then
+                            if HasStableLocalNetworkOwnership(Root) then
+                                -- Set the gate before PivotTo so FastAttack cannot
+                                -- observe the local pose between movement and bookkeeping.
+                                PendingBringTargets[Model] = true
 
                                 local Success = pcall(function()
                                     Model:PivotTo(Model:GetPivot() + MoveDelta)
@@ -668,28 +698,32 @@ return function(Context)
 
                                 if Success then
                                     local MovedAt = os.clock()
+                                    StepDestination = StartPosition + MoveDelta
                                     PendingMoves[Model] = {
                                         At = MovedAt,
-                                        StartPosition = StartPosition,
                                         SpawnOrigin = SpawnOrigin,
-                                        StartTargetDistance = MoveDistance,
-                                        Destination = Destination,
-                                        StepDistance = MoveDistance,
+                                        StartTargetDistance = (StartPosition - StepDestination).Magnitude,
+                                        Destination = StepDestination,
+                                        StepDistance = StepDistance,
                                     }
-                                    PendingBringModel = Model
+                                    RejectedBringUntil[Model] = nil
                                     LastMovedAt[Model] = MovedAt
                                     Moved = Moved + 1
                                 else
-                                    FailedUntil[Model] = os.clock() + BRING_RETRY_COOLDOWN
+                                    PendingBringTargets[Model] = nil
+                                    FailedUntil[Model] = os.clock() + RETRY_COOLDOWN
+                                    RejectedBringUntil[Model] = os.clock() + RETRY_COOLDOWN
                                     ReleaseSlot(Model)
                                 end
                             else
-                                FailedUntil[Model] = os.clock() + BRING_RETRY_COOLDOWN
+                                -- Server-owned/anchored NPCs are left at their real
+                                -- position instead of drawing a local-only ghost.
+                                FailedUntil[Model] = os.clock() + NETWORK_OWNERSHIP_RETRY_COOLDOWN
                                 ReleaseSlot(Model)
                             end
                         end
                     else
-                        FailedUntil[Model] = Now + BRING_RETRY_COOLDOWN
+                        FailedUntil[Model] = Now + UNSAFE_SLOT_COOLDOWN
                         ReleaseSlot(Model)
                     end
                 end

@@ -33,36 +33,23 @@ return function(Context)
         }, Object)
     end
 
-    -- Keep the shared UI under PlayerGui. Game-owned ModuleScripts required by
-    -- feature modules can reduce the current thread's access to gethui(), which
-    -- would make later UI.Create calls fail when parenting child controls.
-    local GuiParent = LocalPlayer:WaitForChild("PlayerGui")
-
-    -- Remove stale copies from both the current parent and older builds that
-    -- preferred gethui() / CoreGui, preventing duplicate windows after reload.
-    local LegacyParents = {GuiParent}
-    if type(gethui) == "function" then
-        local Success, Result = pcall(gethui)
-        if Success and Result and Result ~= GuiParent then
-            LegacyParents[#LegacyParents + 1] = Result
+    local function GetGuiParent()
+        if type(gethui) == "function" then
+            local Success, Result = pcall(gethui)
+            if Success and Result then
+                return Result
+            end
         end
-    end
-    if CoreGui and CoreGui ~= GuiParent then
-        LegacyParents[#LegacyParents + 1] = CoreGui
+        return CoreGui
     end
 
-    local SeenParents = {}
-    for _, Parent in ipairs(LegacyParents) do
-        if Parent and not SeenParents[Parent] then
-            SeenParents[Parent] = true
-            pcall(function()
-                local Existing = Parent:FindFirstChild("BFCoreUI")
-                if Existing then
-                    Existing:Destroy()
-                end
-            end)
+    local GuiParent = GetGuiParent()
+    pcall(function()
+        local Existing = GuiParent:FindFirstChild("BFCoreUI")
+        if Existing then
+            Existing:Destroy()
         end
-    end
+    end)
 
     local ScreenGui = Create("ScreenGui", {
         Name = "BFCoreUI",
@@ -70,7 +57,15 @@ return function(Context)
         IgnoreGuiInset = true,
         DisplayOrder = 900,
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-    }, GuiParent)
+    }, nil)
+
+    local ParentSuccess = pcall(function()
+        ScreenGui.Parent = GuiParent
+    end)
+
+    if not ParentSuccess then
+        ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
 
     local Colors = {
         Background = Color3.fromRGB(22, 23, 26),
@@ -171,7 +166,7 @@ return function(Context)
     local function CreateTabButton(Text, Order)
         local Button = Create("TextButton", {
             LayoutOrder = Order,
-            Size = UDim2.new(1 / 8, -8, 0, 30),
+            Size = UDim2.new(1 / 6, -10, 0, 30),
             BackgroundColor3 = Colors.Panel,
             BorderSizePixel = 0,
             Text = Text,
@@ -189,9 +184,7 @@ return function(Context)
     local MiscTabButton = CreateTabButton("Misc", 3)
     local ShopTabButton = CreateTabButton("Shop", 4)
     local FruitTabButton = CreateTabButton("Fruit", 5)
-    local RaidTabButton = CreateTabButton("Raid", 6)
-    local SettingsTabButton = CreateTabButton("Settings", 7)
-    local TeleportTabButton = CreateTabButton("Teleport", 8)
+    local SettingsTabButton = CreateTabButton("Settings", 6)
 
     local TabDivider = Create("Frame", {
         Position = UDim2.fromOffset(12, 80),
@@ -233,9 +226,7 @@ return function(Context)
     local MiscPage = CreatePage("MiscPage", false)
     local ShopPage = CreatePage("ShopPage", false)
     local FruitPage = CreatePage("FruitPage", false)
-    local RaidPage = CreatePage("RaidPage", false)
     local SettingsPage = CreatePage("SettingsPage", false)
-    local TeleportPage = CreatePage("TeleportPage", false)
 
     local ResizeHandle = Create("TextButton", {
         Name = "ResizeHandle",
@@ -279,9 +270,7 @@ return function(Context)
         Misc = MiscTabButton,
         Shop = ShopTabButton,
         Fruit = FruitTabButton,
-        Raid = RaidTabButton,
         Settings = SettingsTabButton,
-        Teleport = TeleportTabButton,
     }
 
     local Pages = {
@@ -290,9 +279,7 @@ return function(Context)
         Misc = MiscPage,
         Shop = ShopPage,
         Fruit = FruitPage,
-        Raid = RaidPage,
         Settings = SettingsPage,
-        Teleport = TeleportPage,
     }
 
     local function RefreshTabs()
@@ -411,18 +398,8 @@ return function(Context)
         RefreshTabs()
     end)
 
-    RaidTabButton.MouseButton1Click:Connect(function()
-        ActiveTab = "Raid"
-        RefreshTabs()
-    end)
-
     SettingsTabButton.MouseButton1Click:Connect(function()
         ActiveTab = "Settings"
-        RefreshTabs()
-    end)
-
-    TeleportTabButton.MouseButton1Click:Connect(function()
-        ActiveTab = "Teleport"
         RefreshTabs()
     end)
 
@@ -590,9 +567,7 @@ return function(Context)
         MiscPage = MiscPage,
         ShopPage = ShopPage,
         FruitPage = FruitPage,
-        RaidPage = RaidPage,
         SettingsPage = SettingsPage,
-        TeleportPage = TeleportPage,
         Colors = Colors,
         Create = Create,
         AddCorner = AddCorner,
