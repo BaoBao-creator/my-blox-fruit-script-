@@ -1,6 +1,6 @@
 # Raid tab rebuild
 
-Status: ACTIVE
+Status: PAUSED
 
 ## Current scope
 
@@ -85,3 +85,8 @@ Advanced chip purchasing remains manual-only.
 ## Historical context
 
 The complete former Raid controller and pre-extraction integration snapshots remain in `archive/raid-legacy/`. The current implementation was rebuilt incrementally in the active `src/Raid.lua`; archived FastAttack and AutoFarm Raid hooks were not re-enabled.
+
+
+## Pause note
+
+Paused on 2027-01-01 to switch to the separate minimal root-runtime rebuild. No Raid source code was changed by this task switch.

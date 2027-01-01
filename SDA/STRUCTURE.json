@@ -2,9 +2,32 @@
   "$meta": {
     "version": 1,
     "importance": {
-      "logger.lua": "CORE"
+      "main.lua": "CORE",
+      "src": "CORE",
+      "logger.lua": "CORE",
+      "references": "LOW_PRIORITY"
     }
   },
-  "$summary": "The only current root-level runtime source is the standalone Remote Inspector in logger.lua.",
-  "logger.lua": "Standalone client-side Remote API inspector. Captures outgoing remote calls and InvokeServer results, groups and filters records, and controls pass-through forwarding."
+  "$summary": "The active root script is a minimal Fast Attack runtime loaded by main.lua. UI and feature modules live in src/; logger.lua remains a separate Remote Inspector.",
+  "main.lua": "Root bootstrap. Resolves and pins the main-branch commit, preflights modules before replacing a runtime, owns tracked-task shutdown, and exposes the public lifecycle API.",
+  "src": {
+    "$summary": "Current runtime modules. FastAttack owns its on-demand worker; Features builds the two requested tabs; UI contains the shared window framework.",
+    "FastAttack.lua": "Single-target Fast Attack controller. OFF creates no worker; ON creates one tracked worker; OFF/Destroy cancel and unregister it.",
+    "Features": {
+      "$summary": "UI adapters and target-selection policy. SettingsUI builds Setting → Farm Setting → Fast Attack; MiscUI builds Misc → Script → Reload/Close."
+    },
+    "UI": {
+      "$summary": "Reusable Window → Tab → Section framework copied from references/rebuild-optimized. Components are initialized by main.lua in dependency order.",
+      "Components": {
+        "$summary": "Reusable Label, Button, Toggle, Slider, Dropdown, and Input controls used by the Section/Tab framework."
+      }
+    }
+  },
+  "tests": {
+    "$summary": "Executor-side regression checks for Fast Attack worker lifecycle. Run manually; they do not constitute live-game verification."
+  },
+  "logger.lua": "Standalone client-side Remote API inspector. Captures outgoing Remote API calls and InvokeServer results, groups and filters records, and controls pass-through forwarding.",
+  "references": {
+    "$summary": "Reference-only archived script generations. references/rebuild-optimized supplies the UI framework and prior FastAttack baseline; root main.lua does not load modules from this folder."
+  }
 }

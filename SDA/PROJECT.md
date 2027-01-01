@@ -1,13 +1,26 @@
-> **Repository state (2027-01-01):** The root is no longer a runnable script layout. Root `main.lua` and `src/` were removed; standalone `logger.lua` remains. Complete source snapshots are stored under `references/main-original/`, `references/rebuild-optimized/`, and `references/physics-movement-controller/`. The implementation notes below describe the archived script generations, not modules currently loaded from the repository root.
+> Active root runtime (2027-01-01): main.lua and src/ now contain a minimal runnable script with exactly two tabs: Setting (Fast Attack only) and Misc (Reload/Close only). Fast Attack starts OFF and creates no worker while disabled. The detailed legacy notes below describe archived generations and are not loaded by the current root runtime.
+>
+> references/main-original/, references/rebuild-optimized/, and references/physics-movement-controller/ are reference-only snapshots. The current runtime loads modules from root src/; logger.lua remains standalone.
 
 # My Blox Fruit Script
 
 ## Purpose
-A modular collection of client-side Roblox executor scripts for Blox Fruits:
-- \`main.lua\` loads Auto Farm Level, the Sea 2 unlock state machine, Fast Attack, Raid chip preparation/activation, Raid island clearing, fruit awakening, Auto Stat, Shop, Fruit Gacha and Fruit Storage, and their shared UI/configuration modules.
-- \`logger.lua\` is a separate Remote Inspector for client-visible Remote API calls.
 
-## Architecture
+- main.lua is the active entry point. It preflights root src/ modules from one pinned main-branch commit before initializing the runtime.
+- The current UI has Setting → Farm Setting → Fast Attack and Misc → Script → Reload / Close.
+- getgenv().BloxFruitScriptAPI exposes the public Reload(), Close(), and GetStatus() lifecycle methods.
+- logger.lua is a separate Remote Inspector for client-visible Remote API calls.
+
+## Current root runtime
+
+- src/FastAttack.lua owns the only gameplay worker. It is session-only, defaults OFF, creates no worker or idle polling loop while disabled, and cancels/unregisters its worker when disabled or destroyed.
+- src/Features/SettingsUI.lua and src/Features/MiscUI.lua are thin UI adapters. Feature behavior stays in the controller rather than being implemented in UI callbacks.
+- src/UI/ is the shared Window → Tab → Section framework copied from references/rebuild-optimized.
+- Reload fetches the latest main source, pins module downloads to the resolved commit, and preflights before replacing the current runtime. Close cancels workers, runs cleanup callbacks, disconnects registered connections, destroys the UI, and clears runtime-owned references.
+- The public lifecycle API handle remains available after Close so external scripts can inspect status or request a later Reload.
+
+## Archived runtime notes
+### Architecture
 - \`main.lua\` loads modules from \`src/\`, builds one shared context (including the executor environment), initializes common services, then starts feature modules.
 - \`src/UI.lua\` creates the shared resizable window with Farm, Attack, Misc, Shop, Fruit, the Raid automation page, Settings, and Teleport tabs. Each page clips and vertically scrolls its content; the bottom-right grip resizes the window, and minimize becomes a 48×48 rounded BF restore button.
 - \`src/EnemyUtils.lua\` maintains a per-name NPC index from `Enemies.ChildAdded` / `ChildRemoved`, captures each model's first stable root position as an immutable `SpawnOrigin` retained in shared runtime state across reloads, and maintains an `EnemySpawns` index from `DescendantAdded` / `DescendantRemoving`. Health/root state remains live.
@@ -30,13 +43,13 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 
 - `src/UI.lua` parents the shared `BFCoreUI` ScreenGui to `LocalPlayer.PlayerGui`, not `gethui()`. Game ModuleScript calls can reduce the current thread's access to the hidden `gethui()` tree; using PlayerGui keeps later feature-module UI creation accessible. Reload also removes stale BFCoreUI copies from PlayerGui, gethui(), and CoreGui.
 
-## Settings persistence
+### Settings persistence
 - Settings version 10 reads versions 1–9; paid Submarine routes default OFF and persist when changed. Raid type, selected fruit names/order, Trade Maxed Fruits, Auto Buy Chip resume state, the Beli cooldown-until timestamp, and Auto Store Fruit ON/OFF are persisted. Auto Activate, Auto Raid, and Auto Awaken are session-only and start OFF after reload. The retired NPC immobilization preference remains ignored and omitted from new files. Manual Noclip preference is persisted. Legacy 300-stud defaults from pre-v4 files migrate through 200 to 125; saved 200-stud default values from pre-v10 files also migrate to 125, while other custom distances remain unchanged.
 - The executor must expose both \`readfile\` and \`writefile\`; without them, features continue with in-memory/default settings.
 - Fast Attack, Auto Stat, and Auto Farm are session-only and start OFF. Bring ON/OFF and Auto Haki are saved preferences; both default ON when no preference exists.
 - When Auto Farm Level is enabled at Level 700+ in Sea 1, it suspends normal quest selection and enters SeaUnlock. It uses server `UsedKey` and `KilledIceBoss` flags as the primary progression state; door appearance is only a fallback. After the Captain transfer, the loader re-enables Auto Farm in Sea 2 when the executor queues/re-runs the loader and preserves `BloxFruitCoreState`.
 
-## Auto Farm behavior and constraints
+### Auto Farm behavior and constraints
 - Quest selection uses runtime game modules rather than a hardcoded level/coordinate table.
 - Boss quests are skipped. Explicit tier flags take precedence; the count-one single-objective rule is a fallback classifier based on the inspected public quest data and must be rechecked if game data changes.
 - Bring Distance defaults to 125 studs and is only the radius of each candidate NPC's own spawn-centered 3D sphere. The assigned destination must also be inside the player's current Attack Range sphere. Auto Farm's initial same-name cluster search remains a separate fixed 200-stud radius.
@@ -48,7 +61,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - Movement uses cancellable linear `TweenService` CFrame interpolation at 220 studs/s for Auto Farm travel and 220 studs/s for island Teleport, preserving starting rotation. Anti-gravity has explicit ownership: Auto Farm's worker never polls and rewrites flight state while paused, leaving temporary Raid/Auto Activate ownership intact. When measurable server rollback occurs, it retries from the latest root position at a reduced speed (maximum three retries, floor 150 studs/s). This is adaptive recovery, not a bypass; server validation can still reject movement. A character-only `VectorForce` counteracts gravity for the full Auto Farm session without changing `Workspace.Gravity`; rigid `AlignPosition` attaches to a successful `HoldAfter` destination immediately when the tween completes, before the 0.12-second server-correction check; detected rollbacks release that arrival constraint before retrying, and failed tweens retain a hold at the actual stop position. Misc Noclip disables collision on the local character only, restores each part's original `CanCollide` value, and is automatically forced ON for as long as Auto Farm Level is enabled. It does not disable the Humanoid state machine or force `Physics`. Route cost uses Dijkstra over directed edges: current-to-first-source + each previous-arrival-to-next-source + final-arrival-to-target. The planner re-evaluates after every confirmed gate; paid Submarine edges are excluded unless the saved Settings toggle is ON. Sea 2 has only the bidirectional Cursed Ship Touch pair and no Remote shortcut entries; Sea 1 retains its measured Remote/Sky routes, and Sea 3 retains its physical portal pairs. Sky 1 -> Sky 2 is a Melee cloud-clearing gate; Sky 2 -> Sky 1 remains a physical portal. Portal transitions retain their landing checks. Live game acceptance, timing, and smoothness remain pending verification.
 - QuestUpdate event data is received from the first event argument; the controller metadata argument is also captured for completion context.
 
-## Runtime requirements and verification
+### Runtime requirements and verification
 - The executor must support \`game:HttpGet\` and \`loadstring\` to load modules.
 - Persistence additionally requires \`readfile\` and \`writefile\`.
 - Fast Attack, Bring, quest acceptance/progress, tool equip, and movement must be tested in a live game session.
@@ -60,7 +73,7 @@ A modular collection of client-side Roblox executor scripts for Blox Fruits:
 - Auto Buy Chip first waits while a Special Microchip is held; next it pauses during summon activation, an active Raid, and the post-Finished return wait. When eligible, it stores unselected carried fruit if capacity allows, trades a maxed unselected fruit only when Trade Maxed Fruits is ON, then uses selected carried or selected stored fruit (stored fruit is loaded automatically), and finally uses Beli. Fruit trades bypass the two-hour Beli cooldown. Auto Store Fruit yields storage operations while Raid purchase preparation is active. Beli timestamps, Trade Maxed Fruits, fruit selection/order, Auto Buy Chip, and Auto Store Fruit persist; Auto Activate, Auto Raid, and Auto Awaken are session-only.
 
 
-## Loader lifecycle and safe reload
+### Loader lifecycle and safe reload
 20261215-raid-special-targets-97
 - Feature initializers run independently under protected calls. Failures are retained in `getgenv().BloxFruitInitErrors` / `BloxFruitInitStatus` and displayed on the affected Farm, Raid, or Fruit page; a Fruit Storage failure no longer prevents Raid or Auto Farm UI initialization.
 - Concurrent loader executions are guarded by `BloxFruitLoaderToken`; only the latest download may initialize.
