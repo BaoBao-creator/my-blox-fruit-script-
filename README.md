@@ -30,24 +30,12 @@ The root runtime does not load the archived Auto Farm, Bring, Raid, movement, sh
 - Repeated ON calls do not create duplicates. A worker-generation token prevents an old worker from operating after a rapid OFF → ON transition.
 - The controller uses a 40-stud range, a 0.3-second cycle interval, and one selected target per cycle. The server remains authoritative for whether hit requests are accepted.
 
-## Public lifecycle API
+## Reload and Close
 
-Other executor scripts can control the current runtime through getgenv():
-
-~~~lua
-local env = (type(getgenv) == "function" and getgenv()) or _G
-local api = assert(env.BloxFruitScriptAPI, "Blox Fruit Script is not loaded")
-
-print(api.GetStatus()) -- Running, Reloading, or Closed
-api.Reload()            -- Fetches the latest source from the main branch
-api.Close()             -- Stops the runtime and destroys its UI
-~~~
-
-The API contains only Reload, Close, and GetStatus. Internal modules receive the lifecycle controller through their shared context; they do not call global functions directly. The small API handle remains available after Close so another script can inspect status or call Reload later.
-
-Reload returns false when a reload is already in progress. Otherwise it resolves the newest main commit, downloads the new entry point, and lets that entry point preflight all modules before shutting down the old runtime. If downloading or compiling fails before replacement, the current runtime is preserved.
-
-Close is a full runtime shutdown, not a UI hide operation. It cancels tracked workers, runs cleanup callbacks, disconnects registered connections, destroys the UI, and clears runtime-owned global references. The window's built-in minimize control remains the way to hide the UI while leaving the script running.
+- **Reload** is a local function in `main.lua`, passed directly to `MiscUI`. It fetches the latest `main` source, compiles it, then lets the new entry point preflight modules before replacing the current runtime.
+- **Close** is also local to `main.lua`. It calls `State:Shutdown("close")`, which stops Fast Attack, cancels tracked tasks, disconnects registered connections, destroys the UI, and clears runtime references.
+- No public script-wide API is created in `getgenv()` or `_G`. The two actions are available only through the Misc buttons and the current runtime's internal context.
+- Close is a full shutdown, not a UI hide. Use the Window's minimize control to hide the UI while leaving the script running.
 
 ## Verification
 

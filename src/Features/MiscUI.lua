@@ -1,8 +1,9 @@
--- Misc tab adapter. Only root script lifecycle controls live here.
+-- Misc tab adapter: local loader actions only.
 
 return function(Context)
     local Window = assert(Context.Window, "MiscUI requires the shared Window.")
-    local Lifecycle = assert(Context.Lifecycle, "MiscUI requires the lifecycle API.")
+    local ReloadScript = assert(Context.ReloadScript, "MiscUI requires ReloadScript.")
+    local CloseScript = assert(Context.CloseScript, "MiscUI requires CloseScript.")
 
     local tab = Window:CreateTab({ Name = "Misc" })
     local scriptSection = tab:CreateSection({ Name = "Script" })
@@ -10,7 +11,7 @@ return function(Context)
     local reloadButton = scriptSection:Button({
         Name = "Reload",
         Callback = function()
-            if not Lifecycle.Reload() then
+            if not ReloadScript() then
                 warn("[UI] Reload is already in progress.")
             end
         end,
@@ -19,7 +20,7 @@ return function(Context)
     local closeButton = scriptSection:Button({
         Name = "Close",
         Callback = function()
-            Lifecycle.Close()
+            CloseScript()
         end,
     })
 

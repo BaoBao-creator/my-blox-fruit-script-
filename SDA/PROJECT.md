@@ -8,7 +8,7 @@
 
 - main.lua is the active entry point. It normally resolves an immutable main-branch commit SHA and preflights root src/ modules from that revision; if GitHub's API cannot resolve the SHA, it falls back to main-branch URLs.
 - The current UI has Setting → Farm Setting → Fast Attack and Misc → Script → Reload / Close.
-- getgenv().BloxFruitScriptAPI exposes the public Reload(), Close(), and GetStatus() lifecycle methods.
+- Reload and Close are local functions in main.lua, passed directly to MiscUI; no public script-wide lifecycle API is exposed.
 - logger.lua is a separate Remote Inspector for client-visible Remote API calls.
 
 ## Current root runtime
@@ -17,7 +17,7 @@
 - src/Features/SettingsUI.lua and src/Features/MiscUI.lua are thin UI adapters. Feature behavior stays in the controller rather than being implemented in UI callbacks.
 - src/UI/ is the shared Window → Tab → Section framework copied from references/rebuild-optimized.
 - Reload fetches the latest main source, pins module downloads to the resolved commit, and preflights before replacing the current runtime. Close cancels workers, runs cleanup callbacks, disconnects registered connections, destroys the UI, and clears runtime-owned references.
-- The public lifecycle API handle remains available after Close so external scripts can inspect status or request a later Reload.
+- Reload and Close are UI-triggered local actions. Close performs a full shutdown; Reload fetches and initializes the current main-branch source.
 
 ## Archived runtime notes
 ### Architecture

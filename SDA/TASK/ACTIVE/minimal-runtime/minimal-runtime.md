@@ -1,4 +1,4 @@
-# Minimal root runtime and lifecycle API
+# Minimal root runtime and FastAttack worker lifecycle
 
 Status: ACTIVE
 
@@ -15,13 +15,13 @@ Restore a small runnable root script on main using the UI framework from referen
 
 - Root runtime is main.lua plus src/. Reference snapshots remain untouched and are never loaded by the runtime.
 - Fast Attack is session-only and starts OFF. OFF has no worker or polling. ON creates one tracked worker; OFF and Destroy cancel and unregister it.
-- getgenv().BloxFruitScriptAPI exposes Reload(), Close(), and GetStatus() for external executor scripts. Internal modules use the shared lifecycle context.
+- Reload and Close remain local functions in main.lua and are passed directly to MiscUI. Do not create a public script-wide API.
 - Reload resolves the newest main commit and preflights modules before replacing the current runtime.
-- Close performs a full runtime shutdown. The lightweight public API handle remains available for status inspection and a later Reload call.
+- Close performs a full runtime shutdown. Reload downloads and initializes the latest main source. Neither action is exposed through getgenv() or _G.
 
 ## Current state
 
-- Root entry point, minimal feature/UI modules, and public lifecycle API implemented.
+- Root entry point and minimal feature/UI modules implemented. Reload/Close are local main.lua handlers.
 - UI framework copied from the Rebuild reference snapshot without changing that snapshot.
 - Old Raid automation task paused and moved to the archive; no Raid implementation was changed by this task.
 
@@ -29,7 +29,7 @@ Restore a small runnable root script on main using the UI framework from referen
 
 - PASS: reviewed module dependency order and Fast Attack startup/stop paths statically.
 - PASS: validated STRUCTURE.json syntax and mapped-path intent before writing.
-- NOT RUN: Luau compiler, Roblox executor test, live remote acceptance, UI interaction, and actual Reload/Close behavior.
+- NOT RUN: Luau compiler, Roblox executor test, live remote acceptance, UI interaction, and actual Reload/Close button behavior.
 
 ## Next step
 

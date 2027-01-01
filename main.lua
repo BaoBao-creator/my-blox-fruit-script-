@@ -142,6 +142,8 @@ if Environment.BloxFruitLoaderToken ~= LoaderToken then
     return
 end
 
+-- Remove the script-wide API left by the earlier incorrect implementation.
+Environment.BloxFruitScriptAPI = nil
 Environment.BloxFruitReloadStatus = "replacing"
 
 local UI
@@ -286,6 +288,7 @@ function State:Shutdown(reason)
     self.Window = nil
     self.CleanupCallbacks = {}
 
+    Environment.BloxFruitScriptAPI = nil
     Environment.BloxFruitReloadStatus = "closed"
     return true
 end
@@ -412,31 +415,8 @@ local function CloseScript()
     return activeState:Shutdown("close")
 end
 
-local function GetStatus()
-    local status = Environment.BloxFruitReloadStatus
-    if status == "reloading" or status == "preflighting" or status == "replacing" then
-        return "Reloading"
-    end
-
-    local activeState = Environment.BloxFruitRuntimeState
-    if type(activeState) == "table"
-        and activeState.IsInitialized == true
-        and activeState.IsShuttingDown ~= true then
-        return "Running"
-    end
-
-    return "Closed"
-end
-
-local Lifecycle = type(Environment.BloxFruitScriptAPI) == "table"
-    and Environment.BloxFruitScriptAPI
-    or {}
-
-Lifecycle.Version = "1.0.0"
-Lifecycle.Reload = ReloadScript
-Lifecycle.Close = CloseScript
-Lifecycle.GetStatus = GetStatus
-Context.Lifecycle = Lifecycle
+Context.ReloadScript = ReloadScript
+Context.CloseScript = CloseScript
 
 local initializationSuccess, initializationError = pcall(function()
     Context.UITheme = Initialize("UI/Theme", Context)
@@ -482,7 +462,6 @@ if not initializationSuccess then
 end
 
 State.IsInitialized = true
-Environment.BloxFruitScriptAPI = Lifecycle
 Environment.BloxFruitReloadStatus = "ready"
 Environment.BloxFruitReloadError = nil
 
