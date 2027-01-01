@@ -1,0 +1,122 @@
+{
+  "$meta": {
+    "version": 1,
+    "importance": {
+      "src/UI": "CORE",
+      "src/UI/Window.lua": "CORE",
+      "SDA/PROJECT.md": "CORE",
+      "src/UI/Tab.lua": "CORE",
+      "src/UI/Section.lua": "CORE",
+      "src/UI/Components/Label.lua": "CORE",
+      "src/UI/Components/Button.lua": "CORE",
+      "src/UI/Components/Toggle.lua": "CORE",
+      "src/UI/Components/Slider.lua": "CORE",
+      "src/UI/Components/Dropdown.lua": "CORE",
+      "src/UI/Components/Input.lua": "CORE",
+      "main.lua": "CORE",
+      "src/Settings.lua": "CORE",
+      "src/FastAttack.lua": "CORE",
+      "src/Features/TargetSelector.lua": "CORE",
+      "src/AutoFarm.lua": "CORE",
+      "src/Movement.lua": "CORE",
+      "src/Bring.lua": "CORE",
+      "src/QuestData.lua": "CORE",
+      "src/EnemyUtils.lua": "CORE",
+      "src/SeaUnlock.lua": "CORE",
+      "src/WeaponUtils.lua": "CORE",
+      "src/Features/SettingsUI.lua": "CORE",
+      "tests/Features/BringSmokeTest.lua": "NORMAL",
+      "src/Features/MiscUI.lua": "CORE",
+      "src/TeamSelection.lua": "CORE",
+      "tests/Features/TeamSelectionSmokeTest.lua": "NORMAL",
+      "tests/Features/SettingsUITest.lua": "NORMAL",
+      "SDA/TASK/ARCHIVE/team-auto-select/team-auto-select.md": "NORMAL",
+      "SDA/TASK/ACTIVE/settings-farm-controls/settings-farm-controls.md": "CORE",
+      "src/AutoStat.lua": "CORE",
+      "src/AutoHaki.lua": "CORE",
+      "src/MiscMovement.lua": "CORE",
+      "tests/Features/AutoStatSmokeTest.lua": "NORMAL",
+      "tests/Features/MiscUITest.lua": "NORMAL",
+      "tests/Features/MiscMovementSmokeTest.lua": "NORMAL"
+    }
+  },
+  "src": {
+    "UI": {
+      "init.lua": "Public UI facade; exposes Window creation and cleanup through the shared Context.",
+      "Window.lua": "Creates and owns the main ScreenGui, Window visibility, independent draggable floating UI toggle button, title bar, resizing, Tab creation/selection, and child lifecycle.",
+      "Theme.lua": "Defines the shared neutral color palette, section surface/border styling, typography, and layout dimensions.",
+      "UI_DIRECTION.md": "Defines UI framework goals, hierarchy, public API direction, lifecycle rules, and implementation sequence.",
+      "Tab.lua": "Creates and owns each Tab button/page, selection state, Sections, direct Tab-level controls, and the divider separating direct controls from preceding Sections.",
+      "Components": {
+        "Label.lua": "Displays Section text and supports explicit text updates.",
+        "Button.lua": "Creates a Section action button and safely invokes its optional callback.",
+        "Toggle.lua": "Owns boolean Toggle state, visuals, and user/programmatic callback behavior.",
+        "Slider.lua": "Bounded numeric Slider with mouse/touch dragging, step snapping, programmatic updates, callback, and cleanup.",
+        "Dropdown.lua": "Single/multi-choice selection with a ScreenGui-level floating popover, outside-click dismissal, option replacement, callbacks, and cleanup.",
+        "Input.lua": "Single-line text entry with placeholder/default text, focus-loss commit, callback, and cleanup."
+      },
+      "Section.lua": "Creates and owns each Tab Section card surface, outline, padding, heading, separator, vertical layout, and six component lifecycles."
+    },
+    "Features": {
+      "TargetSelector.lua": "Selects the nearest NPC from the script-owned priority-name list, or the nearest living NPC when no priority target is present.",
+      "SettingsUI.lua": "Creates the Farm Setting and Tween sections and owns their persisted setting callbacks.",
+      "MiscUI.lua": "Creates Misc sections for Stat, Team Selection, Movement and Script; owns preferred-team, movement and script control callbacks."
+    },
+    "Settings.lua": "Versioned per-UserId persistence for Farm Weapon, Auto Haki, Walk on Water, Noclip, Auto Stat batch/priorities, Fast Attack, Bring, paid routes, Auto Load Script and preferred team.",
+    "FastAttack.lua": "Standalone single-target attack worker exposing SetEnabled(boolean) and SetPriorityTargets(names); SettingsUI owns its preference control.",
+    "AutoFarm.lua": "Creates Farm Tab and quest-driven Level controller; coordinates Bring and Fast Attack, applies the saved Fast Attack preference, and routes movement through shared Movement.",
+    "Movement.lua": "Single character-movement controller; exposes MoveTo(position, holdAfterArrival), Stop() and Release(), uses a shared nominal speed of 200 studs/second, and owns Tween execution, entrance routing, server-correction recovery, Adaptive Speed, AntiGravity and hover.",
+    "Bring.lua": "Physics-driven NPC Bring controller requiring an explicit runtime BringPosition; when nil, it releases managed NPCs and stays idle. Manages script-owned mob names, a 200-stud acquisition radius, collision restoration, and an internal Lock Mob subsystem that releases/relocks NPCs when the destination changes.",
+    "QuestData.lua": "Resolves live regular quest tiers, NPC targets, quest givers, and destinations.",
+    "EnemyUtils.lua": "Indexes living NPCs and spawn locations for farming.",
+    "WeaponUtils.lua": "Equips the selected farm tool and provides shared weapon input helpers.",
+    "SeaUnlock.lua": "Handles Sea 1 to Sea 2 unlock progression; uses the shared Movement controller for all player travel at its common 200-stud/second nominal speed.",
+    "UI/Tab.lua": "Creates Tab pages and owns Sections plus direct Label/Button/Toggle/Slider/Dropdown/Input components; all children share Tab layout ordering and cascading cleanup.",
+    "UI/Section.lua": "Optional visual grouping for multiple components; retains the same component host API so components can be placed in either a Section or directly on a Tab.",
+    "TeamSelection.lua": "Tracked team controller; auto-requests the saved Marines/Pirates preference only when unassigned, and exposes manual selection that can switch the current faction.",
+    "AutoStat.lua": "Tracked Auto Stat worker with session-only enable state, persisted batch size and three unique stat priorities; populates the Misc Stat section.",
+    "AutoHaki.lua": "Tracked Armament Haki worker; requests Buso only when the current character does not have HasBuso and Auto Haki is enabled.",
+    "MiscMovement.lua": "Owns Walk on Water's single invisible sea-level platform and Noclip collision tracking/restoration; cleans up on runtime shutdown."
+  },
+  "SDA": {
+    "PROJECT.md": "Durable project purpose, engineering constraints, runtime assumptions, module loading convention, and verification rules.",
+    "STRUCTURE.json": "Selective navigation map for important project paths.",
+    "TASK": {
+      "ACTIVE": {
+        "settings-farm-controls": {
+          "settings-farm-controls.md": "Tracks Farm Weapon, Farm Setting controls, Auto Haki, Auto Stat, Team Selection/Movement/Script Misc sections, persisted preferences and pending live Roblox verification."
+        }
+      },
+      "ARCHIVE": {
+        "ui-framework": {
+          "ui-framework.md": "Paused UI framework foundation and its remaining Roblox runtime verification."
+        },
+        "fast-attack": {
+          "fast-attack.md": "Paused Farm/Attack/Bring/Movement foundation task; remaining Roblox runtime verification is outstanding."
+        },
+        "team-auto-select": {
+          "team-auto-select.md": "Paused team-selection task; implementation is complete, while manual Settings and live Roblox verification remain outstanding."
+        }
+      }
+    }
+  },
+  "tests": {
+    "UI": {
+      "WindowSmokeTest.lua": "Manual UI smoke test for Window, Tabs, visibly separated Section cards, standalone direct Tab controls/divider, single/multi-choice Dropdown, and cascading cleanup."
+    },
+    "Features": {
+      "TargetSelectorTest.lua": "Manual tests for priority-first and nearest-NPC selection.",
+      "SettingsSmokeTest.lua": "Manual tests for per-UserId JSON persistence, Farm Weapon, Auto Haki, Walk on Water, Noclip, Auto Stat batch/priorities, migration and separation of user/runtime data.",
+      "BringSmokeTest.lua": "Manual Roblox test for no-position inactivity, explicit BringPosition pulling, script-managed name filtering, destination replacement/clearing, Lock Mob and collision restoration.",
+      "RuntimeShutdownSmokeTest.lua": "Manual executor test for tracked worker cancellation, shared connection cleanup, feature/UI destruction, environment reference clearing and idempotent shutdown; intentionally closes the active script.",
+      "FastAttackIsolationTest": "Manual executor test that initializes Fast Attack without Bring or SettingsTab dependencies and verifies its standalone worker/public API without owning UI controls.",
+      "TeamSelectionSmokeTest.lua": "Mocked RemoteFunction tests for both automatic faction preferences, the unassigned-player guard, and manual switching to Marines/Pirates.",
+      "SettingsUITest.lua": "Mocked adapter test for Farm Setting/Tween order, Auto Haki ownership, absence of Auto Load Script and Settings callbacks.",
+      "AutoStatSmokeTest.lua": "Mocked Auto Stat UI/configuration test for session-only activation, batch-size persistence, Blox Fruit mapping, unique priorities and worker ownership.",
+      "MiscUITest.lua": "Mocked Misc UI test for Stat, Team Selection, Movement and Script section order plus Auto Load Script, team, movement, reload and shutdown callbacks.",
+      "MiscMovementSmokeTest.lua": "Manual live-client test for Walk on Water platform placement/removal, Noclip manual and Auto Farm activation, original collision restoration and runtime cleanup."
+    }
+  },
+  "main.lua": "Loads branch modules, initializes settings/UI/gameplay features, owns centralized runtime shutdown, and safely preflights script reload before replacing the active runtime.",
+  "main": "Loads branch modules, initializes persisted settings, Auto Haki, MiscMovement, Auto Farm, Fast Attack, grouped Settings/Misc tabs and Auto Stat; owns centralized runtime shutdown, preflighted reload with branch fallback, tracked workers, shared connections and UI cleanup."
+}

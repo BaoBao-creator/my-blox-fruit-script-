@@ -1,0 +1,279 @@
+-- Blox Fruits | Island Teleport
+-- All island destinations use the shared Movement tween and route planner.
+
+return function(Context)
+    local Movement = Context.Movement
+    local UI = Context.UI
+    local Create = UI.Create
+    local AddCorner = UI.AddCorner
+    local AddStroke = UI.AddStroke
+    local Colors = UI.Colors
+    local Page = UI.TeleportPage
+
+    local SeaId = Movement.GetSeaId()
+    local IslandsBySea = {
+        [1] = {
+            {Name = "Starter Island", Position = Vector3.new(1093, 16, 1310)},
+            {Name = "Middle Town", Position = Vector3.new(-688, 15, 1585)},
+            {Name = "Jungle", Position = Vector3.new(-1613, 37, 152)},
+            {Name = "Pirate Village", Position = Vector3.new(-1152, 5, 3826)},
+            {Name = "Desert", Position = Vector3.new(903, 20, 4393)},
+            {Name = "Frozen Village", Position = Vector3.new(1510, 88, -5765)},
+            {Name = "Marine Fortress", Position = Vector3.new(-4851, 25, 4332)},
+            {Name = "Skylands", Position = Vector3.new(-4851, 800, -2561)},
+            {Name = "Prison", Position = Vector3.new(4875, 6, 735)},
+            {Name = "Colosseum", Position = Vector3.new(-1428, 8, -2867)},
+            {Name = "Magma Village", Position = Vector3.new(-5312, 12, 8531)},
+            {Name = "Fountain City", Position = Vector3.new(5259, 40, 4711)},
+        },
+        [2] = {
+            {Name = "Kingdom of Rose", Position = Vector3.new(-2247, 73, -1671)},
+            {Name = "Green Zone", Position = Vector3.new(-2448, 8, -3208)},
+            {Name = "Graveyard", Position = Vector3.new(-5434, 12, -793)},
+            {Name = "Snow Mountain", Position = Vector3.new(609, 400, -5258)},
+            {Name = "Hot and Cold", Position = Vector3.new(-5951.109, 29.465, -5037.259)},
+            {Name = "Cursed Ship", Position = Vector3.new(919.730, 125.339, 32839.566)},
+            {Name = "Ice Castle", Position = Vector3.new(6170, 290, -6734)},
+            {Name = "Forgotten Island", Position = Vector3.new(-3053, 240, -10112)},
+            {Name = "Mansion", Position = Vector3.new(-4607, 86, 4187)},
+        },
+        [3] = {
+            {Name = "Port Town", Position = Vector3.new(-339.234, 20.893, 5531.772)},
+            {Name = "Hydra Island", Position = Vector3.new(5293.455, 1005.636, 392.921)},
+            {Name = "Great Tree", Position = Vector3.new(2040.978, 21.984, -6523.986)},
+            {Name = "Great Tree Peak", Position = Vector3.new(3033.624, 2281.360, -7325.256)},
+            {Name = "Floating Turtle", Position = Vector3.new(-12551.173, 337.451, -7503.148)},
+            {Name = "Castle on the Sea", Position = Vector3.new(-4959.602, 314.798, -3023.848)},
+            {Name = "Haunted Castle", Position = Vector3.new(-9517, 142, 5528)},
+            {Name = "Peanut Island", Position = Vector3.new(-2062, 50, -10232)},
+            {Name = "Ice Cream Island", Position = Vector3.new(-902, 79, -10988)},
+            {Name = "Cake Island", Position = Vector3.new(-1897, 14, -11576)},
+            {Name = "Candy Cane Island", Position = Vector3.new(-1050.972, 24.522, -14190.076)},
+            {Name = "Tiki Outpost", Position = Vector3.new(-16224, 9, 439)},
+            {Name = "Submerged Island", Position = Vector3.new(11520.801, -2154.739, 9829.513)},
+        },
+    }
+
+    local Islands = IslandsBySea[SeaId] or {}
+    local SelectedIndex = 1
+    local IsTeleporting = false
+    local TeleportSession = 0
+
+    local Card = Create("Frame", {
+        Name = "IslandTeleportCard",
+        Position = UDim2.fromOffset(12, 12),
+        Size = UDim2.new(1, -24, 0, 164),
+        BackgroundColor3 = Colors.Panel,
+        BorderSizePixel = 0,
+    }, Page)
+    AddCorner(Card, 7)
+    AddStroke(Card, Colors.Border, 0.35)
+
+    Create("TextLabel", {
+        Position = UDim2.fromOffset(12, 10),
+        Size = UDim2.new(1, -24, 0, 20),
+        BackgroundTransparency = 1,
+        Text = "Teleport to Island",
+        TextColor3 = Colors.Text,
+        TextSize = 12,
+        Font = Enum.Font.GothamSemibold,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    }, Card)
+
+    Create("TextLabel", {
+        Position = UDim2.new(1, -92, 0, 10),
+        Size = UDim2.fromOffset(80, 20),
+        BackgroundTransparency = 1,
+        Text = SeaId and ("Sea " .. tostring(SeaId)) or "Unknown Sea",
+        TextColor3 = Colors.Muted,
+        TextSize = 10,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Right,
+    }, Card)
+
+    local DropdownButton = Create("TextButton", {
+        Name = "IslandDropdown",
+        Position = UDim2.fromOffset(12, 40),
+        Size = UDim2.new(1, -24, 0, 34),
+        BackgroundColor3 = Colors.Background,
+        BorderSizePixel = 0,
+        Text = Islands[SelectedIndex] and Islands[SelectedIndex].Name or "No islands available",
+        TextColor3 = Colors.Text,
+        TextSize = 11,
+        Font = Enum.Font.Gotham,
+        AutoButtonColor = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 3,
+    }, Card)
+    AddCorner(DropdownButton, 5)
+    AddStroke(DropdownButton, Colors.Border, 0.25)
+
+    local DropdownList = Create("ScrollingFrame", {
+        Name = "IslandOptions",
+        Position = UDim2.fromOffset(12, 78),
+        Size = UDim2.new(1, -24, 0, 142),
+        BackgroundColor3 = Colors.Background,
+        BorderSizePixel = 0,
+        Visible = false,
+        Active = true,
+        ZIndex = 8,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+        ScrollingDirection = Enum.ScrollingDirection.Y,
+        ScrollBarThickness = 3,
+        ScrollBarImageColor3 = Colors.Muted,
+    }, Card)
+    AddCorner(DropdownList, 5)
+    AddStroke(DropdownList, Colors.Border, 0.25)
+
+    Create("UIPadding", {
+        PaddingTop = UDim.new(0, 4),
+        PaddingBottom = UDim.new(0, 4),
+        PaddingLeft = UDim.new(0, 4),
+        PaddingRight = UDim.new(0, 4),
+    }, DropdownList)
+    Create("UIListLayout", {
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 3),
+    }, DropdownList)
+
+    for Index, Island in ipairs(Islands) do
+        local Option = Create("TextButton", {
+            Name = "IslandOption" .. tostring(Index),
+            LayoutOrder = Index,
+            Size = UDim2.new(1, -4, 0, 27),
+            BackgroundColor3 = Colors.Panel,
+            BorderSizePixel = 0,
+            Text = Island.Name,
+            TextColor3 = Colors.Text,
+            TextSize = 10,
+            Font = Enum.Font.Gotham,
+            AutoButtonColor = true,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 9,
+        }, DropdownList)
+        AddCorner(Option, 4)
+        Option.MouseButton1Click:Connect(function()
+            if IsTeleporting then return end
+            SelectedIndex = Index
+            DropdownButton.Text = Island.Name
+            DropdownList.Visible = false
+        end)
+    end
+
+    DropdownButton.MouseButton1Click:Connect(function()
+        if not IsTeleporting and #Islands > 0 then
+            DropdownList.Visible = not DropdownList.Visible
+        end
+    end)
+
+    local TweenButton = Create("TextButton", {
+        Name = "TeleportToggle",
+        Position = UDim2.fromOffset(12, 84),
+        Size = UDim2.new(1, -24, 0, 36),
+        BackgroundColor3 = Colors.Panel,
+        BorderSizePixel = 0,
+        Text = "Teleport: OFF",
+        TextColor3 = Colors.Text,
+        TextSize = 11,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = #Islands > 0,
+        Active = #Islands > 0,
+    }, Card)
+    AddCorner(TweenButton, 5)
+    AddStroke(TweenButton, Colors.Border, 0.3)
+
+    local StatusLabel = Create("TextLabel", {
+        Name = "TeleportStatus",
+        Position = UDim2.fromOffset(12, 126),
+        Size = UDim2.new(1, -24, 0, 20),
+        BackgroundTransparency = 1,
+        Text = SeaId and "Select an island, then turn Teleport ON." or "This place is not mapped to Sea 1, Sea 2, or Sea 3.",
+        TextColor3 = Colors.Muted,
+        TextSize = 9,
+        Font = Enum.Font.Gotham,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+    }, Card)
+
+    local function SetStatus(Message, IsError)
+        StatusLabel.Text = tostring(Message)
+        StatusLabel.TextColor3 = IsError and Color3.fromRGB(226, 150, 150) or Colors.Muted
+    end
+
+    local function SetTeleportToggle(Enabled)
+        IsTeleporting = Enabled == true
+        TweenButton.Text = IsTeleporting and "Teleport: ON (click to stop)" or "Teleport: OFF"
+        TweenButton.BackgroundColor3 = IsTeleporting and Colors.PanelHover or Colors.Panel
+        TweenButton.AutoButtonColor = #Islands > 0
+    end
+
+    TweenButton.MouseButton1Click:Connect(function()
+        if IsTeleporting then
+            TeleportSession = TeleportSession + 1
+            SetTeleportToggle(false)
+            Movement.Stop()
+            SetStatus("Teleport cancelled. Movement stopped.", false)
+            return
+        end
+
+        local Island = Islands[SelectedIndex]
+        if not Island then
+            SetStatus("No destination is available for this Sea.", true)
+            return
+        end
+
+        TeleportSession = TeleportSession + 1
+        local Session = TeleportSession
+        SetTeleportToggle(true)
+        DropdownList.Visible = false
+
+        task.spawn(function()
+            local Success, Result, Detail = pcall(function()
+                if Session ~= TeleportSession or not IsTeleporting then
+                    return false, "Teleport cancelled."
+                end
+                if Movement.GetRoot() == nil then
+                    return false, "Character is unavailable."
+                end
+
+                SetStatus("Planning shortest route to " .. Island.Name .. "...", false)
+                local Moved, MoveError = Movement.MoveTo(Island.Position, 220, false)
+                if not Moved then
+                    return false, MoveError or "Movement was cancelled or rejected."
+                end
+
+                if Island.Name == "Submerged Island" then
+                    task.wait(0.35)
+                    if Session ~= TeleportSession or not IsTeleporting then
+                        return false, "Teleport cancelled."
+                    end
+                    local ArrivalRoot = Movement.GetRoot()
+                    if not ArrivalRoot
+                        or ArrivalRoot.Position.Y > -100
+                        or (ArrivalRoot.Position - Island.Position).Magnitude > 220
+                    then
+                        return false, "The server did not keep the underwater tween at the Submerged Island waypoint."
+                    end
+                end
+
+                return true, "Arrived near " .. Island.Name .. "."
+            end)
+
+            if Session ~= TeleportSession then
+                return
+            end
+
+            if Success and Result == true then
+                SetStatus(Detail or ("Arrived near " .. Island.Name .. "."), false)
+            elseif Success then
+                SetStatus(tostring(Detail or Result), true)
+            else
+                SetStatus("Teleport error: " .. tostring(Result), true)
+                warn("[BF Control] Island teleport failed: " .. tostring(Result))
+            end
+
+            SetTeleportToggle(false)
+        end)
+    end)
+end
