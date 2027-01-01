@@ -2,56 +2,14 @@
   "$meta": {
     "version": 1,
     "importance": {
-      "main.lua": "CORE",
-      "src": "CORE",
-      "src/UI.lua": "CORE",
-      "src/AutoFarm.lua": "CORE",
-      "src/SeaUnlock.lua": "CORE",
-      "src/QuestData.lua": "CORE",
-      "src/FastAttack.lua": "CORE",
-      "src/Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, Dijkstra routes, anti-gravity and AlignPosition hover; adds post-Raid zero-velocity/angular-velocity stabilization that does not pin CFrame during return teleport.",
-      "src/Bring.lua": "CORE",
-      "src/EnemyUtils.lua": "CORE",
+      "logger.lua": "CORE",
+      "references": "LOW_PRIORITY",
       "archive": "LOW_PRIORITY",
-      "SDA/TASK/ARCHIVE": "LOW_PRIORITY",
-      "src/Shop.lua": "CORE",
-      "src/Misc.lua": "CORE",
-      "src/WeaponUtils.lua": "CORE",
-      "src/Fruit.lua": "CORE",
-      "src/Teleport.lua": "CORE",
-      "archive/raid-legacy": "LOW_PRIORITY",
-      "src/Raid.lua": "CORE"
+      "SDA/TASK/ARCHIVE": "LOW_PRIORITY"
     }
   },
   "README.md": "Launch instructions, active feature behavior, saved settings, runtime constraints, and logger documentation.",
-  "main.lua": "Modular loader build 20261222-bring-single-target-98; initializes the modular features with updated single-secondary-target Bring and two-target FastAttack.",
   "logger.lua": "Standalone client-side Remote Inspector with filter, grouping, export, and a send-after-capture toggle.",
-  "src": {
-    "Config.lua": "Migrates and persists settings through version 10, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, Auto Store Fruit ON/OFF, and migration of the old 200-stud Bring default to 125.",
-    "UI.lua": "Builds the resizable control window with a Raid page for Normal chip preparation, separate session-only Auto Activate / Auto Raid / Auto Awaken toggles, and status including summon target diagnostics; pages remain clipped and vertically scrollable.",
-    "EnemyUtils.lua": "Maintains event-driven per-name NPC and EnemySpawns indexes, plus immutable per-model spawn origins preserved across loader reloads.",
-    "QuestData.lua": "Reads live quest tiers and GuideModule NPCList, preserves distinct quest-giver Instances with duplicate names, and chooses the nearest giver across quests tied at the highest eligible level.",
-    "Movement.lua": "Owns cancellable linear TweenService CFrame travel, rollback retries, Dijkstra route planning, anti-gravity and AlignPosition hover lifecycle; also damps linear/angular velocity after Raid Finished without pinning CFrame so server return teleport remains possible.",
-    "Bring.lua": "Brings at most one secondary NPC beside the hover anchor when fewer than two eligible targets are in AttackRange; validates the spawn/attack-sphere intersection and ground, verifies PivotTo after 0.4 seconds, and cools down a rolled-back NPC for 2 seconds.",
-    "FastAttack.lua": "Preserves manual and AutoFarm name-filtered attack; Raid mode scans all names, excludes special targets, and submits at most two normal mobs through RegisterAttack/RegisterHit.",
-    "AutoFarm.lua": "Caches quest selection and equipped weapon, maintains hover/rollback-aware movement, drives target-name FastAttack, pauses/resumes around Raid, and delegates Level 700+ progression to SeaUnlock. Flight is initialized and changed via its toggle setter; the polling worker never overrides temporary Raid/Auto Activate flight ownership.",
-    "Settings.lua": "Provides farm weapon and Bring Distance controls plus a saved opt-in toggle for paid Submarine transportation routes.",
-    "SeaUnlock.lua": "At Level 700+ in Sea 1, progresses Detective -> Key/UseKey -> Ice Admiral -> Detective report -> Experienced Captain/TravelDressrosa using server quest flags; uses 240-stud/s Tween travel and queues Auto Farm resume after transfer when supported.",
-    "AutoStat.lua": "Implements stat batch/priority controls and automatic allocation on the Misc page.",
-    "AutoHaki.lua": "Checks the active character's HasBuso marker and rate-limits Armament Haki activation through CommF Buso.",
-    "Shop.lua": "Builds the collapsed-by-default Haki purchase group and sends the observed BuyHaki requests. Fighting Style purchase controls are intentionally omitted because the game enforces manual NPC proximity/interaction checks.",
-    "Misc.lua": "Hosts Auto Haki, one invisible local anchored 100x1x100 Walk on Water platform with its top fixed at Y=0 and horizontal edge recentering; no Swimming gate, raycast, support pad, weld, or character lift; cleans up on toggle-off/respawn/reload, and provides Noclip/Reload controls.",
-    "WeaponUtils.lua": "Shares Tool category detection and equipment; simulates a real left mouse click via executor mouse1click/press-release APIs or Roblox VirtualInput fallback for Sky portal M1.",
-    "Fruit.lua": "Provides Zioles Gacha, Auto Random Fruit, and persistent event-driven Auto Store; storage work yields while Raid fruit preparation is active. Exposes Context.FruitStorage inventory/carried-fruit/StoreFruit/LoadFruit helpers plus StorageReady and StorageError.",
-    "Teleport.lua": "Provides Sea-aware island destinations through shared Movement.MoveTo at 220 studs/s, with interruptible Teleport toggle and Dijkstra entrance route planning.",
-    "Config": "Migrates and persists settings through version 10, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, Auto Store Fruit ON/OFF, and migration of the old 200-stud Bring default to 125.",
-    "UI": "Builds the resizable control window with Farm, Attack, Misc, Shop, Fruit, Raid automation, Settings, and Teleport tabs; pages are clipped and vertically scrollable.",
-    "FastAttack": "Runs for AutoFarmTargetName or independent RaidNormalAttackEnabled; both modes submit at most two living in-range targets, with Raid excluding special targets.",
-    "AutoFarm": "Caches quest selection and equipped weapon, maintains hover and rollback-aware movement, drives target-name FastAttack, exposes State.SetAutoFarmEnabled for Raid pause/resume, delegates Level 700+ progression to SeaUnlock, and does not poll/rewrite flight state while paused so temporary Raid/Auto Activate anti-gravity is preserved.",
-    "Raid.lua": "Raid tab: remote-only chip purchase; Auto Activate goes straight to an already-streamed summon ClickDetector and uses the Sea-specific waypoint only to stream it when absent. Auto Raid starts at Island 1 on a fresh Raid; when enabled mid-Raid, it selects the highest-numbered streamed island marker because later island markers appear only after previous islands are cleared. Group-2 Tanky/Boss/Master/MaxHealth-special targets are locally immobilized, requiring the freeze to persist across one 0.2-second worker interval before Health=0 is attempted, then attempts repeat within 1,000 studs. After group 1 clears, movement rotates through group-2 targets. Local freeze/Health writes do not prove server kill credit. Auto Raid OFF restores local target state and releases movement/hover/flight.",
-    "Fruit": "Provides Zioles Gacha, Auto Random Fruit, event-driven Auto Store and reusable FruitStorage helpers; exposes storage readiness/error state for Raid preparation.",
-    "Raid": "Session-only Auto Activate, Auto Raid and Auto Awaken. Mid-Raid activation resumes at the highest-numbered currently streamed island marker. Group 2 receives local freeze and repeated 1,000-stud Health=0 attempts; after group 1 clears, movement rotates through special targets. Chip activation uses the streamed ClickDetector directly when available, falling back to the Sea-specific streaming waypoint. Client-side health changes do not confirm server kills."
-  },
   "SDA": {
     "PROJECT.md": "Durable project architecture, constraints, settings, Raid live summon coordinate resolution, dynamic island selection, stabilized hover flight, awakening behavior, and verification facts.",
     "STRUCTURE.json": "Selective repository map and importance metadata.",
@@ -89,7 +47,6 @@
       }
     }
   },
-  "main": "Modular loader build 20261215-raid-special-targets-97; Auto Raid advances sequentially during normal startup and resumes at the highest-numbered island marker currently streamed when enabled mid-Raid.",
   "archive": {
     "raid-legacy": {
       "README.md": "Inventory of the retired Raid controller and its complete pre-extraction integration snapshots; archive is not loaded at runtime.",
@@ -105,6 +62,45 @@
       }
     }
   },
-  "Config": "Migrates and persists settings through version 10, including Raid fruit/Auto Buy preferences, Beli cooldown timestamp, Auto Store Fruit ON/OFF, and migration of the old 200-stud Bring default to 125.",
-  "Raid.lua": "Raid UI, remote chip purchase and Auto Store coordination; direct-to-streamed-button activation with fallback, highest-available-island mid-Raid attachment, locally frozen/checked group-2 targets with repeated 1,000-stud Health=0 attempts, and rotating special-target movement after group 1 is clear. Local kill attempts are not server confirmation; stopping Auto Raid restores local target state."
+  "references": {
+    "main-original": {
+      "README.md": "README captured with the original main-branch source snapshot.",
+      "main.lua": "Original modular loader baseline, preserved for reference only.",
+      "src": {
+        "AutoFarm.lua": "Original Auto Farm implementation.",
+        "Bring.lua": "Original NPC Bring controller.",
+        "FastAttack.lua": "Original Fast Attack implementation.",
+        "Movement.lua": "Original movement and tween controller."
+      }
+    },
+    "rebuild-optimized": {
+      "README.md": "README captured with the optimized rebuild snapshot.",
+      "main.lua": "Optimized loader with module preflight and runtime lifecycle management.",
+      "src": {
+        "AutoFarm.lua": "Optimized Auto Farm controller.",
+        "Bring.lua": "Optimized NPC Bring controller.",
+        "FastAttack.lua": "Optimized Fast Attack controller.",
+        "Movement.lua": "Optimized movement controller.",
+        "TeamSelection.lua": "Automatic team-selection controller.",
+        "Features": {
+          "SettingsUI.lua": "Settings-page controls and controller bindings."
+        },
+        "UI": {
+          "Window.lua": "Window creation and lifecycle.",
+          "init.lua": "UI framework entry point."
+        }
+      }
+    },
+    "physics-movement-controller": {
+      "README.md": "README from the preserved physics movement branch snapshot.",
+      "main.lua": "Loader state from the physics movement controller branch.",
+      "src": {
+        "AutoFarm.lua": "Auto Farm implementation from the physics movement branch.",
+        "Bring.lua": "Ground-aware Bring implementation from the physics movement branch.",
+        "FastAttack.lua": "Fast Attack implementation from the physics movement branch.",
+        "Fruit.lua": "Fruit gacha and storage implementation from the physics movement branch.",
+        "Movement.lua": "Physics-oriented movement controller from the physics movement branch."
+      }
+    }
+  }
 }
