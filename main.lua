@@ -333,7 +333,10 @@ local IsReloading = false
 local ReloadGeneration = 0
 
 local function ReloadScript()
-    if IsReloading or Environment.BloxFruitReloadStatus == "reloading" then
+    local currentStatus = Environment.BloxFruitReloadStatus
+    if IsReloading or currentStatus == "reloading"
+        or currentStatus == "preflighting"
+        or currentStatus == "replacing" then
         return false
     end
 

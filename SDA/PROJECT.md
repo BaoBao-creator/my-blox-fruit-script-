@@ -6,7 +6,7 @@
 
 ## Purpose
 
-- main.lua is the active entry point. It preflights root src/ modules from one pinned main-branch commit before initializing the runtime.
+- main.lua is the active entry point. It normally resolves an immutable main-branch commit SHA and preflights root src/ modules from that revision; if GitHub's API cannot resolve the SHA, it falls back to main-branch URLs.
 - The current UI has Setting → Farm Setting → Fast Attack and Misc → Script → Reload / Close.
 - getgenv().BloxFruitScriptAPI exposes the public Reload(), Close(), and GetStatus() lifecycle methods.
 - logger.lua is a separate Remote Inspector for client-visible Remote API calls.

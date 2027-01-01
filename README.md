@@ -10,7 +10,7 @@ Run this in a Roblox executor:
 loadstring(game:HttpGet("https://raw.githubusercontent.com/BaoBao-creator/my-blox-fruit-script-/main/main.lua?load=" .. tostring(os.clock())))()
 ~~~
 
-The loader resolves the latest main commit, downloads and compiles every required module from that same commit, and only then replaces an existing runtime.
+The loader normally resolves the latest main commit to an immutable SHA, downloads and compiles every required module from that same commit, and only then replaces an existing runtime. If GitHub's API cannot resolve the SHA, it falls back to raw main-branch URLs; during that fallback, files are not guaranteed to come from one immutable snapshot.
 
 ## UI
 
