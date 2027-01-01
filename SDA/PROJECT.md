@@ -1,3 +1,5 @@
+> **Repository state (2027-01-01):** The root is no longer a runnable script layout. Root `main.lua` and `src/` were removed; standalone `logger.lua` remains. Complete source snapshots are stored under `references/main-original/`, `references/rebuild-optimized/`, and `references/physics-movement-controller/`. The implementation notes below describe the archived script generations, not modules currently loaded from the repository root.
+
 # My Blox Fruit Script
 
 ## Purpose
